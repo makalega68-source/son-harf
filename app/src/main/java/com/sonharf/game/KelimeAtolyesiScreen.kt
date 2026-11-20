@@ -824,9 +824,13 @@ private fun AtelierMascotRow(
     canBuyHint: Boolean,
     onHint: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val mascotSettingsVersion = InGameMascotSettings.version
+    // The player can hide the mascot during play in Settings; the hint button stays.
+    val mascotHidden = remember(mascotSettingsVersion) { InGameMascotSettings.hidden(context) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         // Visual companion only: no speech bubble, no pop-ups.
-        if (eveOwned) EveMascotBody(
+        if (mascotHidden) Unit else if (eveOwned) EveMascotBody(
             modifier = Modifier.size(width = 116.dp, height = 98.8.dp),
             action = action,
             actionKey = actionKey,

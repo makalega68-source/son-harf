@@ -60,7 +60,9 @@ class PremierDuelUxRegressionTest {
         assertTrue(screen.contains("val cardHeight = 92.dp"))
         assertTrue(screen.contains("width = 70.dp,\n                height = 70.dp,"))
         assertTrue(screen.contains("PremierBotAvatar(size = 70.dp, accent = accent, name = name)"))
-        assertTrue(screen.contains("Modifier.align(Alignment.CenterEnd).size(mascotSize)"))
+        // The in-game mascot is small, sits beside the target letter on the chosen side, and can be hidden.
+        assertTrue(screen.contains("if (mascotSide == InGameMascotSide.LEFT) Alignment.CenterStart else Alignment.CenterEnd"))
+        assertTrue(screen.contains("if (!mascotHidden && mascotSize > 0.dp)"))
         assertTrue(screen.contains("turnSeconds = 1"))
         assertTrue(screen.contains("backend.claimTurnTimeout(active.id)"))
         assertTrue(screen.contains("backend.botTakeTurn(active.id)"))
@@ -110,7 +112,8 @@ class PremierDuelUxRegressionTest {
 
         // The target tile is large, and its letter is sized in dp so it never leaves the tile.
         assertTrue(screen.contains("val targetSize = if (veryCompact) 86.dp else if (compact) 100.dp else if (tall) 128.dp else 116.dp"))
-        assertTrue(screen.contains("val mascotSize = if (veryCompact) 64.dp"))
+        assertTrue(screen.contains("val mascotSize = InGameMascotLayout.sonHarfSizeDp("))
+        assertFalse(screen.contains("val mascotSize = if (veryCompact) 64.dp"))
         assertTrue(screen.contains("required.length > 1 -> .34f"))
         assertTrue(screen.contains("}).toSp()"))
         // The hint chip and notices sit under the countdown (no strip of their own above the keyboard).

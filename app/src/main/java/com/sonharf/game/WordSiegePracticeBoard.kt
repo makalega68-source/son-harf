@@ -364,9 +364,13 @@ internal fun WordSiegePracticeBoard(
                     anchorOriginInWindow = viewportOriginInWindow,
                 )
             }
-            WordSiegeMascotCompanion(
-                anchors = WordSiegeBoardMascotPerches,
-                mascotSize = 76.dp,
+            val mascotContext = androidx.compose.ui.platform.LocalContext.current
+            val mascotSettingsVersion = InGameMascotSettings.version
+            val mascotHidden = remember(mascotSettingsVersion) { InGameMascotSettings.hidden(mascotContext) }
+            val mascotCorner = remember(mascotSettingsVersion) { InGameMascotSettings.corner(mascotContext) }
+            if (!mascotHidden) WordSiegeMascotCompanion(
+                anchors = wordSiegeInGameCornerPerches(mascotCorner),
+                mascotSize = WordSiegeInGameMascotSize,
                 moveId = moveEventKey?.toLong(),
                 lastMoveMine = lastMoveMine,
                 playerTurn = enabled,
@@ -418,6 +422,10 @@ internal fun WordSiegePracticeBoard(
                         )
                     }
                     else -> null
+                    // During play only a hint the player asked for may fly over the board.
+                }?.takeIf { it.kind == WordSiegeMascotVisitKind.ANSWER },
+                onDropSpot = { dropped, _ ->
+                    InGameMascotSettings.setCorner(mascotContext, InGameMascotLayout.nearestCorner(dropped.x, dropped.y))
                 },
             )
             }

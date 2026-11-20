@@ -1727,6 +1727,10 @@ private fun PremierArena(
     var arenaSize by remember { mutableStateOf(IntSize.Zero) }
     var mascotSlotCenter by remember { mutableStateOf<Offset?>(null) }
     val mascotTouches = remember { WordSiegeMascotTouchState() }
+    // The player's in-game mascot choices (Ayarlar › Oyun içi maskot); re-read when they change.
+    val mascotSettingsVersion = InGameMascotSettings.version
+    val mascotHidden = remember(mascotSettingsVersion) { InGameMascotSettings.hidden(hintContext) }
+    val mascotSide = remember(mascotSettingsVersion) { InGameMascotSettings.side(hintContext) }
 
     BoxWithConstraints(
         Modifier
@@ -1741,7 +1745,10 @@ private fun PremierArena(
         val compact = maxHeight < 700.dp
         val tall = maxHeight > 820.dp
         val targetSize = if (veryCompact) 86.dp else if (compact) 100.dp else if (tall) 128.dp else 116.dp
-        val mascotSize = if (veryCompact) 64.dp else if (compact) 72.dp else if (tall) 94.dp else 84.dp
+        // Small by default and never wider than the free space beside the target letter, so it
+        // cannot cover the letter, the words, the scores, the clock or the keyboard. 0 = no room.
+        // The letter row sits inside the board card (12 dp outer + 12 dp inner padding per side).
+        val mascotSize = InGameMascotLayout.sonHarfSizeDp(maxWidth.value - 48f, maxHeight.value, targetSize.value).dp
         val keyHeight = if (veryCompact) 33.dp else if (compact) 35.dp else if (tall) 42.dp else 39.dp
         val primaryGap = if (veryCompact) 4.dp else if (compact) 6.dp else 10.dp
 
@@ -1924,8 +1931,13 @@ private fun PremierArena(
                             active = myTurn && !preparing,
                             suddenDeath = room.status == "sudden_death",
                         )
-                        Box(
-                            Modifier.align(Alignment.CenterEnd).size(mascotSize).onGloballyPositioned { slot ->
+                        // The mascot's slot: beside the letter, on the side the player chose.
+                        if (!mascotHidden && mascotSize > 0.dp) Box(
+                            Modifier
+                                .align(if (mascotSide == InGameMascotSide.LEFT) Alignment.CenterStart else Alignment.CenterEnd)
+                                .padding(horizontal = InGameMascotLayout.GAP_DP.dp)
+                                .size(mascotSize)
+                                .onGloballyPositioned { slot ->
                                 val topLeft = slot.positionInRoot()
                                 mascotSlotCenter = Offset(topLeft.x + slot.size.width / 2f, topLeft.y + slot.size.height / 2f)
                             }
@@ -1949,7 +1961,7 @@ private fun PremierArena(
         }
 
         val slotCenter = mascotSlotCenter
-        val mascotAnchors = if (slotCenter == null) emptyList() else listOf(Offset(.5f, .5f))
+        val mascotAnchors = if (slotCenter == null || mascotHidden || mascotSize <= 0.dp) emptyList() else listOf(Offset(.5f, .5f))
         val mascotDensity = LocalDensity.current
         val mascotBoxPx = with(mascotDensity) { mascotSize.toPx() }
         var moveObservation by remember(room.id) { mutableStateOf<Pair<Int, String>?>(null) }
@@ -1994,6 +2006,11 @@ private fun PremierArena(
             announcement = moveObservation,
             // Above the perch is the last-word row: speak below it so the rival's word stays readable.
             bubblePlacement = WordSiegeMascotBubblePlacement.PREFER_BELOW,
+            // Dragging it across the letter moves it to the other side; it never stays on the play area.
+            onDropSpot = { _, travel ->
+                val next = InGameMascotLayout.sideAfterDrag(mascotSide, travel.x, with(mascotDensity) { InGameMascotLayout.SWITCH_DRAG_DP.dp.toPx() })
+                if (next != mascotSide) InGameMascotSettings.setSide(hintContext, next)
+            },
         )
 
         ArenaMoveImpact(eventKey = latestMove?.id?.toString(),

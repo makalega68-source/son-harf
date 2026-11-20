@@ -702,6 +702,9 @@ private const val STAGE = -1
 private const val VISIT = -2
 private const val USER_ANCHOR = -3
 
+/** How long the mascot keeps a perch it fled to before going back to the player's safe spot. */
+private const val SAFE_SPOT_RETURN_MILLIS = 6_000L
+
 /** Eve's box against Obi's: a little taller, and wide enough for her side view while walking. */
 private const val EVE_IN_GAME_SCALE = 1.1f
 private const val EVE_BOX_ASPECT = 1.2f
@@ -769,6 +772,12 @@ internal fun WordSiegeMascotCompanion(
     /** The home screen: shows its hello (missing you, first meeting after a purchase) in a speech bubble, once per app session. */
     greetAloud: Boolean = false,
     positionKey: String = "arena",
+    /**
+     * Match screens keep the mascot on safe spots only. With this set, a drag no longer leaves
+     * the mascot at any point: it reports where it was dropped (area fractions) and how far it
+     * was dragged (px), and the mascot flies back to its first perch, which the screen may move.
+     */
+    onDropSpot: ((dropped: Offset, dragDelta: Offset) -> Unit)? = null,
 ) {
     if (anchors.isEmpty()) return
     val context = LocalContext.current
@@ -792,12 +801,17 @@ internal fun WordSiegeMascotCompanion(
     }
     val requestedSize = mascotSize * 1.3f
     val placementPrefs = remember(context) { context.getSharedPreferences("mascot_placement", Context.MODE_PRIVATE) }
-    var userPoint by remember(positionKey) { mutableStateOf(
-        if (placementPrefs.contains("$positionKey:x")) Offset(
+    val safeSpots = onDropSpot != null
+    val currentOnDropSpot by rememberUpdatedState(onDropSpot)
+    // A free spot saved earlier is ignored where only safe spots are allowed.
+    var userPoint by remember(positionKey, safeSpots) { mutableStateOf(
+        if (!safeSpots && placementPrefs.contains("$positionKey:x")) Offset(
             placementPrefs.getFloat("$positionKey:x", .5f).coerceIn(0f, 1f),
             placementPrefs.getFloat("$positionKey:y", .5f).coerceIn(0f, 1f)) else null) }
     var dragging by remember { mutableStateOf(false) }
     var dragCenter by remember { mutableStateOf(Offset.Zero) }
+    // How far the finger travelled in this drag; a mascot boxed into a small slot cannot follow it.
+    var dragTravel by remember { mutableStateOf(Offset.Zero) }
     val firstName = playerName?.trim()?.split(' ')?.firstOrNull()?.takeIf { it.isNotBlank() && it.length <= 14 }
 
     var anchorIndex by remember { mutableIntStateOf(0) }
@@ -1374,7 +1388,8 @@ internal fun WordSiegeMascotCompanion(
                     }
                     WordSiegeMascotIdle.WANDER -> {
                         watching = false
-                        if (currentAnchors.size > 1) startTrip { flyTo(otherAnchor(), 1_100) }.join()
+                        // With a chosen safe spot it stays home instead of wandering off.
+                        if (currentAnchors.size > 1 && !safeSpots) startTrip { flyTo(otherAnchor(), 1_100) }.join()
                     }
                     WordSiegeMascotIdle.PEEK -> {
                         watching = false
@@ -1599,6 +1614,13 @@ internal fun WordSiegeMascotCompanion(
 
         // Touches on the game: glance at them. A finger on or near the mascot sends it flying
         // to another perch so it never stays in the player's way.
+        // With a chosen safe spot, a perch it fled to (a tap, a finger nearby) is only for a moment:
+        // it goes back to the player's spot a few seconds later.
+        if (safeSpots) LaunchedEffect(anchorIndex, flying, busy, dragging) {
+            if (anchorIndex <= 0 || flying || busy || dragging || currentAnchors.size < 2) return@LaunchedEffect
+            delay(SAFE_SPOT_RETURN_MILLIS)
+            if (!flying && !busy && !dragging && chase == null) startTrip { flyTo(0, 700) }
+        }
         LaunchedEffect(touches?.tick) {
             val touch = touches?.position ?: return@LaunchedEffect
             if (!touch.isSpecified) return@LaunchedEffect
@@ -1755,6 +1777,7 @@ internal fun WordSiegeMascotCompanion(
         // Picking the mascot up and putting it somewhere else (kept for this screen).
         val startDrag: () -> Unit = {
             dragCenter = currentCenter()
+            dragTravel = Offset.Zero
             dragging = true
             tripJob?.cancel()
             speechJob?.cancel()
@@ -1765,12 +1788,29 @@ internal fun WordSiegeMascotCompanion(
             lastInteractionAt = SystemClock.uptimeMillis()
         }
         val moveDrag: (Offset) -> Unit = { delta ->
+            dragTravel += delta
             dragCenter = mascotBoundCenter(dragCenter + delta, area, baseSizePx, marginPx)
             userPoint = Offset(dragCenter.x / max(1f, area.width), dragCenter.y / max(1f, area.height))
             lastInteractionAt = SystemClock.uptimeMillis()
         }
-        val endDrag: () -> Unit = {
-            userPoint = Offset(dragCenter.x / max(1f, area.width), dragCenter.y / max(1f, area.height))
+        val endDrag: () -> Unit = endDrag@{
+            val dropped = Offset(dragCenter.x / max(1f, area.width), dragCenter.y / max(1f, area.height))
+            val report = currentOnDropSpot
+            if (report != null) {
+                // Safe spots only: land back on the (possibly newly chosen) home perch.
+                visitPoint = dropped
+                anchorIndex = VISIT
+                userPoint = null
+                dragging = false
+                report(dropped, dragTravel)
+                startTrip {
+                    flight.snapTo(1f)
+                    flyTo(0, 650)
+                    perform(WordSiegeMascotAction.NOD)
+                }
+                return@endDrag
+            }
+            userPoint = dropped
             dragging = false
             userPoint?.let { point -> placementPrefs.edit().putFloat("$positionKey:x", point.x)
                 .putFloat("$positionKey:y", point.y).apply() }

@@ -41,7 +41,7 @@ class EveGameCompanionTest {
             assertFalse(screen, source.contains("eve_still"))
         }
         val practice = File("src/main/java/com/sonharf/game/WordSiegePracticeBoard.kt").readText()
-        assertTrue(practice.contains("anchors = WordSiegeBoardMascotPerches"))
+        assertTrue(practice.contains("anchors = wordSiegeInGameCornerPerches(mascotCorner)"))
         // A slot too small for a bubble (Son Harf) shows no clipped bubble tail.
         assertTrue(companion.contains("if (bubbleRoom) speech?.let { text ->"))
     }

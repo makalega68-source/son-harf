@@ -14,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -43,6 +44,8 @@ internal fun MainSettingsScreen(
     var friendRequests by remember { mutableStateOf(SonHarfPreferences.friendRequestNotificationsEnabled(context)) }
     var systemNotifications by remember { mutableStateOf(SonHarfPreferences.systemNotificationsEnabled(context)) }
     var reminders by remember { mutableStateOf(ReminderNotifications.enabled(context)) }
+    var mascotShown by remember { mutableStateOf(!InGameMascotSettings.hidden(context)) }
+    var mascotSide by remember { mutableStateOf(InGameMascotSettings.side(context)) }
     var profileVisible by remember { mutableStateOf(true) }
     var visibilityBusy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
@@ -89,6 +92,31 @@ internal fun MainSettingsScreen(
                     sound = it
                     SonHarfPreferences.setSoundEnabled(context, it)
                     if (it) SonHarfSoundFx.tap()
+                }
+            }
+        }
+
+        item {
+            MainSettingsGroup(sh("OYUN İÇİ MASKOT", "IN-GAME MASCOT")) {
+                MainToggleSetting(
+                    icon = Icons.Rounded.EmojiEmotions,
+                    title = sh("Oyunda maskotu göster", "Show the mascot in matches"),
+                    subtitle = if (mascotShown) {
+                        sh("Küçük ve oyun alanının dışında durur", "Small, and kept off the play area")
+                    } else {
+                        sh("Maç sırasında tamamen gizli", "Fully hidden during matches")
+                    },
+                    checked = mascotShown,
+                ) {
+                    mascotShown = it
+                    InGameMascotSettings.setHidden(context, !it)
+                }
+                if (mascotShown) {
+                    HorizontalDivider(color = MainUi.Border)
+                    MainMascotSideSetting(selected = mascotSide) {
+                        mascotSide = it
+                        InGameMascotSettings.setSide(context, it)
+                    }
                 }
             }
         }
@@ -469,6 +497,41 @@ private fun MainToggleSetting(
                 uncheckedBorderColor = LobbyPalette.Line,
             ),
         )
+    }
+}
+
+/** Which side of the target letter the mascot sits on in Son Harf; it can also be dragged there. */
+@Composable
+private fun MainMascotSideSetting(selected: InGameMascotSide, onSelect: (InGameMascotSide) -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.SwapHoriz, null, tint = LobbyPalette.Ink, modifier = Modifier.size(30.dp))
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(sh("Maskotun yeri", "Mascot spot"), color = LobbyPalette.Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    sh("Hedef harfin yanında. Maçta sürükleyerek de değiştirebilirsin.", "Next to the target letter. You can also drag it during a match."),
+                    color = SettingsMutedInk,
+                    fontSize = 12.sp,
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOf(InGameMascotSide.LEFT to sh("Solda", "Left"), InGameMascotSide.RIGHT to sh("Sağda", "Right")).forEach { (side, label) ->
+                val active = side == selected
+                Surface(
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable { onSelect(side) },
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (active) LobbyPalette.Green else LobbyPalette.Ground,
+                    contentColor = if (active) Color.White else LobbyPalette.Ink,
+                    border = BorderStroke(1.dp, if (active) LobbyPalette.Green else LobbyPalette.Line),
+                ) {
+                    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+                        Text(label, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
     }
 }
 

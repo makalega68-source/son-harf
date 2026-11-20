@@ -1064,9 +1064,13 @@ private fun PanSiegeBoard(
             // visit changes, so it is not rebuilt on every frame of a zoom.
             Box(Modifier.matchParentSize()) {
                 // Tapping the mascot sends it flying to another perch.
-                WordSiegeMascotCompanion(
-                    anchors = WordSiegeBoardMascotPerches,
-                    mascotSize = 76.dp,
+                val mascotContext = androidx.compose.ui.platform.LocalContext.current
+                val mascotSettingsVersion = InGameMascotSettings.version
+                val mascotHidden = remember(mascotSettingsVersion) { InGameMascotSettings.hidden(mascotContext) }
+                val mascotCorner = remember(mascotSettingsVersion) { InGameMascotSettings.corner(mascotContext) }
+                if (!mascotHidden) WordSiegeMascotCompanion(
+                    anchors = wordSiegeInGameCornerPerches(mascotCorner),
+                    mascotSize = WordSiegeInGameMascotSize,
                     moveId = lastMove?.id,
                     lastMoveMine = lastMoveMine,
                     playerTurn = playerTurn,
@@ -1082,7 +1086,11 @@ private fun PanSiegeBoard(
                     hint = hint,
                     playerGender = playerGender,
                     touches = mascotTouches,
-                    visit = mascotVisit,
+                    // Only a hint the player asked for may fly over the board; it returns to its corner after.
+                    visit = mascotVisit?.takeIf { it.kind == WordSiegeMascotVisitKind.ANSWER },
+                    onDropSpot = { dropped, _ ->
+                        InGameMascotSettings.setCorner(mascotContext, InGameMascotLayout.nearestCorner(dropped.x, dropped.y))
+                    },
                 )
             }
             // The board stays clear: chat lives in the action row below, and pinching or double-
@@ -1505,6 +1513,19 @@ internal val WordSiegeBoardMascotPerches = listOf(
     Offset(.5f, 1f),
     Offset(0f, .5f),
 )
+
+/**
+ * In-game board perches: only the four corners of the board viewport, the player's chosen corner
+ * first (it is home). The mascot never sits over the middle of the board during play.
+ */
+internal fun wordSiegeInGameCornerPerches(home: InGameMascotCorner): List<Offset> =
+    InGameMascotLayout.cornerPerches(home).map { Offset(it.x, it.y) }
+
+/**
+ * Size passed to the companion on a board. The companion draws the mascot 1.3x its size
+ * parameter, so this keeps the drawn mascot at [InGameMascotLayout.BOARD_SIZE_DP].
+ */
+internal val WordSiegeInGameMascotSize = (InGameMascotLayout.BOARD_SIZE_DP / 1.3f).dp
 
 /** Converts board cells into a mascot visit point (viewport fraction); null when off-screen. */
 internal fun wordSiegeMascotCellVisit(
