@@ -109,7 +109,14 @@ class MainActivity : ComponentActivity() {
         if (googleCode || (pending && !recoveryRequested)) {
             // Never send an OAuth code through the implicit email importer or replay it.
             setIntent(Intent(intent).apply { data = null })
-            if (!pending || GoogleBrowser.exchanging) return
+            if (GoogleBrowser.exchanging) return
+            if (!pending) {
+                if (!PlayerAccount.hasPlayableSession()) {
+                    GoogleBrowser.notice = PlayerAccount.friendlyError("google_expired")
+                }
+                lifecycleScope.launch { GoogleBrowser.abandon(this@MainActivity) }
+                return
+            }
             lifecycleScope.launch {
                 try {
                     val linked = GoogleBrowser.finish(this@MainActivity, uri)
@@ -270,7 +277,7 @@ class MainActivity : ComponentActivity() {
                 typography = SonHarfTypography,
                 shapes = SonHarfShapes,
             ) {
-                if (GoogleBrowser.exchanging) LaunchSplashFrame() else AppStartupGate(
+                if (GoogleBrowser.exchanging) GoogleVerificationScreen() else AppStartupGate(
                     clearUnrememberedSession = clearUnrememberedSession,
                     passwordRecoveryRequested = passwordRecoveryRequested,
                     onPasswordRecoveryFinished = {

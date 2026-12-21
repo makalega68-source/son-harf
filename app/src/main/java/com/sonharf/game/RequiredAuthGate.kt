@@ -133,6 +133,7 @@ private suspend fun lockIdentity(name: String, gender: String): AuthIdentityProf
 
 @Composable
 fun RequiredAuthGate(onAuthenticated: () -> Unit) {
+    EntryBarContrast()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val rememberedCredential = remember {

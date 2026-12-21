@@ -121,6 +121,7 @@ internal fun EntryArtwork(logo: Int, height: Dp, english: Boolean) {
 
 @Composable
 internal fun IntroWelcomeScreen(onContinue: (String) -> Unit) {
+    EntryBarContrast()
     var selected by rememberSaveable { mutableStateOf(if (SonHarfUiState.isEnglish) "en" else "tr") }
     val english = selected == "en"
     BoxWithConstraints(Modifier.fillMaxSize().entrySky().statusBarsPadding().navigationBarsPadding(),

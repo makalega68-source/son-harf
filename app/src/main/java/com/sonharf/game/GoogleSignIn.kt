@@ -129,6 +129,9 @@ internal object GoogleBrowser {
         val owner = prefs.getString("owner", null)
         prefs.edit().remove("started").apply()
         try {
+            // Map server error identifiers only. Never echo callback parameters to the screen.
+            val reason = uri.getQueryParameter("error_code")
+            reason?.takeIf { it == "identity_already_exists" || it == "manual_linking_disabled" }?.let { error(it) }
             val code = uri.getQueryParameters("code").singleOrNull()
             check(uri.authority == "auth" && uri.scheme == "sonharf" &&
                 (uri.path.isNullOrEmpty() || uri.path == "/") && uri.fragment.isNullOrEmpty() &&

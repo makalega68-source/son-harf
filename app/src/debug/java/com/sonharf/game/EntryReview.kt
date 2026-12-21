@@ -63,6 +63,10 @@ internal fun GoogleReturnReview() {
             check(error?.message == "google_canceled")
             check(!GoogleBrowser.pending(context) && !PlayerAccount.hasPlayableSession())
             check(runCatching { GoogleBrowser.finish(context, denied) }.exceptionOrNull()?.message == "google_expired")
+            val retry = GoogleBrowser.prepare(context, link = false)
+            check(retry.getQueryParameter("code_challenge") != url.getQueryParameter("code_challenge"))
+            GoogleBrowser.abandon(context)
+            check(!GoogleBrowser.pending(context))
             provider
         } catch (e: Exception) {
             "Failed " + e.javaClass.simpleName

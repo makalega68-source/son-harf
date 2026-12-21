@@ -9,6 +9,9 @@ import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -93,6 +96,39 @@ internal fun EntryActions(
                 Text(sh("Misafir olarak oyna", "Play as guest"), color = ivory,
                     fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             }
+        }
+    }
+}
+
+
+// The entry sky is dark in both device themes. Hand system icon contrast back to the lobby.
+@Composable
+internal fun EntryBarContrast() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = runCatching { view.context.googleActivity().window }.getOrNull()
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        val status = controller?.isAppearanceLightStatusBars == true
+        val navigation = controller?.isAppearanceLightNavigationBars == true
+        controller?.isAppearanceLightStatusBars = false
+        controller?.isAppearanceLightNavigationBars = false
+        onDispose {
+            controller?.isAppearanceLightStatusBars = status
+            controller?.isAppearanceLightNavigationBars = navigation
+        }
+    }
+}
+
+@Composable
+internal fun GoogleVerificationScreen() {
+    EntryBarContrast()
+    Box(Modifier.fillMaxSize().entrySky().systemBarsPadding(), contentAlignment = Alignment.Center) {
+        Column(Modifier.fillMaxWidth().padding(36.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(22.dp)) {
+            CircularProgressIndicator(Modifier.size(36.dp), color = Color(0xFFFFD77F), strokeWidth = 3.dp)
+            Text(sh("Google hesabın doğrulanıyor…", "Verifying your Google account…"),
+                color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 17.sp,
+                textAlign = TextAlign.Center, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
     }
 }
