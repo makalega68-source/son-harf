@@ -1,6 +1,8 @@
 package com.sonharf.game
 
 import android.content.Context
+import java.security.MessageDigest
+import java.util.UUID
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
@@ -66,16 +68,18 @@ internal object PlayerAccount {
         SonHarfPreferences.setRememberLogin(context, true)
     }
 
-    /**
-     * The Google account's ID token from Google's full account chooser (the "Sign in with Google"
-     * flow, which opens on every phone; the small bottom sheet did not appear on some phones and
-     * left the button spinning). Needs an activity context. Never waits forever.
-     */
-    private suspend fun googleIdToken(activityContext: Context): String {
-        val option = GetSignInWithGoogleOption.Builder(BuildConfig.GOOGLE_WEB_CLIENT_ID).build()
+    // Full test and the R8 Lite build both use ephemeral CI signatures.
+    val preferBrowser: Boolean get() = BuildConfig.BUILD_TYPE != "release"
+
+    private suspend fun googleIdToken(context: Context, rawNonce: String): String {
+        val activity = context.googleActivity()
+        val digest = MessageDigest.getInstance("SHA-256").digest(rawNonce.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        val option = GetSignInWithGoogleOption.Builder(BuildConfig.GOOGLE_WEB_CLIENT_ID.trim())
+            .setNonce(digest).build()
         val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
         val credential = withTimeout(GOOGLE_PICKER_TIMEOUT_MS) {
-            CredentialManager.create(activityContext).getCredential(activityContext, request)
+            CredentialManager.create(activity).getCredential(activity, request)
         }.credential
         check(credential is CustomCredential && credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
             "google_no_credential"
@@ -83,28 +87,59 @@ internal object PlayerAccount {
         return GoogleIdTokenCredential.createFrom(credential.data).idToken
     }
 
-    /** Signs in (or up) with Google: a returning player gets their account back on any phone. */
-    suspend fun signInWithGoogle(activityContext: Context) {
-        val token = googleIdToken(activityContext)
-        SupabaseProvider.client.auth.signInWith(IDToken) {
-            idToken = token
-            provider = Google
-        }
-        val email = SupabaseProvider.client.auth.currentUserOrNull()?.email.orEmpty()
-        SonHarfPreferences.setRememberLogin(activityContext, true, email)
+    fun rememberGoogle(context: Context) {
+        val email = SupabaseProvider.client.auth.currentUserOrNull()?.email
+        check(!email.isNullOrBlank()) { "google_return_error" }
+        // Never silently re-open an older password account after a Google login.
+        RememberedCredentialVault.clear(context)
+        SonHarfPreferences.setRememberLogin(context, true, email)
     }
 
-    /** Keeps the guest account for good: Google joins this same account, so all progress stays. */
-    suspend fun linkGoogle(activityContext: Context) {
-        val token = googleIdToken(activityContext)
-        SupabaseProvider.client.auth.linkIdentityWithIdToken(provider = Google, idToken = token)
-        runCatching { SupabaseProvider.client.auth.refreshCurrentSession() }
-        val email = SupabaseProvider.client.auth.currentUserOrNull()?.email.orEmpty()
-        SonHarfPreferences.setRememberLogin(activityContext, true, email)
+    suspend fun signInWithGoogle(activityContext: Context) {
+        val raw = UUID.randomUUID().toString()
+        val token = googleIdToken(activityContext, raw)
+        withTimeout(20_000L) {
+            SupabaseProvider.client.auth.signInWith(IDToken) {
+                idToken = token
+                provider = Google
+                nonce = raw
+            }
+        }
+        rememberGoogle(activityContext)
+    }
+
+    /** True only after a confirmed link. The browser route completes in MainActivity. */
+    suspend fun linkGoogle(activityContext: Context): Boolean {
+        check(isGuest()) { "google_session_changed" }
+        if (preferBrowser) {
+            GoogleBrowser.open(activityContext, link = true)
+            return false
+        }
+        val raw = UUID.randomUUID().toString()
+        val token = try {
+            googleIdToken(activityContext, raw)
+        } catch (e: androidx.credentials.exceptions.GetCredentialException) {
+            if (e is androidx.credentials.exceptions.GetCredentialCancellationException) throw e
+            GoogleBrowser.open(activityContext, link = true)
+            return false
+        }
+        withTimeout(20_000L) {
+            SupabaseProvider.client.auth.linkIdentityWithIdToken(provider = Google, idToken = token) { nonce = raw }
+        }
+        rememberGoogle(activityContext)
+        return true
     }
 
     /** A readable message for the account errors a player can meet. */
     fun friendlyError(raw: String): String = when {
+        "google_canceled" in raw -> ""
+        "google_expired" in raw -> sh("Giriş süresi doldu. Google ile yeniden dene.", "Sign-in expired. Try Google again.")
+        "google_session_changed" in raw -> sh("Oyuncu hesabı değişti. Mevcut hesabını kontrol et.", "The player changed. Check your current account.")
+        "ActivityNotFoundException" in raw -> sh("Google girişi için bir tarayıcı gerekli.", "Google sign-in needs a browser.")
+        "google_return_error" in raw || "bad_code_verifier" in raw || "flow_state" in raw ->
+            sh("Google girişi doğrulanamadı. Yeniden dene.", "Could not verify Google sign-in. Try again.")
+        "provider is not enabled" in raw.lowercase() || "provider_disabled" in raw ->
+            sh("Google girişi şu an kapalı. E-posta ile giriş yapabilirsin.", "Google sign-in is unavailable. You can use email.")
         "display_name_taken" in raw -> sh("Bu oyuncu adı alınmış. Başka bir ad dene.", "That player name is taken. Try another one.")
         "invalid_display_name" in raw -> sh("Oyuncu adı 2-24 karakter olmalı.", "Player name must be 2-24 characters.")
         "anonymous" in raw.lowercase() && "disabled" in raw.lowercase() ->
@@ -118,14 +153,12 @@ internal object PlayerAccount {
         "NoCredentialException" in raw || "google_no_credential" in raw ->
             sh("Telefonda Google hesabı bulunamadı.", "No Google account was found on this phone.")
         "TimeoutCancellationException" in raw || "Timed out waiting" in raw ->
-            sh("Google penceresi açılamadı. Google Play Hizmetleri'ni güncelleyip tekrar dene.",
-                "The Google window didn't open. Update Google Play services and try again.")
+            sh("Giriş zaman aşımına uğradı. Lütfen tekrar dene.", "Sign-in timed out. Please try again.")
         "Developer console is not set up" in raw || "[10]" in raw || "28444" in raw ->
             sh("Google girişi henüz hazır değil (uygulama kaydı). Kısa süre sonra tekrar dene.",
                 "Google sign-in isn't ready yet (app registration). Try again soon.")
         "Unable to resolve host" in raw || "timeout" in raw.lowercase() ->
             sh("İnternet bağlantısını kontrol edip tekrar dene.", "Check your internet connection and try again.")
-        else -> sh("İşlem tamamlanamadı. Tekrar dene.", "That didn't work. Try again.") +
-            raw.substringBefore(':').substringAfterLast('.').takeIf { it.isNotBlank() && it.length < 60 }?.let { " ($it)" }.orEmpty()
+        else -> sh("İşlem tamamlanamadı. Tekrar dene.", "That didn't work. Try again.")
     }
 }

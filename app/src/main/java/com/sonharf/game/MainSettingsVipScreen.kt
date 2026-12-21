@@ -202,7 +202,8 @@ internal fun MainSettingsScreen(
                                 linking = true
                                 scope.launch {
                                     runCatching { PlayerAccount.linkGoogle(context) }
-                                        .onSuccess {
+                                        .onSuccess { complete ->
+                                            if (!complete) return@onSuccess
                                             guest = PlayerAccount.isGuest()
                                             notice = sh("Hesabın Google'a bağlandı. İlerlemen artık güvende.", "Your account is linked to Google. Your progress is safe.")
                                         }

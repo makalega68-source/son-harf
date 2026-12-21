@@ -2,6 +2,8 @@ package com.sonharf.game
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -22,7 +24,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -137,8 +138,7 @@ fun RequiredAuthGate(onAuthenticated: () -> Unit) {
     val rememberedCredential = remember {
         if (SonHarfPreferences.rememberLogin(context)) RememberedCredentialVault.load(context) else null
     }
-    // A device that has signed in before starts on "sign in"; new players start on "register".
-    var register by remember { mutableStateOf(rememberedCredential == null && SonHarfPreferences.rememberedEmail(context).isBlank()) }
+    var register by remember { mutableStateOf(false) }
     var uiLanguage by remember { mutableStateOf(SonHarfUiState.language) }
     var displayName by remember { mutableStateOf("") }
     var gender by remember { mutableStateOf("") }
@@ -155,9 +155,18 @@ fun RequiredAuthGate(onAuthenticated: () -> Unit) {
     var notice by remember { mutableStateOf("") }
     var success by remember { mutableStateOf(false) }
     var pendingVerificationEmail by remember { mutableStateOf<String?>(null) }
-    // New players start with "play now" (a guest account, no email); a device that has signed in
-    // with email before opens on the email form.
-    var emailMode by remember { mutableStateOf(rememberedCredential != null || SonHarfPreferences.rememberedEmail(context).isNotBlank()) }
+    // A remembered Google email is not a password credential. Always offer all methods.
+    var emailMode by remember { mutableStateOf(false) }
+    var guestMode by remember { mutableStateOf(false) }
+    var showAlternative by rememberSaveable { mutableStateOf(false) }
+    val methodMenu = !emailMode && !guestMode && pendingVerificationEmail == null
+    LaunchedEffect(GoogleBrowser.notice) {
+        if (GoogleBrowser.notice.isNotBlank()) {
+            notice = GoogleBrowser.notice
+            showAlternative = true
+            GoogleBrowser.notice = ""
+        }
+    }
     var otpCode by remember { mutableStateOf("") }
     // Each new code cancels the previous one, so "send again" waits a minute between sends.
     var lastResendAt by remember { mutableStateOf(0L) }
@@ -290,7 +299,7 @@ fun RequiredAuthGate(onAuthenticated: () -> Unit) {
     fun playAsGuest() {
         if (busy) return
         if (displayName.trim().length < 2) { notice = sh("Oyuncu adı en az 2 karakter olmalı.", "Player name must be at least 2 characters."); success = false; return }
-        if (gender.isBlank()) { notice = sh("Kadın, Erkek veya Diğer seçeneklerinden birini seç.", "Select Female, Male, or Other."); success = false; return }
+        if (gender.isBlank()) { notice = sh("Bir profil seç.", "Pick a profile."); success = false; return }
         busy = true
         scope.launch {
             notice = ""; success = false
@@ -300,25 +309,42 @@ fun RequiredAuthGate(onAuthenticated: () -> Unit) {
         }
     }
 
-    fun continueWithGoogle() {
+    fun continueWithGoogle(browser: Boolean) {
         if (busy) return
         busy = true
+        notice = ""
+        success = false
         scope.launch {
-            notice = ""; success = false
-            runCatching {
-                PlayerAccount.signInWithGoogle(context)
-                // A first Google sign-in takes the name typed here (if any) as the player's name.
-                val profile = runCatching { currentIdentityProfile() }.getOrNull()
-                if (profile != null && !profile.identityLocked && displayName.trim().length >= 2 && gender.isNotBlank()) {
-                    runCatching { lockIdentity(displayName, gender) }
+            try {
+                if (browser) {
+                    GoogleBrowser.open(context)
+                    // Only the verified deep link may finish a browser login.
+                } else {
+                    PlayerAccount.signInWithGoogle(context)
+                    onAuthenticated()
                 }
-            }.onSuccess { busy = false; onAuthenticated() }
-                .onFailure { notice = PlayerAccount.friendlyError(it.toString()); busy = false }
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException &&
+                    error !is kotlinx.coroutines.TimeoutCancellationException) throw error
+                notice = PlayerAccount.friendlyError(error.toString())
+            } finally {
+                showAlternative = true
+                busy = false
+            }
         }
     }
 
+    fun backToMethods() {
+        emailMode = false
+        guestMode = false
+        notice = ""
+        success = false
+    }
+    LaunchedEffect(guestMode, emailMode, pendingVerificationEmail) { scrollState.scrollTo(0) }
+    BackHandler(enabled = guestMode) { if (!busy) backToMethods() }
     // Back goes one step back inside the entry screen instead of leaving the app.
     BackHandler(enabled = pendingVerificationEmail != null || emailMode) {
+        if (busy) return@BackHandler
         if (pendingVerificationEmail != null) {
             pendingVerificationEmail = null
             otpCode = ""
@@ -356,7 +382,7 @@ fun RequiredAuthGate(onAuthenticated: () -> Unit) {
         if (busy) return
         if (!email.contains("@") || password.length < 6) { notice = sh("Geçerli e-posta ve en az 6 karakterli şifre gir.", "Enter a valid email and a password of at least 6 characters."); return }
         if (register && displayName.trim().length < 2) { notice = sh("Oyuncu adı en az 2 karakter olmalı.", "Player name must be at least 2 characters."); return }
-        if (register && gender.isBlank()) { notice = sh("Kadın, Erkek veya Diğer seçeneklerinden birini seç.", "Select Female, Male, or Other."); return }
+        if (register && gender.isBlank()) { notice = sh("Bir profil seç.", "Pick a profile."); return }
         if (register && password != password2) { notice = sh("Şifreler aynı değil.", "Passwords do not match."); return }
         scope.launch {
             busy = true; notice = ""; success = false
@@ -478,47 +504,34 @@ fun RequiredAuthGate(onAuthenticated: () -> Unit) {
     }
 
     MaterialTheme(colorScheme = authColors) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(authColors.background)
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .imePadding(),
+        BoxWithConstraints(
+            Modifier.fillMaxSize().entrySky().statusBarsPadding().navigationBarsPadding().imePadding(),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            // Same backdrop as the lobby: a petrol word-board fading darker towards the bottom.
-            Box(
-                Modifier.matchParentSize().background(
-                    Brush.verticalGradient(listOf(AuthUi.BackgroundTop, AuthUi.Background, AuthUi.Modal))
-                )
-            )
-            LobbyBoardPattern(Modifier.matchParentSize())
-            Box(
-                Modifier
-                    .size(360.dp)
-                    .offset(x = 170.dp, y = (-105).dp)
-                    .background(Brush.radialGradient(listOf(AuthUi.Primary.copy(alpha = .16f), Color.Transparent)), CircleShape)
-            )
-            Box(
-                Modifier
-                    .size(310.dp)
-                    .offset(x = (-155).dp, y = 355.dp)
-                    .background(Brush.radialGradient(listOf(AuthUi.Lavender.copy(alpha = .12f), Color.Transparent)), CircleShape)
-            )
+            val artHeight = (maxHeight - 444.dp).coerceIn(190.dp, (maxWidth * .94f).coerceIn(190.dp, 390.dp))
             Column(
-                Modifier.fillMaxSize().verticalScroll(scrollState).padding(horizontal = 20.dp, vertical = 12.dp),
+                Modifier.widthIn(max = 460.dp).fillMaxWidth().verticalScroll(scrollState)
+                    .padding(horizontal = 24.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                // Language can still be switched here; the email screen is the only step.
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    if (!methodMenu && pendingVerificationEmail == null) {
+                        IconButton(onClick = ::backToMethods, enabled = !busy) {
+                            Icon(Icons.Rounded.ArrowBack, sh("Giriş seçenekleri", "Sign-in options"), tint = AuthUi.Sand)
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
                     AuthLanguagePill(language = uiLanguage, onLanguage = { next ->
                         uiLanguage = next
                         SonHarfUiState.language = next
                         SonHarfPreferences.setLanguage(context, next)
+                        if (methodMenu) notice = ""
                     })
                 }
-                AuthBrandHeader()
+                if (methodMenu) {
+                    EntryArtwork(R.drawable.kelime_tahti_brand_logo, artHeight, uiLanguage == "en")
+                } else AuthBrandHeader()
                 if (pendingVerificationEmail != null) {
                     EmailVerificationCard(
                         email = pendingVerificationEmail.orEmpty(),
@@ -537,7 +550,11 @@ fun RequiredAuthGate(onAuthenticated: () -> Unit) {
                             register = true
                         },
                     )
-                } else if (!emailMode) {
+                } else if (methodMenu) {
+                    EntryActions(busy, notice, showAlternative, ::continueWithGoogle,
+                        onEmail = { emailMode = true; register = false; notice = "" },
+                        onGuest = { guestMode = true; notice = "" })
+                } else if (guestMode) {
                     QuickPlayCard(
                         displayName = displayName,
                         onNameChange = { displayName = it.take(24) },
@@ -546,15 +563,9 @@ fun RequiredAuthGate(onAuthenticated: () -> Unit) {
                         busy = busy,
                         notice = notice,
                         success = success,
-                        googleAvailable = PlayerAccount.googleAvailable,
                         onPlay = ::playAsGuest,
-                        onGoogle = ::continueWithGoogle,
-                        onEmail = { emailMode = true; notice = "" },
                     )
                 } else {
-                    TextButton(onClick = { emailMode = false; notice = "" }, modifier = Modifier.fillMaxWidth()) {
-                        Text(sh("← Hızlı başla: e-postasız oyna", "← Quick start: play without email"), color = AuthUi.Sand, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    }
                     Card(
                         colors = CardDefaults.cardColors(containerColor = AuthUi.Surface.copy(alpha = .97f)),
                         shape = RoundedCornerShape(28.dp),
@@ -576,7 +587,7 @@ fun RequiredAuthGate(onAuthenticated: () -> Unit) {
                                         onClick = { register = isRegister; notice = "" },
                                         modifier = Modifier.weight(1f).height(44.dp),
                                         shape = RoundedCornerShape(14.dp),
-                                        color = if (selected) AuthUi.Primary else Color.Transparent,
+                                        color = if (selected) AuthUi.SurfaceRaised else Color.Transparent,
                                         shadowElevation = if (selected) 3.dp else 0.dp,
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
@@ -750,7 +761,7 @@ fun RequiredAuthGate(onAuthenticated: () -> Unit) {
                         }
                     }
                     Text(
-                        sh("Bir kez giriş yap; sonra simgeye dokun, oyna.", "Sign in once; then just tap the icon and play."),
+                        sh("Giriş seçeneklerine dönmek için geri tuşuna dokun.", "Go back to see all sign-in options."),
                         color = AuthUi.Muted,
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center,
@@ -762,10 +773,7 @@ fun RequiredAuthGate(onAuthenticated: () -> Unit) {
     }
 }
 
-/**
- * The first screen for a new player: a name, a profile choice and "play now" on a guest account.
- * Google keeps the account on every phone; email stays one tap away.
- */
+/** Guest details are needed only after the player has selected guest play. */
 @Composable
 private fun QuickPlayCard(
     displayName: String,
@@ -775,10 +783,7 @@ private fun QuickPlayCard(
     busy: Boolean,
     notice: String,
     success: Boolean,
-    googleAvailable: Boolean,
     onPlay: () -> Unit,
-    onGoogle: () -> Unit,
-    onEmail: () -> Unit,
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = AuthUi.Surface.copy(alpha = .97f)),
@@ -788,7 +793,7 @@ private fun QuickPlayCard(
     ) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(sh("Adını yaz, hemen oyna!", "Pick a name and play now!"), color = AuthUi.Text, fontSize = 18.sp, fontWeight = FontWeight.Black)
-            Text(sh("E-posta veya şifre gerekmez. İlerlemen bu hesapta saklanır.", "No email or password needed. Your progress is saved on this account."), color = AuthUi.Muted, fontSize = 13.sp)
+            Text(sh("İlerlemeni başka bir cihaza taşımak için daha sonra Google hesabını bağlayabilirsin.", "You can link Google later to take your progress to another device."), color = AuthUi.Muted, fontSize = 13.sp)
             OutlinedTextField(
                 displayName,
                 onNameChange,
@@ -839,26 +844,10 @@ private fun QuickPlayCard(
                     Icon(Icons.Rounded.ChevronRight, null, Modifier.size(24.dp))
                 }
             }
-            if (googleAvailable) {
-                OutlinedButton(
-                    onClick = onGoogle,
-                    enabled = !busy,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(1.dp, AuthUi.Sand),
-                ) {
-                    Text("G", color = AuthUi.Sand, fontWeight = FontWeight.Black, fontSize = 18.sp)
-                    Spacer(Modifier.width(10.dp))
-                    Text(sh("Google ile devam et", "Continue with Google"), color = AuthUi.Text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                }
-            }
             if (notice.isNotBlank()) {
                 Surface(color = if (success) AuthUi.SuccessSoft else AuthUi.WarningSoft, shape = RoundedCornerShape(14.dp)) {
                     Text(notice, Modifier.fillMaxWidth().padding(12.dp), color = AuthUi.Text, fontSize = 14.sp, textAlign = TextAlign.Center)
                 }
-            }
-            TextButton(onClick = onEmail, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                Text(sh("Hesabım var · E-posta ile giriş", "I have an account · Email sign-in"), color = AuthUi.Sand, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
         }
     }
@@ -871,7 +860,7 @@ private fun AuthBrandHeader() {
         androidx.compose.foundation.Image(
             painter = rememberArtPainter(R.drawable.kelime_tahti_brand_logo),
             contentDescription = "KELİME TAHTI",
-            modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth().height(150.dp),
+            modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth().height(100.dp),
             contentScale = androidx.compose.ui.layout.ContentScale.Fit,
         )
         Text(
@@ -889,14 +878,14 @@ private fun AuthLanguagePill(language: String, onLanguage: (String) -> Unit) {
     Row(
         Modifier.background(AuthUi.SurfaceSoft.copy(alpha = .9f), RoundedCornerShape(99.dp)).padding(3.dp),
     ) {
-        listOf("tr" to "🇹🇷 TR", "en" to "🇬🇧 EN").forEach { (code, label) ->
+        listOf("tr" to "TR", "en" to "EN").forEach { (code, label) ->
             val selected = language == code
             Surface(
                 onClick = { onLanguage(code) },
                 shape = RoundedCornerShape(99.dp),
-                color = if (selected) AuthUi.Primary else Color.Transparent,
+                color = if (selected) AuthUi.SurfaceRaised else Color.Transparent,
             ) {
-                Text(label, Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = if (selected) Color.White else AuthUi.Muted, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                Text(label, Modifier.padding(horizontal = 16.dp, vertical = 11.dp), color = if (selected) AuthUi.Sand else AuthUi.Muted, fontSize = 12.sp, fontWeight = FontWeight.Black)
             }
         }
     }

@@ -104,6 +104,30 @@ class MainActivity : ComponentActivity() {
         val uri = intent.data
         if (!SupabaseProvider.configured || uri?.scheme != "sonharf" || uri.host != "auth") return
         val recoveryRequested = isPasswordRecoveryDeepLink(intent)
+        val pending = GoogleBrowser.pending(this)
+        val googleCode = uri.getQueryParameter("code") != null
+        if (googleCode || (pending && !recoveryRequested)) {
+            // Never send an OAuth code through the implicit email importer or replay it.
+            setIntent(Intent(intent).apply { data = null })
+            if (!pending || GoogleBrowser.exchanging) return
+            lifecycleScope.launch {
+                try {
+                    val linked = GoogleBrowser.finish(this@MainActivity, uri)
+                    if (linked) android.widget.Toast.makeText(this@MainActivity,
+                        sh("Google hesabın bağlandı.", "Google account linked."), android.widget.Toast.LENGTH_LONG).show()
+                    recreate()
+                } catch (error: Exception) {
+                    if (error is kotlinx.coroutines.CancellationException &&
+                        error !is kotlinx.coroutines.TimeoutCancellationException) throw error
+                    val message = PlayerAccount.friendlyError(error.toString())
+                    if (PlayerAccount.hasPlayableSession()) {
+                        if (message.isNotBlank()) android.widget.Toast.makeText(this@MainActivity,
+                            message, android.widget.Toast.LENGTH_LONG).show()
+                    } else GoogleBrowser.notice = message
+                }
+            }
+            return
+        }
         bestEffortStartup("auth deeplink") {
             SupabaseProvider.client.handleDeeplinks(
                 intent = intent,
@@ -133,6 +157,14 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleAuthDeepLink(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Back from the browser without a code is cancellation, never a successful login.
+        if (GoogleBrowser.pending(this) && !GoogleBrowser.exchanging) {
+            lifecycleScope.launch { GoogleBrowser.abandon(this@MainActivity) }
+        }
     }
 
     override fun onStart() {
@@ -238,7 +270,7 @@ class MainActivity : ComponentActivity() {
                 typography = SonHarfTypography,
                 shapes = SonHarfShapes,
             ) {
-                AppStartupGate(
+                if (GoogleBrowser.exchanging) LaunchSplashFrame() else AppStartupGate(
                     clearUnrememberedSession = clearUnrememberedSession,
                     passwordRecoveryRequested = passwordRecoveryRequested,
                     onPasswordRecoveryFinished = {

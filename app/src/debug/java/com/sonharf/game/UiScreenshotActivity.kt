@@ -106,6 +106,8 @@ private fun WalnutIvoryScreenshotFixture() {
  val me=ProfileDto("preview-1","Ümit",gender="erkek",rating=617)
  when(stage) {
   "fallback"->FallbackRuntimeFixture()
+  "entry" -> EntryReview()
+  "google-return" -> GoogleReturnReview()
   "arena", "expert" -> DuelReview(expert = stage == "expert")
   "compact" -> androidx.compose.foundation.layout.Box(
       Modifier.fillMaxSize().background(Color(0xFF0C2737)),

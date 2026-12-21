@@ -314,7 +314,8 @@ private fun HomeSecureAccountBanner(userId: String?) {
                     linking = true
                     scope.launch {
                         runCatching { PlayerAccount.linkGoogle(context) }
-                            .onSuccess {
+                            .onSuccess { complete ->
+                                if (!complete) return@onSuccess
                                 guest = PlayerAccount.isGuest()
                                 message = sh("Google hesabına bağlandı. İlerlemen artık güvende.", "Linked to Google. Your progress is safe.")
                             }

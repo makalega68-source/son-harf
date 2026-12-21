@@ -1,4 +1,4 @@
-"""Exercise only the debug fixture's on-screen keyboard and the native Obi preview."""
+"""Check entry, Google handoff, the native Obi preview and the duel keyboard."""
 from pathlib import Path
 import re
 import subprocess
@@ -96,6 +96,37 @@ def preview():
     print("PASS: Obi dynamic material and three native actions", flush=True)
 
 
+def verify_entry():
+    stage("entry")
+    entry = await_ui("TÜRKÇE", "ENGLISH", "BAŞLA")
+    capture("welcome")
+    tap(entry, "ENGLISH")
+    english = await_ui("LET'S PLAY", "TÜRKÇE")
+    capture("welcome-en")
+    tap(english, "TÜRKÇE")
+    tap(await_ui("BAŞLA"), "BAŞLA")
+    methods = await_ui("Google ile devam et", "E-posta ile giriş yap", "Misafir olarak oyna")
+    capture("entry")
+    tap(methods, "E-posta ile giriş yap")
+    await_ui("GİRİŞ YAP", "ÜYE OL")
+    capture("email")
+    adb("shell", "input", "keyevent", "4")
+    methods = await_ui("Misafir olarak oyna", "Google ile devam et")
+    tap(methods, "Misafir olarak oyna")
+    guest = await_ui("HEMEN OYNA", "Erkek", "Kadın")
+    tap(guest, "HEMEN OYNA")
+    await_ui("Oyuncu adı en az 2 karakter olmalı.")
+    capture("guest")
+    adb("shell", "input", "keyevent", "4")
+    await_ui("Google ile devam et")
+    stage("google-return")
+    checks = await_ui("PKCE and cancellation verified", timeout=40)
+    verified = bool(named(checks, "Google redirect verified"))
+    print("PASS: intro, languages, methods, email, guest validation, PKCE and cancel", flush=True)
+    print("Google provider redirect matches the Android web client:", verified, flush=True)
+    capture("google-check")
+
+
 def verify_duel():
     adb("logcat", "-c")
     preview()
@@ -140,6 +171,7 @@ def verify_duel():
     stage("compact")
     await_ui("MUVAFFAKİYETSİZLEŞTİRİCİLERDEN", "Hedef M", "GÖNDER")
     capture("compact")
+    verify_entry()
     runtime = adb("logcat", "-d", "-s", "AndroidRuntime:E")
     Path("Game-arena-runtime.log").write_bytes(runtime)
     assert b"FATAL EXCEPTION" not in runtime, runtime

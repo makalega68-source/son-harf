@@ -61,9 +61,8 @@ fun StableV1App() {
     }
     var authChecked by remember { mutableStateOf(false) }
     var authenticated by remember { mutableStateOf(false) }
-    // The welcome clip and language choice come before sign-in. A signed-in player never sees them
-    // again: opening the app goes straight to the home page until they sign out in the profile.
-    var introDone by remember { mutableStateOf(false) }
+    // Keep the first-run choice across process loss during the browser round trip.
+    var introDone by remember { mutableStateOf(FirstRunLanguagePreferences.isComplete(context)) }
 
     LaunchedEffect(Unit) {
         // The stored session loads asynchronously: wait for it (and silently re-login with the
@@ -144,7 +143,7 @@ private fun ComebackGiftDialog(gift: ComebackGiftDto, onDismiss: () -> Unit) {
  * slightly more compact on phones. The language selector is intentionally unaffected.
  */
 @Composable
-private fun CompactAuthGate(onAuthenticated: () -> Unit) {
+internal fun CompactAuthGate(onAuthenticated: () -> Unit) {
     val density = LocalDensity.current
     CompositionLocalProvider(
         LocalDensity provides Density(
