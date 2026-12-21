@@ -105,6 +105,8 @@ private fun WalnutIvoryScreenshotFixture() {
  val me=ProfileDto("preview-1","Ümit",gender="erkek",rating=617)
  when(stage) {
   "fallback"->FallbackRuntimeFixture()
+  "arena", "expert" -> DuelReview(expert = stage == "expert")
+  "obi" -> androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Color(0xFF0C2737))) { ObiShowcase("tr") {} }
   "search"->PremierSearching("tr",me,{})
   "duel"->PremierLobby("tr",me,"",false,{}, {}, {})
   "versus"->PremierVsScreen("tr",me,null,GameRoomDto("preview","PREVIEW","preview-1",status="playing",isBot=true,botName="Selin"))

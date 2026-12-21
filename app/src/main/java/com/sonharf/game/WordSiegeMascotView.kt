@@ -398,6 +398,10 @@ internal class WordSiegeMascotView(context: Context) : View(context) {
     }
     // Skin: recoloured artwork plus the character's vector accessories.
     private var skin = WordSiegeMascotSkin.ORB
+    private val crystal by lazy(LazyThreadSafetyMode.NONE) { ObiGlass.create() }
+    private var material: ObiGlass? = null
+    private val orbit = ObiTrail()
+    private var idlePhase = 0f
     private var decor = WordSiegeMascotDecor.of(WordSiegeMascotSkin.ORB)
     private val eyePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
@@ -597,6 +601,7 @@ internal class WordSiegeMascotView(context: Context) : View(context) {
             hasInitialMove = true
         } else if (moveId != null && moveId != lastMoveId) {
             lastMoveId = moveId
+            if (lastMoveMine && skin == WordSiegeMascotSkin.ORB) orbit.launch(now, earned = true)
             reactionCell = moveCell
             moveGlanceUntil = now + 1_300L
             // Mostly it just watches: a full reaction only for strong moves and not too often;
@@ -666,6 +671,10 @@ internal class WordSiegeMascotView(context: Context) : View(context) {
         if (markActivity) markActive(now)
         // An explicit scene owns the body; keep the current spring position/velocity when interrupted.
         motionUntil = now
+        if (skin == WordSiegeMascotSkin.ORB && (action == WordSiegeMascotAction.CHEER ||
+                action == WordSiegeMascotAction.SPARKLE || action == WordSiegeMascotAction.HOP)) {
+            orbit.launch(now, earned = action == WordSiegeMascotAction.CHEER)
+        }
         actionKind = action
         actionStartedAt = now
         actionUntil = now + duration
@@ -743,6 +752,7 @@ internal class WordSiegeMascotView(context: Context) : View(context) {
     fun reactToTap() {
         val now = SystemClock.uptimeMillis()
         jellyAt = now
+        if (skin == WordSiegeMascotSkin.ORB) orbit.launch(now, earned = false)
         tapTimes[tapCount % tapTimes.size] = now
         tapCount++
         val poked = tapCount >= tapTimes.size && tapTimes.all { now - it < 2_000L }
@@ -1154,32 +1164,38 @@ internal class WordSiegeMascotView(context: Context) : View(context) {
 
         if (wing > .01f && skin != WordSiegeMascotSkin.BIRD) drawWings(canvas, now)
         decor.drawBehind(canvas)
-        drawLayer(canvas, "orb_face_base")
+        val obi = skin == WordSiegeMascotSkin.ORB
+        val glass = if (obi && canvas.isHardwareAccelerated) crystal else null
+        material = glass
         val sparkling = actionKind == WordSiegeMascotAction.SPARKLE && now < actionUntil
-        val glow = if (mood == WordSiegeMascotEmotion.PROUD || mood == WordSiegeMascotEmotion.EXCITED || sparkling) 45f else 0f
-        ovalRect.set(ORB_CX - ORB_RX, ORB_CY - ORB_RY, ORB_CX + ORB_RX, ORB_CY + ORB_RY)
-        // Sphere shading: darker away from the light, a soft key light and a small glint that
-        // slide opposite to where the head turns, and a thin bounce light on the lower rim.
-        canvas.drawOval(ovalRect, bodyShadePaint)
-        val lightX = ORB_CX - ORB_RX * .36f - headX * 26f
-        val lightY = ORB_CY - ORB_RY * .44f - headY * 14f
-        lightMatrix.setTranslate(lightX, lightY)
-        keyLightPaint.shader.setLocalMatrix(lightMatrix)
-        canvas.drawOval(ovalRect, keyLightPaint)
-        lightMatrix.setScale(1.5f, .8f)
-        lightMatrix.postTranslate(lightX - ORB_RX * .08f, lightY - ORB_RY * .1f)
-        glintPaint.shader.setLocalMatrix(lightMatrix)
-        canvas.drawCircle(lightX - ORB_RX * .08f, lightY - ORB_RY * .1f, 66f, glintPaint)
-        canvas.drawOval(ovalRect, rimLightPaint)
-        edgePaint.alpha = (120f + 20f * sin(now / 950f) + glow).toInt().coerceIn(0, 255)
-        canvas.drawOval(ovalRect, edgePaint)
+        if (obi) orbit.draw(canvas, now, front = false)
+        if (glass != null) {
+            idlePhase = (idlePhase + dt * .89f) % (2f * PI.toFloat())
+            val charge = max(orbit.intensity(now), .48f * obiPulse(now - typingAt, 360L))
+            glass.shell(canvas, .075f * sin(idlePhase) - .052f * gazeX,
+                .045f * cos(idlePhase * 2f) - .034f * gazeY, charge, urgency)
+        } else {
+            drawLayer(canvas, "orb_face_base")
+            val glow = if (mood == WordSiegeMascotEmotion.PROUD || mood == WordSiegeMascotEmotion.EXCITED || sparkling) 45f else 0f
+            ovalRect.set(ORB_CX - ORB_RX, ORB_CY - ORB_RY, ORB_CX + ORB_RX, ORB_CY + ORB_RY)
+            // Sphere shading: darker away from the light, a soft key light and a small glint that
+            // slide opposite to where the head turns, and a thin bounce light on the lower rim.
+            canvas.drawOval(ovalRect, bodyShadePaint)
+            val lightX = ORB_CX - ORB_RX * .36f - headX * 26f
+            val lightY = ORB_CY - ORB_RY * .44f - headY * 14f
+            lightMatrix.setTranslate(lightX, lightY)
+            keyLightPaint.shader.setLocalMatrix(lightMatrix)
+            canvas.drawOval(ovalRect, keyLightPaint)
+            lightMatrix.setScale(1.5f, .8f)
+            lightMatrix.postTranslate(lightX - ORB_RX * .08f, lightY - ORB_RY * .1f)
+            glintPaint.shader.setLocalMatrix(lightMatrix)
+            canvas.drawCircle(lightX - ORB_RX * .08f, lightY - ORB_RY * .1f, 66f, glintPaint)
+            canvas.drawOval(ovalRect, rimLightPaint)
+            edgePaint.alpha = (120f + 20f * sin(now / 950f) + glow).toInt().coerceIn(0, 255)
+            canvas.drawOval(ovalRect, edgePaint)
+        }
 
-        // Face features ride slightly ahead of the orb: they follow the gaze and fold downward when
-        // the head bows, which gives the round body a sense of depth.
-        // Features shift gently with the (slow) head and only a little when bowing, so the eyes
-        // stay in their sockets; the bow itself is carried by the body tilt and the gaze.
-        // A spherical turn: the facial plane travels around the orb and foreshortens.
-        // Eyes acquire the target before this damped head follows, including during travel.
+        // Eye sockets stay fixed. Only the optical axes turn towards the target.
         val yaw = headX.coerceIn(-1f, 1f)
         mascotFacePose(yaw, headY, bow, facePose)
         featureMatrix.setTranslate(facePose[0], facePose[1])
@@ -1266,6 +1282,7 @@ internal class WordSiegeMascotView(context: Context) : View(context) {
         }
         // The tuft is attached at the crown. Only its own small pivot sway may lag;
         // its root must share the body's exact transform on every frame.
+        if (obi) orbit.draw(canvas, now, front = true)
         decor.drawFront(canvas)
         decor.drawAura(canvas, now)
         // A worn hat covers the head top: no tuft and no antenna under it.
@@ -1286,7 +1303,8 @@ internal class WordSiegeMascotView(context: Context) : View(context) {
             // Full-rate reactions; quiet, small companions need half as many draw passes.
             // This clock belongs to the View and never recomposes the game board.
             // Idle breathing and blinking are slow, so an idle companion draws far less often.
-            val reacting = now < actionUntil || now < motionUntil || flying || speaking
+            val reacting = now < actionUntil || now < motionUntil || flying || speaking ||
+                (obi && orbit.intensity(now) > 0f)
             when {
                 reacting -> postInvalidateOnAnimation()
                 sleeping -> postInvalidateDelayed(80L)
@@ -1679,13 +1697,19 @@ internal class WordSiegeMascotView(context: Context) : View(context) {
         // The caller draws the lids into the same layer, then restores [eyeLayer].
         layerRect.set(eyeX - 150f, EYE_Y - 150f, eyeX + 150f, EYE_Y + 150f)
         eyeLayer = canvas.saveLayer(layerRect, null)
-        drawLayer(canvas, eye)
+        val eyeMaterial = material
         val irisScale = poseValue[P_IRIS]
-        canvas.save()
-        canvas.translate(lookX.coerceIn(-1f, 1f) * 24f, lookY.coerceIn(-1f, 1f) * 20f)
-        canvas.scale(irisScale, irisScale, irisX, IRIS_Y)
-        canvas.drawBitmap(layers.getValue(iris), null, artRect, atopPaint)
-        canvas.restore()
+        if (eyeMaterial != null) {
+            eyeMaterial.eye(canvas, eyeX == LEFT_EYE_X, lookX.coerceIn(-1f, 1f),
+                lookY.coerceIn(-1f, 1f), irisScale)
+        } else {
+            drawLayer(canvas, eye)
+            canvas.save()
+            canvas.translate(lookX.coerceIn(-1f, 1f) * 24f, lookY.coerceIn(-1f, 1f) * 20f)
+            canvas.scale(irisScale, irisScale, irisX, IRIS_Y)
+            canvas.drawBitmap(layers.getValue(iris), null, artRect, atopPaint)
+            canvas.restore()
+        }
         if (water > .02f) {
             // Glassy tear film along the lower lid.
             detailPaint.color = 0xFFBDF4FF.toInt()
@@ -2340,6 +2364,18 @@ internal class WordSiegeMascotView(context: Context) : View(context) {
         canvas.save()
         canvas.translate(x, y)
         canvas.scale(side, 1f)
+        if (skin == WordSiegeMascotSkin.ORB) {
+            val reach = obiReach(x)
+            val depth = 2200f / (2200f - reach * 390f)
+            canvas.scale(depth, depth)
+            canvas.rotate(-12f * reach)
+            val glove = material
+            if (glove != null) {
+                glove.mitten(canvas, side, reach)
+                canvas.restore()
+                return
+            }
+        }
         // A round mitten with a small thumb pointing up towards the body.
         handPath.rewind()
         handPath.addCircle(0f, 0f, 58f, Path.Direction.CW)

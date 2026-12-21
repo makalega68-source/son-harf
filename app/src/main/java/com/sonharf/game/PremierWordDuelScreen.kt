@@ -102,7 +102,7 @@ private fun <T> kotlinx.coroutines.flow.Flow<T>.premierKeepAlive(onFailure: () -
     }
 
 private enum class PremierStage { Loading, Lobby, Searching, Vs, Playing, Finished }
-private data class PremierMoveFeedback(val accepted: Boolean, val message: String)
+internal data class PremierMoveFeedback(val accepted: Boolean, val message: String)
 private const val PREMIER_TURN_SECONDS = 15
 private const val PREMIER_RECONNECT_SECONDS = 60
 /** Breather before every new round; the server adds it to the round's first turn. */
@@ -1079,12 +1079,14 @@ internal fun PremierLobby(
     val context = androidx.compose.ui.platform.LocalContext.current
     val owned = WordSiegeMascotOwnership.owned
     // The throne owner's week brings the Golden King everywhere, the lobby included.
-    val skin = remember(MascotSkinChoice.version, SonHarfCosmetics.throneChampion) {
+    val skin = remember(MascotSkinChoice.version, SonHarfCosmetics.throneChampion, owned) {
         if (SonHarfCosmetics.throneChampion) WordSiegeMascotSkin.GOLD_KING
         else WordSiegeMascotBond(context).skinChoice?.takeIf { it in owned } ?: owned.minByOrNull { it.ordinal }
     }
     // Eve owners (with Eve chosen) meet her here instead of the mascot.
     val eveHere = EveOwnership.activeForCurrentUser(context)
+    var showObi by remember { mutableStateOf(false) }
+    if (showObi) ObiShowcase(language) { showObi = false }
     var waveKey by remember { mutableStateOf(0L) }
     LaunchedEffect(Unit) { delay(600); waveKey = 1L }
     Column(
@@ -1128,7 +1130,19 @@ internal fun PremierLobby(
                         emotion = WordSiegeMascotEmotion.HAPPY,
                     )
                     else if(skin!=null)WordSiegeMascot(moveId=null,lastMoveMine=false,pendingCells=emptyList(),playerTurn=true,requestedEmotion=WordSiegeMascotEmotion.HAPPY,modifier=Modifier.size(114.4.dp),actionKey=waveKey,action=WordSiegeMascotAction.WAVE,skin=skin)
-                    else DuelCrest(true, Modifier.width(116.dp).height(92.dp), "VS")
+                    else Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        DuelCrest(true, Modifier.width(106.dp).height(68.dp), "VS")
+                        Surface(onClick = { showObi = true }, enabled = !busy,
+                            color = EventGold, shape = RoundedCornerShape(18.dp)) {
+                            Row(Modifier.padding(horizontal=11.dp, vertical=7.dp),
+                                verticalAlignment=Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.AutoAwesome, null, tint=Color(0xFF46310D), modifier=Modifier.size(15.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text(pt(language,"Obi’yi dene","Meet Obi"), color=Color(0xFF46310D),
+                                    fontSize=12.sp, fontWeight=FontWeight.Black, maxLines=1)
+                            }
+                        }
+                    }
                 }
             }
 
@@ -1419,7 +1433,7 @@ internal fun premierLocalRejection(word: String, required: String, usedWords: Co
 }
 
 @Composable
-private fun PremierArena(
+internal fun PremierArena(
     language: String,
     room: GameRoomDto,
     /** False while the word list and the room describe different moves: input waits for both. */
@@ -1475,7 +1489,9 @@ private fun PremierArena(
     // banked (rewarded video) hints, then Son Coin. Against a real opponent every player gets the
     // same three per match, so it stays even, and banked or bought hints are never spent there.
     val hintContext = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(meId) { EveOwnership.refresh(hintContext, meId) }
+    if (!androidx.compose.ui.platform.LocalInspectionMode.current) {
+        LaunchedEffect(meId) { EveOwnership.refresh(hintContext, meId) }
+    }
     // The hint words come from the bundled dictionary: load it off the main thread before the
     // first hint so asking for one never stalls a turn.
     LaunchedEffect(room.language) {
@@ -3531,7 +3547,7 @@ private fun profileWinRate(profile: ProfileDto?): Int {
     return if (total <= 0) 0 else ((profile.wins.toDouble() / total.toDouble()) * 100.0).toInt().coerceIn(0, 100)
 }
 
-private fun premierRequiredToken(room: GameRoomDto, words: List<GameWordDto>): String {
+internal fun premierRequiredToken(room: GameRoomDto, words: List<GameWordDto>): String {
     // Every round opens fresh (the server agrees): before its first word, any word may start it.
     if (room.roundWordCount == 0) return "★"
     val last = words.lastOrNull()?.normalizedWord?.trim().orEmpty()
@@ -3610,7 +3626,7 @@ private fun premierBotChatReply(language: String, message: String): String {
     }
 }
 
-private fun validationMessage(language: String, reason: String): String = when (reason) {
+internal fun validationMessage(language: String, reason: String): String = when (reason) {
     "invalid_length" -> pt(language, "En az 2 harf olmalı.", "At least 2 letters.")
     "invalid_characters" -> pt(language, "Geçersiz karakter var.", "Invalid characters.")
     "not_in_dictionary", "invalid_word" -> pt(language, "Sözlükte yok.", "Not in the dictionary.")

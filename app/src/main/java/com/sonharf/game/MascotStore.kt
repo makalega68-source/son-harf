@@ -290,6 +290,8 @@ internal fun MascotStoreSection() {
 
 @Composable
 private fun MascotStoreHero() {
+    var showObi by remember { mutableStateOf(false) }
+    if (showObi) ObiShowcase(SonHarfUiState.language) { showObi = false }
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = Color.Transparent,
@@ -332,9 +334,15 @@ private fun MascotStoreHero() {
                         }).size(if (skin == WordSiegeMascotSkin.ORB) 150.8.dp else if (skin.onSale) 122.dp else 111.8.dp)
                             .then(if (skin.onSale) Modifier else Modifier.mascotMist(8.dp)),
                         skin = skin,
+                        onTap = { if (skin == WordSiegeMascotSkin.ORB) showObi = true },
                     )
                     }
                 }
+            }
+            Spacer(Modifier.height(12.dp))
+            DuelAction(onClick = { showObi = true }, color = MascotShop.Gold,
+                modifier = Modifier.width(188.dp).height(50.dp)) {
+                Text(sh("Obi’yi dene", "Meet Obi"), color=Color(0xFF392505), fontSize=15.sp, fontWeight=FontWeight.Black)
             }
             Spacer(Modifier.height(12.dp))
             // The mascot's advantage, stated up front.

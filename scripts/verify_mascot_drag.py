@@ -83,3 +83,8 @@ assert b"FATAL EXCEPTION" not in runtime, runtime
 with open("Mascot-drag-runtime.log", "wb") as f:
     f.write(runtime)
 print("PASS: native mascot drag, no tap escape, saved placement survives restart", start, moved, restored)
+
+# The same connected emulator now exercises the companion's 3D stage and the duel it joins.
+from verify_son_harf import verify_duel
+
+verify_duel()
