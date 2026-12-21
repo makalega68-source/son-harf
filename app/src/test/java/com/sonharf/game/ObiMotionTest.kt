@@ -10,6 +10,7 @@ class ObiMotionTest {
         val p = ObiOrbit()
         p.project(0f)
         val start = p.x
+        val startY = p.y
         var front = 0
         for (i in 0..1000) {
             p.project(i / 1000f)
@@ -22,7 +23,8 @@ class ObiMotionTest {
         }
         assertTrue(front in 498..502)
         assertEquals(start, p.x, .001f)
-        assertEquals(726f, p.y, .001f)
+        // The orbit is tilted (the .12 dx term), so it closes on its own start height, not the centre line.
+        assertEquals(startY, p.y, .001f)
     }
 
     @Test fun projectionAndLightStayBoundedOnPauseTapAndResume() {
