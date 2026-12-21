@@ -465,7 +465,7 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
                 AtelierReject.NOT_IN_DICTIONARY -> feedback = AtelierFeedback(sh("“$shown” sözlükte yok.", "“$shown” is not in the dictionary."), false, nonce)
                 AtelierReject.ROUND_OVER -> Unit
                 null -> {
-                    val now = System.currentTimeMillis()
+                    val now = android.os.SystemClock.elapsedRealtime()
                     combo = if (lastWordAt > 0L && now - lastWordAt <= COMBO_WINDOW_MS) combo + 1 else 1
                     lastWordAt = now
                     val comboBonus = if (combo >= 2) (COMBO_STEP_POINTS * (combo - 1)).coerceAtMost(COMBO_MAX_BONUS) else 0
@@ -595,7 +595,7 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
                 mood = when {
                     happyUntil > System.currentTimeMillis() || current?.over == true && current.everySetDone -> WordSiegeMascotEmotion.HAPPY
                     current != null && !current.over && secondsLeft <= 10 -> WordSiegeMascotEmotion.STRESSED
-                    combo >= 2 && System.currentTimeMillis() - lastWordAt <= COMBO_WINDOW_MS -> WordSiegeMascotEmotion.EXCITED
+                    combo >= 2 && android.os.SystemClock.elapsedRealtime() - lastWordAt <= COMBO_WINDOW_MS -> WordSiegeMascotEmotion.EXCITED
                     else -> WordSiegeMascotEmotion.CALM
                 },
                 actionKey = mascotActionKey,
@@ -673,7 +673,7 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
                     // Tasks and the word slot on top; the letter pool sits at the bottom right above
                     // Temizle / Gönder, where the thumbs are.
                     if (mode == AtelierMode.DAILY) AtelierRivalStrip(raceBoard, current.score)
-                    AtelierMatchProgressCard(roundSeconds, secondsLeft, current, combo, best)
+                    AtelierMatchProgressCard(roundSeconds, secondsLeft, current, combo, best, lastWordAt)
                     AtelierTasks(current, language)
                     AtelierSlot(current, language, gain = gain, gainNonce = gainNonce, shakeNonce = shakeNonce) { index ->
                         SonHarfSoundFx.puzzleKey()
@@ -902,7 +902,8 @@ private fun AtelierPoolTile(letter: String, tileId: Long, size: Dp, used: Boolea
             .graphicsLayer {
                 scaleX = (.7f + .3f * appear.value) * squeeze
                 scaleY = (.7f + .3f * appear.value) * squeeze
-                translationY = (1f - appear.value) * -18f
+                rotationX = -32f * (1f - appear.value)
+                translationY = (1f - appear.value) * -9.dp.toPx() + (1f - squeeze) * 36.dp.toPx()
                 alpha = if (used) .38f else appear.value.coerceIn(0f, 1f)
             }
             .shadow(if (used || pressed) 0.dp else 1.5.dp, RoundedCornerShape(12.dp))
@@ -1003,6 +1004,7 @@ private fun AtelierSlot(state: AtelierState, language: String, gain: Int, gainNo
                     Box(
                         Modifier
                             .size(cell)
+                            .then(if (letter != null) Modifier.arenaLand(letter) else Modifier)
                             .clip(RoundedCornerShape(10.dp))
                             .background(arenaTileBrush(if (letter != null) AtelierUi.Cream else AtelierUi.WoodTop.copy(alpha = .7f)))
                             .arenaTileFinish()
@@ -1228,28 +1230,43 @@ private fun AtelierLoadError(onRetry: () -> Unit) {
 }
 
 @Composable
-private fun AtelierMatchProgressCard(seconds: Int, remaining: Int, state: AtelierState, combo: Int, best: Int) {
+private fun AtelierMatchProgressCard(seconds: Int, remaining: Int, state: AtelierState, combo: Int, best: Int, lastWordAt: Long) {
+    val deadline = lastWordAt + COMBO_WINDOW_MS
+    val chain = remember(lastWordAt) { Animatable(0f) }
+    var active by remember(lastWordAt) { mutableStateOf(false) }
+    LaunchedEffect(lastWordAt) {
+        val left = (deadline - android.os.SystemClock.elapsedRealtime()).coerceIn(0L, COMBO_WINDOW_MS)
+        if (lastWordAt > 0L && left > 0) {
+            active = true
+            chain.snapTo(left.toFloat() / COMBO_WINDOW_MS)
+            chain.animateTo(0f, tween(left.toInt(), easing = androidx.compose.animation.core.LinearEasing))
+            active = false
+        }
+    }
+    val streak = if (active) combo else 0
+    val nextBonus = (streak * COMBO_STEP_POINTS).coerceAtMost(COMBO_MAX_BONUS)
     val phase = atelierMatchPhase(seconds, remaining)
     val title = when (phase) {
         AtelierMatchPhase.WARMUP -> sh("HAZIRLIK", "WARM-UP")
         AtelierMatchPhase.STRATEGY -> sh("STRATEJİ", "STRATEGY")
         AtelierMatchPhase.FINAL -> sh("FİNAL", "FINAL PUSH")
     }
-    val objective = if (best > state.score) sh("Rekor için ${best - state.score + 1} puan", "${best - state.score + 1} points to beat your best")
-        else sh("Çıtayı yükselt: uzun kelime + görev + seri", "Raise the bar: long words + tasks + streaks")
+    val objective = if (active) sh("Süre dolmadan bir kelime daha  +$nextBonus", "One more word before the bar empties  +$nextBonus")
+        else if (best > state.score) sh("Rekor için ${best - state.score + 1} puan", "${best - state.score + 1} points to beat your best")
+        else sh("6 saniyede ikinci kelimeyi bul, seri başlat.", "Find a second word in 6 seconds for a streak.")
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(AtelierUi.Cream)
         .border(.8.dp, AtelierUi.Gold.copy(alpha = .4f), RoundedCornerShape(14.dp)).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(title, color = AtelierUi.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             Spacer(Modifier.weight(1f))
-            Text(sh("${state.words.size} kelime · ${combo.coerceAtLeast(0)} seri", "${state.words.size} words · ${combo.coerceAtLeast(0)} streak"),
+            Text(sh("${state.words.size} kelime · $streak seri", "${state.words.size} words · $streak streak"),
                 color = AtelierUi.InkMuted, fontSize = 11.sp)
         }
         androidx.compose.material3.LinearProgressIndicator(
-            progress = { (1f - remaining.toFloat() / seconds.coerceAtLeast(1)).coerceIn(0f, 1f) },
+            progress = { if (active) chain.value else (1f - remaining.toFloat() / seconds.coerceAtLeast(1)).coerceIn(0f, 1f) },
             modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(99.dp)),
-            color = if (phase == AtelierMatchPhase.FINAL) AtelierUi.Gold else AtelierUi.Green,
+            color = if (active || phase == AtelierMatchPhase.FINAL) AtelierUi.Gold else AtelierUi.Green,
             trackColor = AtelierUi.TileUsed,
         )
         Text(objective, color = AtelierUi.Ink, fontSize = 12.sp, maxLines = 2)

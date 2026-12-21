@@ -57,7 +57,9 @@ internal fun EntryAndStoreReview(stage: String) {
                 }
             }
             stage.startsWith("welcome") -> IntroWelcomeScreen {}
-            stage.startsWith("store") -> EconomyShopScreen(onCollection = {}, onPro = {})
+            stage.startsWith("store") -> Box(Modifier.fillMaxSize().background(Hf.Ground).statusBarsPadding().navigationBarsPadding()) {
+                EconomyShopScreen(onCollection = {}, onPro = {})
+            }
             stage == "inbox-dark" -> Column(Modifier.fillMaxSize().background(Hf.Ground).statusBarsPadding().padding(16.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Text("AKTİVİTE",color=Hf.Text,fontSize=24.sp,fontWeight=FontWeight.Black)
                 listOf("your_turn","rematch","friend_accepted").forEachIndexed { i,kind ->

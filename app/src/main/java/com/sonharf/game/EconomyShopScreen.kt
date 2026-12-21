@@ -1,6 +1,7 @@
 package com.sonharf.game
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -71,7 +72,7 @@ fun EconomyShopScreen(
             }
         }
         val selectedGroup = when (shown) { 4 -> 5; 6 -> 2; else -> shown }
-        val categories = listOf(9 to sh("Altın", "Gold"), 0 to sh("Vitrin", "Featured"), 2 to sh("Stil", "Style"),
+        val categories = listOf(0 to sh("Vitrin", "Featured"), 9 to sh("Altın", "Gold"), 2 to sh("Stil", "Style"),
             5 to "Obi", 7 to sh("Çerçeve", "Frames"), 3 to "PRO")
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             categories.forEach { (index, label) ->
@@ -133,10 +134,12 @@ private fun StoreTitleBar(balance: Int?, onBack: (() -> Unit)?) {
         } else {
             Spacer(Modifier.width(8.dp))
         }
+        Image(painterResource(R.drawable.arena_crown), null, Modifier.size(43.dp))
+        Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(sh("Mağaza", "Store"), color = LobbyPalette.Ink, fontSize = 27.sp,
                 fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(sh("Oyununa renk kat", "Make it yours"), color = LobbyPalette.Muted, fontSize = 12.sp)
+            Text(sh("Önce dene, sonra seç", "Try it before you choose"), color = LobbyPalette.Muted, fontSize = 12.sp)
         }
         HfPill(modifier = Modifier.padding(end = 6.dp), color = LobbyPalette.Paper, borderColor = LobbyPalette.Line) {
             HfCoin(20.dp)
@@ -278,6 +281,7 @@ private fun EconomyCatalogScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (section == 0) {
+            item(key = "try") { ArenaShowcase(onSection) }
             item { StoreProBanner(profile?.isVip == true) { onSection(3) } }
             item {
                 HfSecondaryButton(
@@ -291,7 +295,22 @@ private fun EconomyCatalogScreen(
 
         if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth(), color = Hf.Gold, trackColor = LobbyPalette.Paper) }
 
-        if (filtered.isEmpty() && !loading && section in setOf(2, 5, 6)) {
+        if (items.isEmpty() && !loading && section in setOf(0, 2, 5, 6)) {
+            item {
+                LobbyCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                        Text(sh("Ürünler şu an yüklenemiyor.", "Products are currently unavailable."), color = LobbyPalette.Ink)
+                        TextButton(onClick = {
+                            if (!loading) {
+                                loading = true
+                                notice = null
+                                scope.launch { try { reload() } finally { loading = false } }
+                            }
+                        }) { Text(sh("Yeniden dene", "Try again"), color = LobbyPalette.Accent) }
+                    }
+                }
+            }
+        } else if (filtered.isEmpty() && !loading && section in setOf(2, 5, 6)) {
             item {
                 LobbyCard(modifier = Modifier.fillMaxWidth()) {
                     Text(
@@ -379,7 +398,7 @@ private fun EconomyCatalogScreen(
         }
 
         if (section == 0) {
-            item {
+            if (storefront != null) item {
                 StoreDailyRewardCard(storefront, busy != null || loading) {
                     val b = backend
                     if (b != null && busy == null && storefront?.dailyClaimed == false) scope.launch {
@@ -515,9 +534,8 @@ internal fun VerifiedStoreProductCard(
     }
 
     Surface(
-        onClick = { if (owned || equipped) onCollection() else onAction() },
-        enabled = !busy && !lockedByPro,
-        modifier = modifier,
+        onClick = { previewOpen = true },
+        modifier = modifier.sonHarfPressScale(),
         shape = Hf.CardShape,
         color = LobbyPalette.Paper,
         // Legendary and prestige get a slightly stronger rim, nothing louder.
@@ -532,16 +550,19 @@ internal fun VerifiedStoreProductCard(
                 Text(
                     name,
                     color = LobbyPalette.Ink,
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                     lineHeight = 18.sp,
                     fontWeight = FontWeight.Black,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 26.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp),
                 )
                 Spacer(Modifier.height(6.dp))
-                StoreProductPreview(item, Modifier.fillMaxWidth().height(102.dp))
+                Box(Modifier.fillMaxWidth().height(108.dp)
+                    .background(Brush.radialGradient(listOf(tierColor.copy(alpha = .23f), Color.Transparent)))) {
+                    StoreProductPreview(item, Modifier.fillMaxSize().duelEntrance())
+                }
                 Spacer(Modifier.weight(1f).heightIn(min = 6.dp))
                 // A long goal reads as progress, not as a wall: coin share and any win requirement.
                 if (!owned && !equipped && !lockedByPro && playPrice == null && balance != null) {
@@ -615,16 +636,24 @@ internal fun VerifiedStoreProductCard(
         onDismissRequest = { previewOpen = false },
         containerColor = LobbyPalette.Paper,
         title = { Text(name, color = LobbyPalette.Ink, fontWeight = FontWeight.Black) },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            StoreProductPreview(item, Modifier.fillMaxWidth().height(230.dp), expanded = true)
+        text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (item.kind == "keyboard_theme") {
+                Box(Modifier.fillMaxWidth().background(LobbyBrand.Band, RoundedCornerShape(14.dp)).padding(10.dp)) {
+                    SampleKeys(item.id)
+                }
+            } else StoreProductPreview(item, Modifier.fillMaxWidth().height(196.dp).duelEntrance(), expanded = true)
             Text(tier.label, color = tierColor, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = .6.sp)
             Text(storeItemEffect(item) ?: storeKindLabel(item.kind), color = LobbyPalette.Ink, fontSize = 15.sp, lineHeight = 21.sp)
             Text(if (owned || equipped) sh("Koleksiyonunda", "In your collection") else if (lockedByPro) sh("PRO'ya özel", "PRO exclusive") else playPrice ?: "${item.diamondPrice} ${goldUnit()}", color = LobbyPalette.Gold, fontWeight = FontWeight.Bold)
         } },
-        confirmButton = { Button(enabled = !busy && !lockedByPro, onClick = {
+        confirmButton = { Button(enabled = !busy && !lockedByPro && (owned || equipped || playPrice != null ||
+            (balance != null && goal.coinsMissing == 0 && goal.requirementMet)), onClick = {
             previewOpen = false
             if (owned || equipped) onCollection() else onAction()
-        }) { Text(if (owned || equipped) sh("KOLEKSİYONUM", "MY COLLECTION") else sh("SATIN AL", "BUY")) } },
+        }) { Text(if (owned || equipped) sh("KOLEKSİYONUM", "MY COLLECTION") else if (lockedByPro) "PRO"
+            else if (playPrice == null && !goal.requirementMet) sh("Kilitli", "Locked")
+            else if (playPrice == null && goal.coinsMissing > 0) sh("Yetersiz altın", "Need more gold")
+            else sh("SATIN AL", "BUY")) } },
         dismissButton = { TextButton(onClick = { previewOpen = false }) { Text(sh("KAPAT", "CLOSE")) } },
     )
 }

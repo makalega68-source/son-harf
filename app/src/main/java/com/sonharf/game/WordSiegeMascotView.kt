@@ -1161,8 +1161,8 @@ internal class WordSiegeMascotView(context: Context) : View(context) {
         // Sphere shading: darker away from the light, a soft key light and a small glint that
         // slide opposite to where the head turns, and a thin bounce light on the lower rim.
         canvas.drawOval(ovalRect, bodyShadePaint)
-        val lightX = ORB_CX - ORB_RX * .36f - headX * 26f
-        val lightY = ORB_CY - ORB_RY * .44f - headY * 14f
+        val lightX = ORB_CX - ORB_RX * .36f - headX * 26f - gazeX * 17f
+        val lightY = ORB_CY - ORB_RY * .44f - headY * 14f - gazeY * 10f
         lightMatrix.setTranslate(lightX, lightY)
         keyLightPaint.shader.setLocalMatrix(lightMatrix)
         canvas.drawOval(ovalRect, keyLightPaint)
@@ -1279,6 +1279,18 @@ internal class WordSiegeMascotView(context: Context) : View(context) {
         drawAnimeMarks(canvas, now, mood)
         drawSparkles(canvas, now)
         drawTwinkles(canvas, now)
+        if (!sleeping && now < motionUntil && motionUntil > motionStartedAt &&
+            (mood == WordSiegeMascotEmotion.PROUD || mood == WordSiegeMascotEmotion.EXCITED)) {
+            val t = ((now - motionStartedAt).toFloat() / (motionUntil - motionStartedAt)).coerceIn(0f, 1f)
+            for (i in 0..2) {
+                val p = (t * 1.36f - .15f * i).coerceIn(0f, 1f)
+                val energy = sin(p * PI.toFloat()).coerceAtLeast(0f)
+                val sign = if (i == 1) -1f else 1f
+                drawStar(canvas, ORB_CX + sign * (ORB_RX + 20f + 54f * energy - 36f * i),
+                    ORB_CY - ORB_RY * (.11f + .56f * p + .12f * i), energy * (39f - 5f * i),
+                    if (i == 1) 0xFFA8FDF6.toInt() else 0xFFFFEB96.toInt(), (energy * 240f).toInt())
+            }
+        }
         drawHearts(canvas, now)
         canvas.restore()
 
@@ -1685,6 +1697,13 @@ internal class WordSiegeMascotView(context: Context) : View(context) {
         canvas.translate(lookX.coerceIn(-1f, 1f) * 24f, lookY.coerceIn(-1f, 1f) * 20f)
         canvas.scale(irisScale, irisScale, irisX, IRIS_Y)
         canvas.drawBitmap(layers.getValue(iris), null, artRect, atopPaint)
+        // Keep the two reflections inside the eyelids and move them less than the iris.
+        detailPaint.xfermode = atopPaint.xfermode
+        detailPaint.color = 0xB4FFF8D8.toInt()
+        canvas.drawCircle(irisX - 25f - lookX * 8f, IRIS_Y - 31f - lookY * 7f, 10f, detailPaint)
+        detailPaint.color = 0xA7ACF3FF.toInt()
+        canvas.drawCircle(irisX + 27f - lookX * 7f, IRIS_Y + 29f - lookY * 5f, 5f, detailPaint)
+        detailPaint.xfermode = null
         canvas.restore()
         if (water > .02f) {
             // Glassy tear film along the lower lid.

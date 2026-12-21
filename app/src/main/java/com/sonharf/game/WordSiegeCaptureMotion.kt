@@ -172,8 +172,19 @@ internal fun WordSiegeCaptureFlightOverlay(
                     } else {
                         Offset.Zero
                     }
+                    val glint = kotlin.math.sin(progress * Math.PI).toFloat().coerceIn(0f, 1f)
+                    val sweep = progress * 5.2f
+                    repeat(3) { i ->
+                        val a = sweep + i * 2.0944f
+                        val normal = Offset(kotlin.math.cos(a), kotlin.math.sin(a))
+                        val r = (18f + glint * 7f).dp.toPx()
+                        val p = center + normal * r
+                        val d = (2.6f * glint).dp.toPx()
+                        drawLine(Color(0xFFFFDF89).copy(alpha = .9f * glint), p - Offset(0f, d), p + Offset(0f, d), 1.3.dp.toPx())
+                        drawLine(Color.White.copy(alpha = glint.coerceIn(0f, 1f)), p - Offset(d, 0f), p + Offset(d, 0f), 1.dp.toPx())
+                    }
                     repeat(3) { particle ->
-                        val distance = (particle + 1) * 5.5f
+                        val distance = ((particle + 1) * 7f).dp.toPx()
                         drawCircle(
                             color = effect.accent.copy(alpha = .22f * (1f - particle / 3f)),
                             radius = (2.2f - particle * .38f).dp.toPx(),

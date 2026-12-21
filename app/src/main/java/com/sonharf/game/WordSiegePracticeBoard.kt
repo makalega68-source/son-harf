@@ -235,7 +235,7 @@ internal fun WordSiegePracticeBoard(
                     else Modifier
                         .padding(4.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(if (WordSiegeWalnutIvory.enabled) WordSiegeWalnutIvory.boardGrain else Brush.linearGradient(listOf(Color(0xFFD6CFC1), Color(0xFFD1CABB), Color(0xFFD6CFC1), Color(0xFFCEC6B6)))),
+                        .background(if (WordSiegeWalnutIvory.enabled) WordSiegeWalnutIvory.boardGrain else Brush.linearGradient(listOf(Color(0xFF627E87), Color(0xFF405A69), Color(0xFF3A5363), Color(0xFF263B50)))),
                 )
                 .clipToBounds()
                 .onGloballyPositioned {
@@ -520,6 +520,7 @@ private fun WordSiegePracticeBoardCell(
                 }
             }
             .padding(regionGap)
+            .then(if (pending) Modifier.arenaLand(letter) else Modifier)
             // Raised stones cast a short soft shadow; empty recesses cast none.
             .shadow(if (letter != null && !WordSiegeWalnutIvory.enabled) 2.dp else 0.dp, RoundedCornerShape(8.dp), clip = false)
             .clip(RoundedCornerShape(8.dp))

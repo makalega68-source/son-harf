@@ -305,7 +305,7 @@ private fun WordSiegeScoreMetric(label: String, value: Int, accent: Color, modif
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text("$value", color = WordSiegeGameUi.Text, fontSize = 16.sp, lineHeight = 18.sp, fontWeight = FontWeight.Black, maxLines = 1)
+            Text("$value", modifier = Modifier.arenaScore(value), color = WordSiegeGameUi.Text, fontSize = 16.sp, lineHeight = 18.sp, fontWeight = FontWeight.Black, maxLines = 1)
         }
     }
 }

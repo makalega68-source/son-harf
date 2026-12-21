@@ -10,19 +10,32 @@ out = Path("arena-check")
 def adb(*args):
     return subprocess.check_output(['adb', *args])
 def xml():
-    adb('shell', 'uiautomator', 'dump', '/sdcard/a11y.xml')
-    return ET.fromstring(adb('exec-out', 'cat', '/sdcard/a11y.xml'))
+    for i in range(3):
+        msg=adb('shell', 'uiautomator', 'dump', '/sdcard/a11y.xml')
+        if b'dumped to' in msg.lower():
+            root=ET.fromstring(adb('exec-out', 'cat', '/sdcard/a11y.xml'))
+            if any(node.get('package') == package for node in root.iter('node')):
+                return root
+            focus = adb('shell','dumpsys','window').decode(errors='ignore')
+            if any('mCurrentFocus' in line and 'Not Responding' in line and package not in line for line in focus.splitlines()):
+                adb('shell','input','keyevent','KEYCODE_BACK')
+        time.sleep(.7)
+    (out/'interrupted.png').write_bytes(adb('exec-out','screencap','-p'))
+    raise RuntimeError('No active game window')
 def click(label):
-    for _ in range(4):
+    print('Trying',label,flush=True)
+    for _ in range(3):
         root = xml()
         for node in root.iter('node'):
-            if label not in (node.get('text',''), node.get('content-desc','')): continue
+            if not any(' '.join(label.split()) == ' '.join(value.split()) for value in
+                       (node.get('text',''),node.get('content-desc',''))): continue
             x,y,x2,y2 = map(int,re.findall(r'\d+', node.get('bounds')))
             if x2<=x or y2<=y: continue
             adb('shell','input','tap',str((x+x2)//2),str((y+y2)//2))
             time.sleep(.35)
             return
         time.sleep(.6)
+    save('missing-control')
     raise ValueError('Control not found: '+label)
 def save(name):
     (out/(name+'.xml')).write_bytes(ET.tostring(xml(), encoding='utf-8'))

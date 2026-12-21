@@ -1892,6 +1892,7 @@ private fun PremierArena(
                 BoxWithConstraints(
                     Modifier.fillMaxSize()
                         .duelStage(PremierBoard.BoardTop, PremierBoard.BoardBottom, PremierBoard.TileEdge)
+                        .arenaSweep(latestMove?.id?.takeIf { it != initialMoveId && latestMoveScore > 0 }, latestMoveMine)
                         .padding(horizontal = 10.dp, vertical = 6.dp)
                 ) {
                     val low = maxHeight < 164.dp
@@ -2554,6 +2555,7 @@ private fun PremierSymmetricPlayerCard(
             Modifier
                 .fillMaxSize()
                 .duelRelief(if (active) soft else PremierBoard.Card, 20.dp, if (active) 4.dp else 2.dp)
+                .arenaChain(streak, accent, mirrored)
                 .background(Brush.horizontalGradient(
                     if (mirrored) listOf(Color.Transparent, accent.copy(alpha = if (active) .14f else .06f))
                     else listOf(accent.copy(alpha = if (active) .14f else .06f), Color.Transparent),
@@ -3422,6 +3424,7 @@ private fun PremierResult(language: String, room: GameRoomDto, meId: String?, bu
             rival = ResultScore(pt(language, "RAKİP", "RIVAL"), "$rivalScore"),
             // The loser is invited to carry on straight away; the winner can offer a rematch too.
             primaryLabel = if (busy) "…" else if (series?.complete == true) pt(language, "YENİ SERİ", "NEW SERIES")
+                else if (!room.isBot && series != null) pt(language, "RÖVANŞ · ${(series?.played ?: 0) + 1}/3", "REMATCH · ${(series?.played ?: 0) + 1}/3")
                 else if (won) pt(language, "RÖVANŞ", "REMATCH") else pt(language, "DEVAM EDELİM", "LET'S GO AGAIN"),
             onPrimary = { if (!busy) onRematch() },
             secondaryLabel = pt(language, "ANA SAYFA", "HOME"),

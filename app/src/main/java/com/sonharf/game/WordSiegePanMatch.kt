@@ -937,7 +937,7 @@ private fun PanSiegeBoard(
                     else Modifier
                         .padding(5.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(if (WordSiegeWalnutIvory.enabled) WordSiegeWalnutIvory.boardGrain else Brush.linearGradient(listOf(Color(0xFFD6CFC1), Color(0xFFD1CABB), Color(0xFFD6CFC1), Color(0xFFCEC6B6))))
+                        .background(if (WordSiegeWalnutIvory.enabled) WordSiegeWalnutIvory.boardGrain else Brush.linearGradient(listOf(Color(0xFF627E87), Color(0xFF405A69), Color(0xFF3A5363), Color(0xFF263B50))))
                         .border(1.dp, if (WordSiegeWalnutIvory.enabled) WordSiegeWalnutIvory.frameShade else Color(0xFFC9A560), RoundedCornerShape(14.dp)),
                 )
                 .clipToBounds()
@@ -1192,6 +1192,7 @@ private fun PanSiegeBoardCell(
                 },
             )
             .padding(regionGap)
+            .then(if (pending) Modifier.arenaLand(letter) else Modifier)
             // Raised stones cast a short soft shadow; empty recesses cast none.
             .shadow(if (letter != null && !WordSiegeWalnutIvory.enabled) 2.dp else 0.dp, RoundedCornerShape(7.dp), clip = false)
             .clip(RoundedCornerShape(7.dp))

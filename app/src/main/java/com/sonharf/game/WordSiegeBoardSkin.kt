@@ -241,6 +241,17 @@ internal fun Modifier.wordSiegeBoardFrame(skin: WordSiegeBoardSkin?, plate: Imag
                 r, c,
             )
         }
+        // Align the inlay with the fifteen lanes, including while zoomed.
+        for (line in 1 until 15) {
+            val at = size.width * line / 15f
+            val reach = band * (if (line % 5 == 0) .55f else .32f)
+            val inset = band * .17f
+            val ink = skin.inlay.copy(alpha = if (line % 5 == 0) .86f else .49f)
+            drawLine(ink, Offset(at, -reach), Offset(at, -inset), band * .035f)
+            drawLine(ink, Offset(at, size.height + reach), Offset(at, size.height + inset), band * .035f)
+            drawLine(ink, Offset(-reach, at), Offset(-inset, at), band * .035f)
+            drawLine(ink, Offset(size.width + reach, at), Offset(size.width + inset, at), band * .035f)
+        }
         // Recessed field: a dark lip on the inner edge, the plate tone, and shade falling from the rim.
         val lip = band * .12f
         drawRoundRect(
@@ -314,9 +325,9 @@ internal fun Modifier.wordSiegeCellBevel(dark: Boolean): Modifier = drawBehind {
 internal fun Modifier.wordSiegeClassicTileRim(base: Color): Modifier = drawBehind {
     val rim = size.minDimension * .05f
     val corner = size.minDimension * .135f
-    val shade = androidx.compose.ui.graphics.lerp(base, Color.Black, .13f)
+    val shade = androidx.compose.ui.graphics.lerp(base, Color.Black, .17f)
     drawRoundRect(shade, topLeft = Offset(rim / 2, rim / 2), size = Size(size.width - rim, size.height - rim), cornerRadius = CornerRadius(corner), style = Stroke(rim))
-    val bottom = size.minDimension * .085f
+    val bottom = size.minDimension * .105f
     drawRect(
         Brush.verticalGradient(listOf(shade.copy(alpha = 0f), shade), size.height - bottom * 1.6f, size.height),
         topLeft = Offset(0f, size.height - bottom * 1.6f), size = Size(size.width, bottom * 1.6f),
