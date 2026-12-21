@@ -36,3 +36,22 @@ internal fun obiPulse(elapsed: Long, duration: Long): Float {
 
 /** The hands approach the lens as they reach in front of the face, clearing the shell. */
 internal fun obiReach(x: Float): Float = ((510f - abs(x - 660f)) / 350f).coerceIn(0f, 1f)
+
+/** Project the optical axis from the same camera (distance four radii) as the glass shader. */
+internal class ObiOpticalAxis {
+    var x = 0f
+        private set
+    var y = 0f
+        private set
+    var depth = 1f
+        private set
+
+    fun aim(left: Boolean, gazeX: Float, gazeY: Float) {
+        val u = (if (left) .167f else -.167f) + gazeX.coerceIn(-1f,1f) * .205f
+        val v = .035f + gazeY.coerceIn(-1f,1f) * .17f
+        depth = 1f / kotlin.math.sqrt(1f + u*u + v*v)
+        val projection = 3.87298335f * depth / (4f - depth)
+        x = 124f * projection * u
+        y = 128f * projection * v
+    }
+}

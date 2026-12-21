@@ -27,6 +27,18 @@ class ObiMotionTest {
         assertEquals(startY, p.y, .001f)
     }
 
+    @Test fun opticalAxesAreMirroredAndAlwaysReachable() {
+        val a = ObiOpticalAxis()
+        val b = ObiOpticalAxis()
+        for (x in -12..12) for (y in -12..12) {
+            a.aim(true,x/10f,y/10f)
+            b.aim(false,-x/10f,y/10f)
+            assertEquals(a.x,-b.x,.0001f)
+            assertEquals(a.y,b.y,.0001f)
+            assertTrue(a.x in -61f..61f && a.y in -35f..35f && a.depth in .9f..1f)
+        }
+    }
+
     @Test fun projectionAndLightStayBoundedOnPauseTapAndResume() {
         for (i in -1000..2400) {
             val reach = obiReach(i.toFloat())

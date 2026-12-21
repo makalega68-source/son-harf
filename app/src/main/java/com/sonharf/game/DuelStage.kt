@@ -138,12 +138,14 @@ internal fun DuelCrest(versus: Boolean, modifier: Modifier, description: String?
 
 /** A short, ballistic spray outside the target glyph. A new match and resumed turns start still. */
 @Composable
-internal fun DuelSparks(event: Long?, accent: Color, modifier: Modifier) {
+internal fun DuelSparks(event: Long?, accent: Color, modifier: Modifier, landing: Boolean = false) {
     val time = remember { Animatable(1f) }
     var last by remember { mutableStateOf(event) }
     LaunchedEffect(event) {
         if (event != null && event != last) {
             last = event
+            time.snapTo(1f)
+            if (landing) kotlinx.coroutines.delay(250L)
             time.snapTo(0f)
             time.animateTo(1f, tween(620, easing = androidx.compose.animation.core.LinearEasing))
         } else time.snapTo(1f)

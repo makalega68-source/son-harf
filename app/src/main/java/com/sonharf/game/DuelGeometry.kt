@@ -68,3 +68,41 @@ internal fun confirmedDuelGain(oldCount: Int, count: Int, mine: Int, theirs: Int
 
 internal fun DuelGain?.pointsFor(count: Int, received: Int, mine: Boolean): Int =
     if (this != null && count == wordCount && received == count && this.mine == mine) points else 0
+
+/** Both inputs are already uppercased with the match language. A star is a free start. */
+internal fun matchingLink(required: String, typed: String): Int {
+    if (required == "★") return 0
+    val limit = min(required.length, typed.length)
+    for (i in 0 until limit) if (typed[i] != required[i]) return i
+    return limit
+}
+
+internal fun nextLinkKey(required: String, typed: String): Char? {
+    if (required == "★" || typed.length >= required.length) return null
+    if (matchingLink(required, typed) != typed.length) return null
+    return required[typed.length]
+}
+
+/** The z component peaks midway between the tile rack and the pedestal. */
+internal class DuelFlightPose {
+    var x = 0f
+        private set
+    var y = 0f
+        private set
+    var scale = 1f
+        private set
+
+    fun sample(progress: Float, dx: Float, dy: Float, initialSize: Float, targetSize: Float) {
+        val t = progress.coerceIn(0f, 1f)
+        val left = 1f - t
+        val arc = 4f * t * left
+        val ratio = (initialSize / targetSize.coerceAtLeast(1f)).coerceIn(.16f, 1f)
+        val perspective = 1f / (1f - .14f * arc)
+        x = dx * left
+        y = dy * left - targetSize * .105f * arc
+        scale = (ratio * left + t) * perspective
+    }
+}
+
+internal fun canTransferLetters(previousCount: Int, accepted: Int, received: Int, roundCount: Int): Boolean =
+    roundCount > 0 && accepted == previousCount + 1 && accepted == received

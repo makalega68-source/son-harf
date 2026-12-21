@@ -399,6 +399,7 @@ internal class WordSiegeMascotView(context: Context) : View(context) {
     // Skin: recoloured artwork plus the character's vector accessories.
     private var skin = WordSiegeMascotSkin.ORB
     private val crystal by lazy(LazyThreadSafetyMode.NONE) { ObiGlass.create() }
+    private val compatible by lazy(LazyThreadSafetyMode.NONE) { ObiCompat.create(resources) }
     private var material: ObiGlass? = null
     private val orbit = ObiTrail()
     private var idlePhase = 0f
@@ -1165,7 +1166,7 @@ internal class WordSiegeMascotView(context: Context) : View(context) {
         if (wing > .01f && skin != WordSiegeMascotSkin.BIRD) drawWings(canvas, now)
         decor.drawBehind(canvas)
         val obi = skin == WordSiegeMascotSkin.ORB
-        val glass = if (obi && canvas.isHardwareAccelerated) crystal else null
+        val glass = if (obi) (if (canvas.isHardwareAccelerated) crystal else null) ?: compatible else null
         material = glass
         val sparkling = actionKind == WordSiegeMascotAction.SPARKLE && now < actionUntil
         if (obi) orbit.draw(canvas, now, front = false)

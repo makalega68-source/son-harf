@@ -41,6 +41,7 @@ class UiScreenshotActivity : ComponentActivity() {
         if (intent.getStringExtra("review_stage") == "mascot-drag" && intent.getBooleanExtra("reset_mascot_position", false)) {
             getSharedPreferences("mascot_placement", MODE_PRIVATE).edit().remove("qa-drag:x").remove("qa-drag:y").commit()
         }
+        if (intent.getStringExtra("game_stage") == "expert") SonHarfCosmetics.gameThemeId = "theme_black"
         if (intent.hasExtra("review_stage")) SonHarfCosmetics.gameThemeId =
             if (intent.getStringExtra("review_stage").orEmpty().contains("dark")) "theme_black" else null
         setContent {
@@ -106,6 +107,16 @@ private fun WalnutIvoryScreenshotFixture() {
  when(stage) {
   "fallback"->FallbackRuntimeFixture()
   "arena", "expert" -> DuelReview(expert = stage == "expert")
+  "compact" -> androidx.compose.foundation.layout.Box(
+      Modifier.fillMaxSize().background(Color(0xFF0C2737)),
+      contentAlignment=androidx.compose.ui.Alignment.Center,
+  ) {
+      androidx.compose.foundation.layout.Box(Modifier.size(320.dp, 604.dp)) {
+          DuelReview(expert=false, compact=true)
+      }
+  }
+  "critical" -> DuelReview(expert=true, critical=true)
+  "obi-materials" -> ObiMaterialsReview()
   "obi" -> androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Color(0xFF0C2737))) { ObiShowcase("tr") {} }
   "search"->PremierSearching("tr",me,{})
   "duel"->PremierLobby("tr",me,"",false,{}, {}, {})

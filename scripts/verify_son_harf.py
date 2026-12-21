@@ -42,7 +42,8 @@ def await_ui(*labels, timeout=28):
     while time.monotonic() < end:
         try:
             seen = read_screen()
-        except (ET.ParseError, subprocess.SubprocessError):
+        except (ET.ParseError, subprocess.SubprocessError) as exc:
+            print("Transient UI tree read:", type(exc).__name__, flush=True)
             time.sleep(.8)
             continue
         if all(named(seen, item) for item in labels):
@@ -98,6 +99,9 @@ def preview():
 def verify_duel():
     adb("logcat", "-c")
     preview()
+    stage("obi-materials")
+    await_ui("GPU", "Uyumlu çizim")
+    capture("obi-materials")
     stage("arena")
     keys = await_ui("KALEM", "Hedef M", "HAMLE SIRASI SENDE", "GÖNDER")
     capture("arena")
@@ -119,13 +123,23 @@ def verify_duel():
     await_ui("IŞIK", "Hedef K", "HAMLE SIRASI RAKİPTE")
     capture("return")
     stage("expert")
-    keys = await_ui("Hedef LEM", "KALEM", "LEM")
+    keys = await_ui("Hedef LEM", "KALEM", "HAMLE SIRASI SENDE")
+    partial = spell(keys, "LE")
+    assert not named(partial, "Hedef harfle başlamalı."), "A valid partial link must not be rejected"
+    tap(keys, "M")
+    await_ui("LEM")
     capture("expert")
     tap(keys, "U")
     tap(keys, "R")
     tap(await_ui("LEMUR"), "GÖNDER")
     await_ui("LEMUR", "Hedef MUR")
     capture("expert-result")
+    stage("critical")
+    await_ui("Hedef LEM", "KALEM", "HAMLE SIRASI SENDE")
+    capture("critical")
+    stage("compact")
+    await_ui("MUVAFFAKİYETSİZLEŞTİRİCİLERDEN", "Hedef M", "GÖNDER")
+    capture("compact")
     runtime = adb("logcat", "-d", "-s", "AndroidRuntime:E")
     Path("Game-arena-runtime.log").write_bytes(runtime)
     assert b"FATAL EXCEPTION" not in runtime, runtime
