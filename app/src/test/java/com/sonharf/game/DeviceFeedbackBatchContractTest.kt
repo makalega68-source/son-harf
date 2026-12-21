@@ -39,7 +39,8 @@ class DeviceFeedbackBatchContractTest {
         val intro = repoFile("app/src/main/java/com/sonharf/game/IntroWelcome.kt")
         assertFalse(intro.contains("ChromaKeyVideo"))
         assertFalse(intro.contains("delay("))
-        assertTrue(intro.contains("Button(onClick = { onContinue(selected) }"))
+        // Entry is one tap on the welcome's action button, never a timed wait.
+        assertTrue(intro.contains("DuelAction(onClick = { onContinue(selected) }"))
     }
 
     private fun repoFile(path: String): String {
