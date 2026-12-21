@@ -8,6 +8,10 @@ adb shell svc data disable
 adb shell input keyevent 82
 sleep 4
 adb shell input keyevent KEYCODE_BACK
+result=0
+adb logcat -c
+python3 scripts/arena-play.py first || result=1
+adb logcat -b crash -d > arena-check/first.log
 for stage in home-dark welcome-dark store-dark mascot-face controls-dark duel atelier siege hunt; do
     adb shell am force-stop "$pkg"
     adb logcat -c
@@ -20,7 +24,7 @@ for stage in home-dark welcome-dark store-dark mascot-face controls-dark duel at
     sleep 3
     focus=$(adb shell dumpsys window | grep 'mCurrentFocus' | head -1)
     echo "$stage $focus"
-    if [[ "$focus" == *"Application Not Responding"* && "$focus" != *"$pkg"* ]]; then
+    if [[ "$focus" == *"Not Responding"* && "$focus" == *"launcher"* ]]; then
         adb shell input keyevent KEYCODE_BACK
         sleep 2
     fi
@@ -29,4 +33,7 @@ for stage in home-dark welcome-dark store-dark mascot-face controls-dark duel at
     adb shell pidof "$pkg" || exit 1
 done
 
-python3 scripts/arena-play.py
+python3 scripts/arena-play.py store || result=1
+python3 scripts/arena-play.py || result=1
+adb logcat -b crash -d > arena-check/last.log
+exit "$result"

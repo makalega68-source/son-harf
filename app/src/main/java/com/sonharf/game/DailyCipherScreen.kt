@@ -46,12 +46,15 @@ private fun huntLegend(mark: Char?) = when (mark) {
 }
 
 @Composable
-fun DailyCipherScreen(onBack: () -> Unit) {
+fun DailyCipherScreen(onBack: () -> Unit) = HuntArena(practiceOnly = false, onBack = onBack)
+
+@Composable
+internal fun HuntArena(practiceOnly: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
     val lang = SonHarfUiState.language
-    val backend = remember { if (SupabaseProvider.configured) OnlineGameBackend() else null }
+    val backend = remember { if (!practiceOnly && SupabaseProvider.configured) OnlineGameBackend() else null }
     val scope = rememberCoroutineScope()
-    var practice by remember { mutableStateOf(false) }
+    var practice by remember { mutableStateOf(practiceOnly) }
     var daily by remember(lang) { mutableStateOf<DailyCipherStatusDto?>(null) }
     var loading by remember { mutableStateOf(true) }
     var retry by remember { mutableIntStateOf(0) }
@@ -65,9 +68,11 @@ fun DailyCipherScreen(onBack: () -> Unit) {
     var local by remember(index, lang) { mutableStateOf(DailyCipherStatusDto("practice", lang)) }
     val dictionary by produceState<Set<String>?>(null, lang) {
         value = withContext(Dispatchers.IO) {
-            context.assets.open("dictionary/$lang.txt").bufferedReader().useLines { lines ->
-                lines.filter { it.length == 5 }.map { HuntRules.upper(it, lang) }.toHashSet()
-            }
+            runCatching {
+                context.assets.open("dictionary/$lang.txt").bufferedReader().useLines { lines ->
+                    lines.filter { it.length == 5 }.map { HuntRules.upper(it, lang) }.toHashSet()
+                }
+            }.getOrElse { prompts.toHashSet() }
         }
     }
     LaunchedEffect(retry, lang) {
@@ -157,7 +162,7 @@ fun DailyCipherScreen(onBack: () -> Unit) {
             status?.let { Text("${it.attempts} / ${it.maxAttempts}", color = HuntGold, fontWeight = FontWeight.Bold) }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(false, true).forEach { free ->
+            (if (practiceOnly) listOf(true) else listOf(false, true)).forEach { free ->
                 val active = practice == free
                 Surface(onClick = { changeMode(free) }, enabled = !pending, shape = RoundedCornerShape(14.dp),
                     color = if (active) HuntGold else LobbyBrand.Band, modifier = Modifier.weight(1f).heightIn(min = 45.dp)) {

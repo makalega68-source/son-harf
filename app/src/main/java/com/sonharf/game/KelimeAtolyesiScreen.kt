@@ -141,7 +141,10 @@ private fun atelierTaskText(task: AtelierTask, language: String): String = when 
 }
 
 @Composable
-internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
+internal fun KelimeAtolyesiScreen(onExit: () -> Unit) = AtelierArena(practiceOnly = false, onExit = onExit)
+
+@Composable
+internal fun AtelierArena(practiceOnly: Boolean, onExit: () -> Unit) {
     val context = LocalContext.current
     val language = SharedDictionaryService.canonicalLanguage(SonHarfUiState.language)
     val scope = rememberCoroutineScope()
@@ -188,7 +191,7 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
     var mascotAction by remember { mutableStateOf<WordSiegeMascotAction?>(null) }
     var mascotActionKey by remember { mutableStateOf(0L) }
     // Competition: the lobby (daily race + boards), practice rounds and the one official daily run.
-    val online = SupabaseProvider.configured
+    val online = !practiceOnly && SupabaseProvider.configured
     var mode by remember { mutableStateOf(AtelierMode.LOBBY) }
     // A new stage starts from the top so its mascot and heading cannot remain above the
     // preserved scroll offset from the previous stage.
@@ -540,7 +543,7 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
         }
     }
     // Hints won with a rewarded video are spent before any coins.
-    val bankedHints = RewardPassState.hints("kelime_atolyesi")
+    val bankedHints = if (practiceOnly) 0 else RewardPassState.hints("kelime_atolyesi")
     fun useBankedHint() {
         if (buyingHint) return
         buyingHint = true
@@ -582,10 +585,10 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
             if (mode == AtelierMode.LOBBY) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                     IconButton(onClick=onExit){Icon(Icons.Rounded.ArrowBack,null,tint=AtelierUi.Ink)}
-                    HfGameArt(R.drawable.kelime_atolyesi_game_icon,48.dp,48.dp,description=null)
+                    HfGameArt(R.drawable.arena_workshop,48.dp,48.dp,description=null)
                     Column(Modifier.padding(start=8.dp)) {
                         Text(sh("KELİME ATÖLYESİ","WORD WORKSHOP"),color=AtelierUi.Ink,fontSize=21.sp,fontWeight=FontWeight.Black)
-                        Text(sh("Harflerini seç. Kürsüyü ele geçir.","Choose your letters. Claim the podium."),color=AtelierUi.InkMuted,fontSize=11.sp)
+                        Text(if (practiceOnly) sh("Serbest antrenman", "Free practice") else sh("Harflerini seç. Kürsüyü ele geçir.","Choose your letters. Claim the podium."),color=AtelierUi.InkMuted,fontSize=11.sp)
                     }
                 }
             } else {
@@ -607,7 +610,7 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
                     else -> sh("Harflere dokun, kelimeni kur.", "Tap letters to build your word.")
                 },
                 hintsLeft = if (current != null && !current.over) hintsLeft + bankedHints else 0,
-                canBuyHint = current != null && !current.over && !hintBought,
+                canBuyHint = !practiceOnly && current != null && !current.over && !hintBought,
                 onHint = {
                     when {
                         hintsLeft > 0 -> askHint()
@@ -635,10 +638,10 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
                     onPractice = { if (engine != null) startPractice() },
                     onClaim = { claimReward() },
                     tournament = {
-                        AtelierTournamentCompact(tournament, startingDaily || startingRound, onJoin = { startTournament() },
+                        if (!practiceOnly) AtelierTournamentCompact(tournament, startingDaily || startingRound, onJoin = { startTournament() },
                             ready = readyForTournament, onReady = { readyForTournament = true })
                     },
-                    leaderboard = { AtelierTournamentLeaderboard(online) },
+                    leaderboard = { if (!practiceOnly) AtelierTournamentLeaderboard(online) },
                 )
                 }
                 current == null -> Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {

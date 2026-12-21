@@ -130,6 +130,8 @@ internal fun HomeLobbyScreen(
     Box(Modifier.fillMaxSize().background(LobbyBrand.Sky)) {
         Box(Modifier.matchParentSize().duelStage(LobbyBrand.Sky, LobbyBrand.NavBar, LobbyBrand.Gold, false))
 
+        val window = androidx.compose.ui.platform.LocalConfiguration.current
+        val small = window.screenHeightDp < 790 || window.fontScale > 1.1f
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             // Top band: menu on the left (settings live there), coins on the right.
             Row(Modifier.fillMaxWidth().background(LobbyBrand.Band).padding(horizontal = 8.dp, vertical = 2.dp),
@@ -174,10 +176,10 @@ internal fun HomeLobbyScreen(
                 }
             }
 
-            Box(Modifier.fillMaxWidth().height(114.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(if (small) 68.dp else 92.dp), contentAlignment = Alignment.Center) {
                 ArenaHarbour(Modifier.matchParentSize())
                 Image(rememberArtPainter(R.drawable.kelime_tahti_brand_logo), "Kelime Tahtı",
-                    contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(vertical = 9.dp).duelEntrance())
+                    contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(vertical = 5.dp).duelEntrance())
             }
 
             // Player card: photo, name with win rate and rating, and the league badge with its "?".
@@ -355,8 +357,8 @@ private fun RowScope.LobbyGameCard(
             }
             Column(Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                Image(painterResource(icon), null, modifier = Modifier.size(61.dp))
-                Text(title, color = Color.White, fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.Black,
+                Image(painterResource(icon), null, modifier = Modifier.size(if (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 790) 44.dp else 54.dp))
+                Text(title, color = Color.White, fontSize = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 370) 13.sp else 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.Black,
                     textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(detail, color = Color(0xFFFFE3AE), fontSize = 11.sp, lineHeight = 15.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)

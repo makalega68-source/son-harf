@@ -36,6 +36,11 @@ internal fun dailyLastLetterRemaining(endsAt: String?, serverNow: String, elapse
 
 @Composable
 internal fun DailyLastLetterScreen(language: String, onBack: () -> Unit) {
+    var localPractice by remember { mutableStateOf(false) }
+    if (localPractice) {
+        ArenaChainPractice(language) { localPractice = false }
+        return
+    }
     BackHandler(onBack = onBack)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -104,6 +109,11 @@ internal fun DailyLastLetterScreen(language: String, onBack: () -> Unit) {
         Text(sh("Herkese aynı başlangıç. 60 saniye, günde tek deneme ve ipucusuz oyun.",
             "The same start for everyone. 60 seconds, one attempt a day and no hints."), color = LobbyPalette.Muted)
         Text(sh("Bu alıştırmada RP veya XP kazanılmaz.", "This practice challenge does not award RP or XP."), color = LobbyPalette.Muted, fontSize = 12.sp)
+        if (current?.id == null || ended) {
+            OutlinedButton(onClick = { localPractice = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                Text(sh("Serbest zincir · Çevrimdışı oyna", "Free chain · Play offline"), color = LobbyPalette.Ink)
+            }
+        }
         if (current == null && !failed) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (failed) TextButton(onClick = { refresh++ }) { Text(sh("Bağlantı kurulamadı · Yenile", "Connection unavailable · Retry")) }
         current?.let { value ->
