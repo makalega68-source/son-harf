@@ -53,6 +53,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -73,7 +80,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sonharf.game.data.*
@@ -500,7 +506,8 @@ fun PremierWordDuelScreen() {
     LaunchedEffect(turnSeconds, stage, room?.disconnectedPlayerId, room?.currentPlayerId) {
         val reconnectGraceActive = room?.disconnectedPlayerId != null &&
             room?.disconnectedPlayerId == room?.currentPlayerId
-        if (stage == PremierStage.Playing && !reconnectGraceActive && turnSeconds in 1..5) {
+        if (stage == PremierStage.Playing && room?.currentPlayerId == backend.currentUserId() &&
+            room?.botTurn == false && !reconnectGraceActive && turnSeconds in 1..5) {
             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
     }
@@ -1085,7 +1092,7 @@ internal fun PremierLobby(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onHome) { Icon(Icons.Rounded.ArrowBack, null, tint = LobbyPalette.Ink) }
-            HfGameArt(R.drawable.son_harf_game_icon, 64.dp, 64.dp, description = "Son Harf")
+            DuelCrest(false, Modifier.size(width = 65.dp, height = 52.dp), "Son Harf")
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text("SON HARF", color = LobbyPalette.Ink, fontSize = 22.sp, fontWeight = FontWeight.Black)
@@ -1099,7 +1106,7 @@ internal fun PremierLobby(
             Modifier.weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            GameEventStage {
+            GameEventStage(modifier = Modifier.duelEntrance()) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                     ProfilePhotoAvatarWithGender(profile?.avatarPath,profile?.gender,profile?.displayName?:pt(language,"Oyuncu","Player"),56.dp,visible=profile?.avatarVisibility!="hidden",frameId=SonHarfCosmetics.profileFrameId)
                     Column(Modifier.weight(1f)) {
@@ -1108,11 +1115,12 @@ internal fun PremierLobby(
                     }
                     EventTag("1v1")
                 }
-                Text(pt(language,"Son harf senin hamlen.","The last letter is your next move."),color=Color.White,fontSize=28.sp,lineHeight=31.sp,fontWeight=FontWeight.Black)
+                Text(pt(language,"Zinciri sen kur.","Build your chain."),color=Color.White,fontSize=26.sp,lineHeight=30.sp,fontWeight=FontWeight.Black)
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                        Text(pt(language,"Zinciri koparma.\nÜç raundun galibi ol.","Keep the chain alive.\nWin the three-round duel."),color=Color.White.copy(alpha=.9f),fontSize=14.sp,lineHeight=19.sp,fontWeight=FontWeight.Bold)
-                        EventTag(pt(language,"15 SANİYE · 10 HAMLE","15 SECONDS · 10 TURNS"),gold=false)
+                        Text(pt(language,"Son harfle başla, yeni bir kelime bul.","Start with the last letter and find a new word."),color=Color.White.copy(alpha=.95f),fontSize=15.sp,lineHeight=20.sp,fontWeight=FontWeight.Bold)
+                        Text(pt(language, "3 RAUND  ·  15 SN", "3 ROUNDS  ·  15 SEC"), color = EventGold,
+                            fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = .7.sp)
                     }
                     if (eveHere) EveMascotBody(
                         modifier = Modifier.size(width = 134.dp, height = 114.4.dp),
@@ -1120,14 +1128,21 @@ internal fun PremierLobby(
                         emotion = WordSiegeMascotEmotion.HAPPY,
                     )
                     else if(skin!=null)WordSiegeMascot(moveId=null,lastMoveMine=false,pendingCells=emptyList(),playerTurn=true,requestedEmotion=WordSiegeMascotEmotion.HAPPY,modifier=Modifier.size(114.4.dp),actionKey=waveKey,action=WordSiegeMascotAction.WAVE,skin=skin)
+                    else DuelCrest(true, Modifier.width(116.dp).height(92.dp), "VS")
                 }
             }
 
             Surface(onClick = onDaily, enabled = !busy, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
                 color = LobbyPalette.Paper, border = BorderStroke(1.dp, LobbyPalette.Gold)) {
-                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(Modifier.duelRelief(LobbyPalette.Paper, 18.dp, 4.dp).padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    DuelDie("60", PremierBoard.Tile, PremierBoard.OnGold, Modifier.size(48.dp), gold = true,
+                        fontRatio = .46f, description = pt(language, "60 saniye", "60 seconds"))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(pt(language, "GÜNÜN ZİNCİRİ", "DAILY CHAIN"), color = LobbyPalette.Accent, fontWeight = FontWeight.Black, fontSize = 15.sp)
                     Text(pt(language, "Aynı başlangıç · 60 saniye · Günde tek deneme", "Same start · 60 seconds · One daily attempt"), color = LobbyPalette.Muted, fontSize = 12.sp)
+                    }
+                    Icon(Icons.Rounded.ChevronRight, null, tint = LobbyPalette.Accent)
                 }
             }
             PremierHowToPlay(language)
@@ -1144,23 +1159,14 @@ internal fun PremierLobby(
             }
         }
         Spacer(Modifier.height(12.dp))
-        val playPulse = rememberInfiniteTransition(label = "play").animateFloat(1f, 1.025f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "play-pulse")
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(62.dp)
-                .graphicsLayer { if (!busy) { scaleX = playPulse.value; scaleY = playPulse.value } }
-                .shadow(12.dp, RoundedCornerShape(20.dp), spotColor = PremierUi.Green)
-                .clip(RoundedCornerShape(20.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFF367C54), LobbyPalette.Green, Color(0xFF22553A))))
-                .border(1.dp, Color.White.copy(alpha = .35f), RoundedCornerShape(20.dp))
-                .clickable(enabled = !busy, onClick = onPlay),
-            contentAlignment = Alignment.Center,
-        ) {
+        DuelAction(onClick = onPlay, color = Color(0xFF147548), enabled = !busy,
+            modifier = Modifier.fillMaxWidth().height(62.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(30.dp))
+                if (busy) CircularProgressIndicator(Modifier.size(23.dp), color = Color.White, strokeWidth = 2.dp)
+                else Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(30.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(pt(language, "OYNA", "PLAY"), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
+                Text(if (busy) pt(language, "BAĞLANIYOR…", "CONNECTING…") else pt(language, "OYNA", "PLAY"),
+                    color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -1191,18 +1197,16 @@ private fun PremierHowToPlay(language: String) {
                         word.forEachIndexed { i,ch->
                             val link=i==word.lastIndex||index>0&&i==0
                             val lift by animateFloatAsState(if(active&&link)-4f else 0f,tween(350),label="rule-letter")
-                            Box(Modifier.graphicsLayer{translationY=lift}.size(32.dp).shadow(2.dp,RoundedCornerShape(7.dp))
-                                .clip(RoundedCornerShape(7.dp)).background(Brush.verticalGradient(if(link)listOf(Color(0xFFFFEAB0),EventGold)else listOf(PremierBoard.Tile,PremierBoard.TileShade)))
-                                .border(1.dp,PremierBoard.TileEdge,RoundedCornerShape(7.dp)),contentAlignment=Alignment.Center) {
-                                Text(ch.toString(),color=if(link)EventInk else PremierBoard.TileInk,fontSize=17.sp,fontWeight=FontWeight.Black)
-                            }
+                            DuelDie(ch.toString(), PremierBoard.Tile, if (link) PremierBoard.OnGold else PremierBoard.TileInk,
+                                Modifier.weight(1f, fill = false).size(36.dp).graphicsLayer { translationY = lift.dp.toPx() },
+                                gold = link, yaw = { if (link) -9f + lift * 2f else -4f })
                         }
                     }
                     if(active)Icon(Icons.Rounded.ArrowBack,null,tint=PremierUi.Green,modifier=Modifier.size(18.dp))
                 }
             }
             Text(pt(language,"KALEM → M ile MASA → A ile ARI","APPLE → E starts EAGLE → E starts EARTH"),color=PremierUi.Green,fontSize=11.sp,fontWeight=FontWeight.Bold)
-            Text(pt(language,"Son harften başla. Tekrar kullanmadan yeni kelime kur. Uzun kelimelerle daha çok puan kazan.","Start with the last letter. Build a new word without repeating. Longer words earn more points."),color=LobbyPalette.Muted,fontSize=12.sp,lineHeight=17.sp)
+            Text(pt(language,"Her kelimeye öncekinin son harfiyle başla. Aynı kelimeyi iki kez kullanamazsın.","Start with the last letter of the previous word. You can only use each word once."),color=LobbyPalette.Muted,fontSize=12.sp,lineHeight=17.sp)
         }
     }
 }
@@ -1227,7 +1231,7 @@ private fun PremierLanguageSwitch(language: String, onLanguage: (String) -> Unit
                 Surface(
                     modifier = Modifier.clickable { onLanguage(code) },
                     shape = RoundedCornerShape(99.dp),
-                    color = if (language == code) PremierUi.Ocean else Color.Transparent,
+                    color = if (language == code) Color(0xFF17576A) else Color.Transparent,
                 ) {
                     Text(label, Modifier.padding(horizontal = 11.dp, vertical = 7.dp), color = if (language == code) Color.White else PremierUi.Muted, fontSize = 10.sp, fontWeight = FontWeight.Black)
                 }
@@ -1250,8 +1254,11 @@ internal fun PremierSearching(language: String, me: ProfileDto?, onCancel: () ->
     val transition=rememberInfiniteTransition(label="search")
     val ripple=transition.animateFloat(0f,1f,infiniteRepeatable(tween(1800,easing=LinearEasing)),label="ripple")
     val wave=transition.animateFloat(0f,1f,infiniteRepeatable(tween(2400,easing=LinearEasing)),label="wave")
-    val dots by transition.animateFloat(0f,3.99f,infiniteRepeatable(tween(1500,easing=LinearEasing)),label="dots")
-    Column(Modifier.fillMaxSize().background(SonHarfTheme.Background).statusBarsPadding().navigationBarsPadding().padding(horizontal=18.dp,vertical=16.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+    val dotPhase = transition.animateFloat(0f,3.99f,infiniteRepeatable(tween(1500,easing=LinearEasing)),label="dots")
+    val dots by remember(dotPhase) { derivedStateOf { dotPhase.value.toInt() } }
+    Column(Modifier.fillMaxSize().background(SonHarfTheme.Background).statusBarsPadding().navigationBarsPadding()
+        .verticalScroll(rememberScrollState()).padding(horizontal=18.dp,vertical=16.dp),
+        verticalArrangement = Arrangement.Center, horizontalAlignment=Alignment.CenterHorizontally) {
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             HfGameArt(R.drawable.son_harf_game_icon,76.dp,76.dp,description="Son Harf")
             Text("SON HARF",color=PremierUi.Ink,fontSize=32.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)
@@ -1259,14 +1266,14 @@ internal fun PremierSearching(language: String, me: ProfileDto?, onCancel: () ->
         Spacer(Modifier.weight(1f))
         GameEventStage {
             EventTag(pt(language,"DÜELLO ARENASI","DUEL ARENA"))
-            Text(pt(language,"Rakip aranıyor","Finding a rival")+".".repeat(dots.toInt()),color=Color.White,fontSize=25.sp,fontWeight=FontWeight.Black)
+            Text(pt(language,"Rakip aranıyor","Finding a rival")+".".repeat(dots),color=Color.White,fontSize=25.sp,fontWeight=FontWeight.Black)
             Row(Modifier.fillMaxWidth().padding(vertical=16.dp),verticalAlignment=Alignment.CenterVertically) {
                 Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     ProfilePhotoAvatarWithGender(me?.avatarPath,me?.gender,me?.displayName?:pt(language,"Oyuncu","Player"),88.dp,accent=Hf.Green,visible=me?.avatarVisibility!="hidden",showGenderBadge=false,frameId=SonHarfCosmetics.profileFrameId)
                     Text(me?.displayName?:pt(language,"Sen","You"),color=Color.White,fontSize=14.sp,style=premiumNameStyle(SonHarfCosmetics.nameStyleId),fontWeight=if(SonHarfCosmetics.nameStyleId==null)FontWeight.Black else null,maxLines=1,overflow=TextOverflow.Ellipsis)
                     Text("${me?.rating?:1000} RP",color=EventGold,fontSize=11.sp,fontWeight=FontWeight.Bold)
                 }
-                Text("VS",Modifier.padding(horizontal=4.dp),color=EventGold,fontSize=26.sp,fontWeight=FontWeight.Black)
+                DuelCrest(true, Modifier.size(66.dp, 52.dp), "VS")
                 Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.size(93.dp),contentAlignment=Alignment.Center) {
                         Canvas(Modifier.matchParentSize()) {
@@ -1287,7 +1294,11 @@ internal fun PremierSearching(language: String, me: ProfileDto?, onCancel: () ->
                         val phase=(wave.value-index/(word.length+3f)).let{it-kotlin.math.floor(it)}
                         val hop=if(phase<.3f)kotlin.math.sin(phase/.3f*Math.PI).toFloat() else 0f
                         translationY=-8.dp.toPx()*hop
-                    }){HfLetterTile(ch.toString(),30.dp,fontSize=17.sp)}
+                        rotationX = hop * 24f
+                        rotationY = -hop * 12f
+                        cameraDistance = 12f * density
+                    }){DuelDie(ch.toString(), PremierBoard.Tile, if (index == word.lastIndex) PremierBoard.OnGold else PremierBoard.TileInk,
+                        Modifier.size(30.dp), gold = index == word.lastIndex)}
                 }
             }
             Text(pt(language,"Rating'ine uygun rakip eşleştiriliyor. İlk kelimeyle zinciri başlat.","Finding a rival with a similar rating. Start the chain with your first word."),color=Color.White.copy(alpha=.85f),fontSize=12.sp,lineHeight=17.sp,textAlign=TextAlign.Center)
@@ -1302,7 +1313,8 @@ internal fun PremierSearching(language: String, me: ProfileDto?, onCancel: () ->
 @Composable
 internal fun PremierVsScreen(language: String, me: ProfileDto?, opponent: ProfileDto?, room: GameRoomDto) {
     Column(
-        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(20.dp),
+        Modifier.fillMaxSize().duelStage(PremierArenaSky.BackgroundMid, PremierArenaSky.BackgroundBottom,
+            PremierBoard.TileEdge, inset = false).statusBarsPadding().navigationBarsPadding().padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(18.dp))
@@ -1311,11 +1323,7 @@ internal fun PremierVsScreen(language: String, me: ProfileDto?, opponent: Profil
         Spacer(Modifier.weight(1f))
         PremierVsPlayerCard(language, me?.displayName ?: pt(language, "Oyuncu", "Player"), me?.avatarPath, me?.gender, me?.avatarVisibility != "hidden", me?.rating ?: 1000, profileWinRate(me), PremierUi.Green, nameColor = SonHarfCosmetics.playerNameColor, nameEmblem = true, frameId = rememberPlayerFrame(me?.id), userId = me?.id)
         Spacer(Modifier.height(16.dp))
-        Surface(shape = RoundedCornerShape(99.dp), color = Color.Transparent) {
-            Box(Modifier.background(Brush.horizontalGradient(listOf(PremierUi.OceanDeep, Color(0xFF2C3E55)))).padding(horizontal = 27.dp, vertical = 10.dp)) {
-                Text("VS", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
-            }
-        }
+        DuelCrest(true, Modifier.size(150.dp, 106.dp), "VS")
         Spacer(Modifier.height(16.dp))
         if (room.isBot) {
             PremierVsPlayerCard(language, room.botName?.replace("KelimeBot", "KelimeAI")?.replace("WordBot", "WordAI") ?: pt(language, "KelimeAI", "WordAI"), null, null, true, (me?.rating ?: 1000), 50, PremierUi.Red, bot = true)
@@ -1331,7 +1339,14 @@ internal fun PremierVsScreen(language: String, me: ProfileDto?, opponent: Profil
 private fun PremierVsPlayerCard(language: String, name: String, avatar: String?, gender: String?, visible: Boolean, rating: Int, winRate: Int, accent: Color, bot: Boolean = false, nameColor: Color = PremierUi.Ink, nameEmblem: Boolean = false, frameId: String? = null, userId: String? = null) {
     val entrance=remember{Animatable(0f)}
     LaunchedEffect(Unit){entrance.animateTo(1f,spring(dampingRatio=.82f,stiffness=260f))}
-    GameEventStage(modifier=Modifier.graphicsLayer{alpha=entrance.value;translationX=(1f-entrance.value)*if(bot)-60f else 60f},gold=true) {
+    GameEventStage(modifier = Modifier.graphicsLayer {
+        val t = entrance.value.coerceIn(0f, 1f)
+        val sign = if (nameEmblem) -1f else 1f
+        alpha = t
+        translationX = (1f - t) * sign * 55.dp.toPx()
+        rotationY = sign * (1f - t) * 34f
+        cameraDistance = 17f * density
+    }, gold = true) {
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             if (bot) PremierBotAvatar(size = 70.dp, accent = accent, name = name)
             else ProfilePhotoAvatarWithGender(avatar,gender,name,70.dp,accent=accent,visible=visible,frameId=frameId)
@@ -1583,9 +1598,13 @@ private fun PremierArena(
     var rivalGain by remember(room.id) { mutableStateOf<Pair<Int, Int>?>(null) }
     var seenMyScore by remember(room.id) { mutableIntStateOf(myScore) }
     var seenRivalScore by remember(room.id) { mutableIntStateOf(rivalScore) }
-    LaunchedEffect(room.id, myScore, rivalScore) {
+    var seenCount by remember(room.id) { mutableIntStateOf(room.validWordCount) }
+    var moveGain by remember(room.id) { mutableStateOf<DuelGain?>(null) }
+    LaunchedEffect(room.id, room.validWordCount, myScore, rivalScore) {
         val mine = myScore - seenMyScore
         val theirs = rivalScore - seenRivalScore
+        moveGain = confirmedDuelGain(seenCount, room.validWordCount, mine, theirs)
+        seenCount = room.validWordCount
         seenMyScore = myScore
         seenRivalScore = rivalScore
         if (mine != 0) {
@@ -1597,11 +1616,7 @@ private fun PremierArena(
             rivalGain = gainKey to theirs
         }
     }
-    val latestMoveScore = when {
-        latestMove == null -> 0
-        latestMoveMine -> myGain?.second?.coerceAtLeast(0) ?: 10
-        else -> rivalGain?.second?.coerceAtLeast(0) ?: 10
-    }
+    val latestMoveScore = moveGain.pointsFor(room.validWordCount, words.size, latestMoveMine)
 
     // Sound: your turn, the rival's word, the last seconds.
     val initialMoveId = remember(room.id) { latestMove?.id }
@@ -1724,8 +1739,8 @@ private fun PremierArena(
     }
     // The mascot's home perch is the slot beside the target tile; it can fly across the arena.
     var arenaOrigin by remember { mutableStateOf(Offset.Zero) }
-    var arenaSize by remember { mutableStateOf(IntSize.Zero) }
     var mascotSlotCenter by remember { mutableStateOf<Offset?>(null) }
+    var mascotSlotPx by remember { mutableIntStateOf(0) }
     val mascotTouches = remember { WordSiegeMascotTouchState() }
 
     BoxWithConstraints(
@@ -1733,7 +1748,6 @@ private fun PremierArena(
             .fillMaxSize()
             .onGloballyPositioned {
                 arenaOrigin = it.positionInRoot()
-                arenaSize = it.size
             }
             .wordSiegeMascotTouchWatcher(mascotTouches)
     ) {
@@ -1744,17 +1758,24 @@ private fun PremierArena(
         val mascotSize = if (veryCompact) 64.dp else if (compact) 72.dp else if (tall) 94.dp else 84.dp
         val keyHeight = if (veryCompact) 33.dp else if (compact) 35.dp else if (tall) 42.dp else 39.dp
         val primaryGap = if (veryCompact) 4.dp else if (compact) 6.dp else 10.dp
+        val split = maxWidth >= 580.dp && maxHeight < 520.dp
+        val available = maxHeight
+        val controls: @Composable ColumnScope.() -> Unit = {
+            PremierInputBar(
+                language,
+                input,
+                required,
+                myTurn && !preparing && boardSynced,
+                busy,
+                usedWords = words,
+                shakeKey = if (moveFeedback?.accepted == false) moveFeedback.message else null,
+                verdict = moveFeedback?.message,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+            PremierKeyboard(language, input, enabled = myTurn && !busy && !preparing && boardSynced, keyHeight = keyHeight, onInput = onInput, onSubmit = onSubmit)
+        }
+        val playArea: @Composable ColumnScope.() -> Unit = {
 
-        Column(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(PremierArenaSky.BackgroundTop, PremierArenaSky.BackgroundMid, PremierArenaSky.BackgroundBottom)
-                    )
-                )
-                .statusBarsPadding()
-        ) {
             // Top bar: surrender on the left, chat on the right, the round in the middle.
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
@@ -1799,7 +1820,7 @@ private fun PremierArena(
             )
             // Under the countdown: a hint or notice line, else the hint button. It used to be a
             // separate strip above the keyboard; here it costs no height of its own.
-            val hintVisible = myTurn && !preparing && (hintsLeft > 0 || bankedHints > 0 || (room.isBot && !hintBought))
+            val hintVisible = myTurn && !preparing && boardSynced && !busy && (hintsLeft > 0 || bankedHints > 0 || (room.isBot && !hintBought))
             val clockLine: @Composable () -> Unit = {
                 val shownHint = stripHint
                 val message = shownHint ?: notice.takeIf { it.isNotBlank() }
@@ -1823,12 +1844,14 @@ private fun PremierArena(
                                 room.isBot -> buyHint()
                             }
                         },
+                        enabled = !buyingHint && !computingHint,
                         shape = RoundedCornerShape(99.dp),
                         color = PremierBoard.Gold.copy(alpha = .18f),
                         border = BorderStroke(1.dp, PremierBoard.Gold.copy(alpha = .7f)),
                     ) {
                         Text(
-                            if (hintsLeft > 0) pt(language, "💡 İpucu ($hintsLeft)", "💡 Hint ($hintsLeft)")
+                            if (computingHint || buyingHint) pt(language, "Aranıyor…", "Looking…")
+                            else if (hintsLeft > 0) pt(language, "💡 İpucu ($hintsLeft)", "💡 Hint ($hintsLeft)")
                             else if (bankedHints > 0) pt(language, "💡 İpucu ($bankedHints)", "💡 Hint ($bankedHints)")
                             else pt(language, "💡 +1 İpucu · ${com.sonharf.game.data.GameHintBackend.HINT_PRICE} Altın", "💡 +1 Hint · ${com.sonharf.game.data.GameHintBackend.HINT_PRICE} Gold"),
                             Modifier.padding(horizontal = 12.dp, vertical = 3.dp),
@@ -1855,6 +1878,7 @@ private fun PremierArena(
                 active = live && !preparing,
                 myWords = myRoundWords,
                 rivalWords = rivalRoundWords,
+                keepLine = stripHint != null || notice.isNotBlank() || hintVisible,
                 below = clockLine,
             )
             Spacer(Modifier.height(primaryGap))
@@ -1865,93 +1889,115 @@ private fun PremierArena(
                 color = Color.Transparent,
                 shadowElevation = 6.dp,
             ) {
-                Column(
-                    Modifier
-                        .fillMaxSize()
-                        .background(Brush.verticalGradient(listOf(PremierBoard.BoardTop, PremierBoard.BoardBottom)))
-                        .padding(horizontal = 12.dp, vertical = if (veryCompact) 6.dp else 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                BoxWithConstraints(
+                    Modifier.fillMaxSize()
+                        .duelStage(PremierBoard.BoardTop, PremierBoard.BoardBottom, PremierBoard.TileEdge)
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
                 ) {
-                    if (reconnectGraceActive) {
-                        PremierReconnectBanner(language, reconnectingMe, turnSeconds)
-                    } else {
-                        PremierTurnBadge(language, myTurn && !preparing, room.status, botThinking && !preparing, rivalName)
+                    val low = maxHeight < 164.dp
+                    val bannerHeight = if (low) 24.dp else 30.dp
+                    val wordHeight = when {
+                        low -> 39.dp
+                        maxHeight < 200.dp -> 40.dp
+                        else -> 46.dp
                     }
-                    Spacer(Modifier.weight(1f))
-                    // Last word as tiles, its linking letters in gold. The right/wrong verdict is not
-                    // repeated here (it held the new word back); the input, sound and mascot give it.
-                    val slip = rivalSlip
-                    Box(Modifier.fillMaxWidth().height(if (veryCompact) 44.dp else 52.dp), contentAlignment = Alignment.Center) {
+                    val reserved = if (low) 0.dp else wordHeight + (if (rivalSlip == null) 9.dp else 20.dp)
+                    val remaining = (maxHeight - reserved - bannerHeight).coerceAtLeast(1.dp)
+                    val caption = remaining >= 90.dp
+                    val targetEdge = minOf(targetSize, (remaining - if (caption) 17.dp else 0.dp).coerceAtLeast(1.dp))
+                    val edgeRoom = ((maxWidth - targetEdge) * .5f - 9.dp).coerceAtLeast(0.dp)
+                    val perch = if (low) 0.dp else minOf(mascotSize, edgeRoom, targetEdge * .65f, 58.dp)
+                    val turnBadge: @Composable () -> Unit = {
+                        if (reconnectGraceActive) PremierReconnectBanner(language, reconnectingMe, turnSeconds)
+                        else PremierTurnBadge(language, myTurn && !preparing && boardSynced,
+                            if (boardSynced) room.status else "syncing", botThinking && !preparing, rivalName)
+                    }
+                    val lastRow: @Composable () -> Unit = {
                         PremierLastWordCard(
                             language = language,
-                            // A new round has no chain yet: the last round's word is not shown as one.
                             word = if (room.roundWordCount == 0) "" else latestPlayedWord,
                             mine = latestMoveMine,
                             linkLetters = if (latestPlayedWord.isBlank()) 0 else required.length,
-                            veryCompact = veryCompact,
+                            veryCompact = veryCompact || low,
                         )
                     }
-                    // A rival's slip is a small readable label here; the last word's tiles stay visible.
-                    // Drawn above the letter tile below it, whose bounce used to cover the label.
-                    Box(Modifier.fillMaxWidth().height(22.dp).zIndex(2f), contentAlignment = Alignment.Center) {
-                        if (slip != null) {
-                            Text(
-                                slip,
-                                color = Color.White,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Black,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier
-                                    .background(PremierBoard.Rival, RoundedCornerShape(99.dp))
-                                    .padding(horizontal = 10.dp, vertical = 2.dp),
-                            )
+                    val target: @Composable () -> Unit = {
+                        PremierTargetCard(
+                            language = language, required = required, gameMode = room.gameMode,
+                            round = room.roundNo, size = targetEdge, active = myTurn && !preparing && boardSynced,
+                            suddenDeath = room.status == "sudden_death", event = latestMove?.id,
+                            typed = input.length, showLabel = caption,
+                        )
+                    }
+                    // No floating companion in the short two-column layout. Hints always have a text slot.
+                    if (low || perch < 29.dp) {
+                        SideEffect { mascotSlotCenter = null; mascotSlotPx = 0 }
+                    }
+                    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.fillMaxWidth().height(bannerHeight), contentAlignment = Alignment.Center) { turnBadge() }
+                        val slip = rivalSlip
+                        if (low) {
+                            Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Box(Modifier.fillMaxWidth().height(wordHeight), contentAlignment = Alignment.Center) { lastRow() }
+                                    if (slip != null) Text(slip, color = PremierBoard.Ink, fontSize = 10.sp, maxLines = 1)
+                                }
+                                Box(Modifier.width(targetEdge + 8.dp), contentAlignment = Alignment.Center) { target() }
+                            }
                         } else {
-                            Text("▼", color = PremierBoard.Ink.copy(alpha = .45f), fontSize = 12.sp)
+                            Spacer(Modifier.weight(1f))
+                            Box(Modifier.fillMaxWidth().height(wordHeight), contentAlignment = Alignment.Center) { lastRow() }
+                            if (slip != null) {
+                                Box(Modifier.height(20.dp).zIndex(2f), contentAlignment = Alignment.Center) {
+                                    Text(slip, Modifier.background(Color(0xFF9E3335), RoundedCornerShape(99.dp))
+                                        .padding(horizontal = 10.dp, vertical = 1.dp), color = Color.White, fontSize = 11.sp,
+                                        fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            } else {
+                                Canvas(Modifier.size(12.dp, 9.dp)) {
+                                    val c = Color(0xFFD9A748)
+                                    drawLine(c, Offset(0f,2f), center, 1.5.dp.toPx(), StrokeCap.Round)
+                                    drawLine(c, center, Offset(size.width,2f), 1.5.dp.toPx(), StrokeCap.Round)
+                                }
+                            }
+                            Box(Modifier.fillMaxWidth().height(targetEdge + if (caption) 17.dp else 0.dp),
+                                contentAlignment = Alignment.Center) {
+                                target()
+                                if (perch >= 29.dp) {
+                                    val mascotSize = perch
+                                    Box(Modifier.align(Alignment.CenterEnd).size(mascotSize).onGloballyPositioned { slot ->
+                                        val topLeft = slot.positionInRoot()
+                                        mascotSlotCenter = Offset(topLeft.x + slot.size.width / 2f, topLeft.y + slot.size.height / 2f)
+                                        mascotSlotPx = slot.size.width
+                                    })
+                                }
+                            }
+                            Spacer(Modifier.weight(1f))
                         }
                     }
-                    // The letter to play, flanked by the round's word counts (mirrored).
-                    Box(
-                        modifier = Modifier.fillMaxWidth().height((if (targetSize > mascotSize) targetSize else mascotSize) + 20.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        PremierTargetCard(
-                            language = language,
-                            required = required,
-                            gameMode = room.gameMode,
-                            round = room.roundNo,
-                            size = targetSize,
-                            active = myTurn && !preparing,
-                            suddenDeath = room.status == "sudden_death",
-                        )
-                        Box(
-                            Modifier.align(Alignment.CenterEnd).size(mascotSize).onGloballyPositioned { slot ->
-                                val topLeft = slot.positionInRoot()
-                                mascotSlotCenter = Offset(topLeft.x + slot.size.width / 2f, topLeft.y + slot.size.height / 2f)
-                            }
-                        )
-                    }
-                    Spacer(Modifier.weight(1f))
                 }
             }
-            // Keep the live input and custom keyboard outside the flexible arena body.
-            PremierInputBar(
-                language,
-                input,
-                required,
-                myTurn && !preparing && boardSynced,
-                busy,
-                usedWords = words,
-                shakeKey = if (moveFeedback?.accepted == false) moveFeedback.message else null,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            )
-            PremierKeyboard(language, input, enabled = myTurn && !busy && !preparing && boardSynced, keyHeight = keyHeight, onInput = onInput, onSubmit = onSubmit)
+        }
+        val floor = if (split) 326.dp else if (SonHarfCosmetics.keyboardPalette.panelImage != null) 590.dp else 554.dp
+        val space = if (available < floor) Modifier.verticalScroll(rememberScrollState()).height(floor) else Modifier.fillMaxHeight()
+        Row(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(PremierArenaSky.BackgroundTop,
+            PremierArenaSky.BackgroundMid, PremierArenaSky.BackgroundBottom))).statusBarsPadding().then(space)) {
+            if (split) {
+                Column(Modifier.weight(1f).fillMaxHeight(), content = playArea)
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center, content = controls)
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    playArea()
+                    controls()
+                }
+            }
         }
 
         val slotCenter = mascotSlotCenter
         val mascotAnchors = if (slotCenter == null) emptyList() else listOf(Offset(.5f, .5f))
         val mascotDensity = LocalDensity.current
-        val mascotBoxPx = with(mascotDensity) { mascotSize.toPx() }
+        val mascotBoxPx = mascotSlotPx.toFloat()
+        val companionEdge = with(mascotDensity) { mascotSlotPx.coerceAtLeast(1).toDp() }
         var moveObservation by remember(room.id) { mutableStateOf<Pair<Int, String>?>(null) }
         var lastObservationAt by remember(room.id) { mutableLongStateOf(0L) }
         LaunchedEffect(latestMove?.id) {
@@ -1968,7 +2014,7 @@ private fun PremierArena(
         }
         WordSiegeMascotCompanion(
             anchors = mascotAnchors,
-            mascotSize = mascotSize,
+            mascotSize = companionEdge,
             moveId = latestMove?.id,
             lastMoveMine = latestMoveMine,
             playerTurn = myTurn,
@@ -1977,7 +2023,7 @@ private fun PremierArena(
                     ((slotCenter?.x ?: 0f) - arenaOrigin.x - mascotBoxPx / 2f).toInt(),
                     ((slotCenter?.y ?: 0f) - arenaOrigin.y - mascotBoxPx / 2f).toInt(),
                 )
-            }.size(mascotSize).clipToBounds(),
+            }.size(companionEdge).clipToBounds(),
             moveScore = latestMoveScore,
             requestedEmotion = mascotEmotion,
             urgency = mascotUrgency,
@@ -1996,12 +2042,8 @@ private fun PremierArena(
             bubblePlacement = WordSiegeMascotBubblePlacement.PREFER_BELOW,
         )
 
-        ArenaMoveImpact(eventKey = latestMove?.id?.toString(),
-            label = if (latestMoveScore >= 12) pt(language, "ZİNCİR GÜÇLENİYOR · +$latestMoveScore", "CHAIN POWER · +$latestMoveScore")
-                else pt(language, "${latestPlayedWord.uppercase(premierLocale(language))} · +$latestMoveScore", "${latestPlayedWord.uppercase(premierLocale(language))} · +$latestMoveScore"),
-            accent = if (latestMoveMine) PremierBoard.Mine else PremierBoard.Danger,
-            modifier = Modifier.matchParentSize(), bannerTop = 112.dp)
-        ArenaCriticalFrame(turnSeconds, live && !preparing && !reconnectGraceActive, Modifier.matchParentSize())
+        // The two score cards show actual score deltas. Keep the board free of a duplicate banner.
+        ArenaCriticalFrame(turnSeconds, myTurn && live && !preparing && !reconnectGraceActive, Modifier.matchParentSize())
         PremierRoundAnnouncements(
             language = language,
             roundNo = room.roundNo,
@@ -2063,15 +2105,15 @@ private fun PremierArena(
 private fun PremierHeartbeatEdge(active: Boolean, seconds: Int) {
     if (!active) return
     val beat = rememberInfiniteTransition(label = "heartbeat")
-    val pulse by beat.animateFloat(
+    val pulse = beat.animateFloat(
         0f, 1f,
         infiniteRepeatable(keyframes { durationMillis = 700; 0f at 0; 1f at 120; .35f at 240; .85f at 340; 0f at 700 }),
         label = "heartbeat-pulse",
     )
     val strength = (6 - seconds) / 5f
     Canvas(Modifier.fillMaxSize()) {
-        val edge = size.minDimension * .22f
-        val color = Color(0xFFE5304A).copy(alpha = (.18f + .32f * strength) * pulse)
+        val edge = size.minDimension * .115f
+        val color = Color(0xFFE5304A).copy(alpha = (.08f + .13f * strength) * pulse.value)
         drawRect(Brush.verticalGradient(listOf(color, Color.Transparent), endY = edge))
         drawRect(Brush.verticalGradient(listOf(Color.Transparent, color), startY = size.height - edge))
         drawRect(Brush.horizontalGradient(listOf(color, Color.Transparent), endX = edge))
@@ -2203,7 +2245,7 @@ private fun PremierWordCountChip(label: String, words: Int, color: Color, active
     ) {
         Column(
             Modifier
-                .background(Brush.verticalGradient(listOf(color.copy(alpha = .10f + .08f * glow), PremierBoard.Card)))
+                .duelRelief(lerp(PremierBoard.Card, color, .06f + .08f * glow), 14.dp)
                 .padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -2244,15 +2286,16 @@ private fun PremierRoundPrep(
     onQuickMessage: (String) -> Unit,
     onOpenChat: () -> Unit,
 ) {
-    val pulse = rememberInfiniteTransition(label = "prep")
-    val beat by pulse.animateFloat(1f, 1.08f, infiniteRepeatable(tween(500), RepeatMode.Reverse), label = "prep-beat")
+    val beat = remember(seconds) { Animatable(0f) }
+    LaunchedEffect(beat) { beat.animateTo(1f, spring(dampingRatio = .72f, stiffness = 290f)) }
     val breakSky = if (SonHarfCosmetics.darkArenaTheme || SonHarfCosmetics.petrolMenus) {
         listOf(PremierArenaSky.BackgroundTop, PremierArenaSky.Surface)
     } else {
         listOf(Color(0xFF22324A), Color(0xFF2C3E55))
     }
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(breakSky)).pointerInput(Unit) {}, contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 24.dp)) {
+    Box(Modifier.fillMaxSize().duelStage(breakSky.last(), breakSky.first(), EventGold, false)
+        .pointerInput(Unit) {}, contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
             if (lastRoundWon != null) {
                 Text(
                     if (lastRoundWon) pt(language, "Raundu kazandın 🏆", "You won the round 🏆") else pt(language, "Raund rakibin", "Rival took the round"),
@@ -2272,14 +2315,10 @@ private fun PremierRoundPrep(
                 letterSpacing = 2.sp,
             )
             Text(pt(language, "Hazırlan", "Get ready"), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black)
-            Box(
-                Modifier.padding(vertical = 10.dp).size(96.dp).graphicsLayer { scaleX = beat; scaleY = beat }
-                    .background(PremierBoard.Tile, RoundedCornerShape(22.dp))
-                    .border(3.dp, PremierBoard.TileEdge, RoundedCornerShape(22.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("$seconds", color = PremierBoard.TileInk, fontSize = 44.sp, fontWeight = FontWeight.Black)
-            }
+            DuelDie(seconds.toString(), PremierBoard.Tile, PremierBoard.TileInk,
+                Modifier.padding(vertical = 10.dp).size(106.dp), large = true,
+                pitch = { 14f + (1f - beat.value) * 28f }, yaw = { -7f + (1f - beat.value) * 18f },
+                description = pt(language, "$seconds saniye", "$seconds seconds"))
             Text(
                 if (youStart) pt(language, "Yeni raundu sen başlatıyorsun", "You open the new round")
                 else pt(language, "Yeni raundu rakibin başlatıyor", "Your rival opens the new round"),
@@ -2491,7 +2530,8 @@ private fun PremierSymmetricPlayerCard(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Black,
                     modifier = Modifier.graphicsLayer {
-                        translationY = -28f - pop.value * 26f
+                        translationY = -(12f + pop.value * 11f).dp.toPx()
+                        rotationY = if (mirrored) -14f * (1f - pop.value) else 14f * (1f - pop.value)
                         alpha = (1f - pop.value).coerceIn(0f, 1f)
                     },
                 )
@@ -2513,11 +2553,12 @@ private fun PremierSymmetricPlayerCard(
         Row(
             Modifier
                 .fillMaxSize()
+                .duelRelief(if (active) soft else PremierBoard.Card, 20.dp, if (active) 4.dp else 2.dp)
                 .background(Brush.horizontalGradient(
                     if (mirrored) listOf(Color.Transparent, accent.copy(alpha = if (active) .14f else .06f))
                     else listOf(accent.copy(alpha = if (active) .14f else .06f), Color.Transparent),
                 ))
-                .padding(horizontal = 8.dp),
+                .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (!mirrored) {
@@ -2659,12 +2700,18 @@ private fun PremierPressureStrip(
     active: Boolean = true,
     myWords: Int = 0,
     rivalWords: Int = 0,
+    keepLine: Boolean = false,
     below: @Composable () -> Unit = {},
 ) {
     val danger = active && myTurn && seconds in 1..5
+    // A fresh turn fills immediately; avoid an empty bar during the first second.
+    val ratio = if (!active) 1f else (seconds.toFloat() / totalSeconds.coerceAtLeast(1)).coerceIn(0f, 1f)
+    var lastRatio by remember { mutableFloatStateOf(ratio) }
+    val refill = remember(ratio) { ratio > lastRatio }
+    SideEffect { lastRatio = ratio }
     val progress by animateFloatAsState(
-        if (!active) 1f else (seconds.coerceIn(0, totalSeconds).toFloat() / totalSeconds.coerceAtLeast(1)).coerceIn(0f, 1f),
-        tween(900, easing = LinearEasing),
+        ratio,
+        tween(if (refill) 100 else 900, easing = LinearEasing),
         label = "turn-bar",
     )
     val barColor = when {
@@ -2694,11 +2741,15 @@ private fun PremierPressureStrip(
                         .height(10.dp)
                         .drawBehind {
                             val r = size.height / 2f
-                            drawRoundRect(Color(0xFFD8E0E8), cornerRadius = CornerRadius(r, r))
+                            drawRoundRect(Color(0xFF0B2633), cornerRadius = CornerRadius(r, r))
+                            drawLine(Color.White.copy(alpha = .31f), Offset(r, size.height),
+                                Offset(size.width - r, size.height), 1.dp.toPx())
                             // Drains symmetrically toward the middle.
-                            val w = size.width * progress
+                            val w = size.width * progress.coerceIn(0f, 1f)
                             drawRoundRect(
-                                barColor.copy(alpha = flashState?.value ?: 1f),
+                                Brush.verticalGradient(listOf(lerp(barColor, Color.White, .44f), barColor,
+                                    lerp(barColor, Color.Black, .18f))),
+                                alpha = flashState?.value ?: 1f,
                                 topLeft = Offset((size.width - w) / 2f, 0f),
                                 size = Size(w, size.height),
                                 cornerRadius = CornerRadius(r, r),
@@ -2708,7 +2759,7 @@ private fun PremierPressureStrip(
                 if (active) {
                     Surface(shape = CircleShape, color = PremierUi.Surface, border = BorderStroke(2.dp, barColor), shadowElevation = 2.dp) {
                         // A fixed square with the digits centred on both axes (no font padding).
-                        Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(28.dp).duelRelief(PremierUi.Surface, 14.dp, 2.dp), contentAlignment = Alignment.Center) {
                             Text(
                                 "${seconds.coerceAtLeast(0)}",
                                 color = if (danger) PremierBoard.Danger else PremierBoard.Ink,
@@ -2728,7 +2779,7 @@ private fun PremierPressureStrip(
             // The line is always reserved so the board does not jump when it appears. It carries the
             // critical warning, or else the player's streak (in the layout, never over the cards).
             Box(Modifier.height(28.dp), contentAlignment = Alignment.Center) {
-                if (!danger) {
+                if (!danger || keepLine) {
                     below()
                 } else {
                     Text(
@@ -2747,40 +2798,66 @@ private fun PremierPressureStrip(
     }
 }
 
-/** A cream letter tile with a raised edge, like a real word-game tile. */
+/** A single rack animation per accepted word. A typed letter only animates at its own position. */
 @Composable
-private fun PremierLetterTile(
-    letter: String,
-    size: Dp,
-    gold: Boolean = false,
-    modifier: Modifier = Modifier,
-    fontScale: Float = .5f,
+internal fun DuelLetterRack(
+    word: String,
+    modifier: Modifier,
+    preferred: Dp,
+    suffix: Int = 0,
+    prefix: Int = 0,
+    typing: Boolean = false,
 ) {
-    // One face with a thin, even rim on all four sides (the old tile had only a bottom lip, so
-    // its top edge looked faded) and the letter centred on the face's own middle.
-    val shape = RoundedCornerShape(size * .2f)
-    Box(
-        modifier
-            .size(size)
-            .background(arenaTileBrush(if (gold) PremierBoard.Gold else PremierBoard.Tile), shape)
-            .clip(shape).arenaTileFinish()
-            .border(1.2.dp, if (gold) PremierBoard.GoldEdge else PremierBoard.TileEdge, shape),
-        contentAlignment = Alignment.Center,
-    ) {
-        val letterSize = (size.value * fontScale).sp
-        Text(
-            letter,
-            color = if (gold) PremierBoard.OnGold else PremierBoard.TileInk,
-            fontSize = letterSize,
-            fontWeight = FontWeight.Black,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            style = TextStyle(
-                lineHeight = letterSize,
-                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
-            ),
-        )
+    if (word.isEmpty()) return
+    val rise = remember(if (typing) null else word) { Animatable(if (typing) 1f else 0f) }
+    val total = premierWordLandMillis(word.length).toInt()
+    LaunchedEffect(if (typing) null else word) {
+        if (!typing) rise.animateTo(1f, tween(total, easing = LinearEasing))
+    }
+    BoxWithConstraints(modifier.clearAndSetSemantics { contentDescription = word }, contentAlignment = Alignment.Center) {
+        val rack = duelRackLayout(word.length, maxWidth.value, maxHeight.value, preferred.value)
+        if (rack.edge < 1f) return@BoxWithConstraints
+        // Use pixel positions, not the sum of rounded dp widths, to fit the last glyph at every density.
+        val display = LocalDensity.current
+        val gapPx = with(display) { rack.gap.dp.roundToPx() }
+        val edgePx = with(display) {
+            minOf(rack.edge.dp.roundToPx(), (maxWidth.roundToPx() - (rack.columns - 1) * gapPx) / rack.columns,
+                (maxHeight.roundToPx() - (rack.rows - 1) * gapPx) / rack.rows).coerceAtLeast(1)
+        }
+        val tile = with(display) { edgePx.toDp() }
+        val gap = with(display) { gapPx.toDp() }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(gap)) {
+            repeat(rack.rows) { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    val start = row * rack.columns
+                    for (index in start until minOf(start + rack.columns, word.length)) {
+                        val linked = index < prefix || index >= word.length - suffix
+                        val pop = if (typing) remember(index, word[index]) {
+                            Animatable(if (index == word.lastIndex) 0f else 1f)
+                        } else null
+                        if (pop != null) LaunchedEffect(pop) { pop.animateTo(1f, spring(dampingRatio = .68f, stiffness = 540f)) }
+                        DuelDie(
+                            text = word[index].toString(), face = PremierBoard.Tile,
+                            ink = if (linked) PremierBoard.OnGold else PremierBoard.TileInk,
+                            gold = linked,
+                            fontRatio = if (tile < 24.dp) .72f else .64f,
+                            modifier = Modifier.size(tile).graphicsLayer {
+                                val progress = pop?.value ?: FastOutSlowInEasing.transform(
+                                    ((rise.value * total - index * PREMIER_WORD_TILE_STAGGER_MS) /
+                                        PREMIER_WORD_TILE_DROP_MS).coerceIn(0f, 1f))
+                                val distance = 1f - progress
+                                cameraDistance = 10f * this.density
+                                rotationX = distance * if (typing) 43f else -48f
+                                translationY = distance * size.height * if (typing) .36f else -.54f
+                                scaleX = 1f - .23f * distance
+                                scaleY = scaleX
+                                alpha = (.30f + .70f * progress).coerceIn(0f, 1f)
+                            },
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -2813,74 +2890,68 @@ private fun PremierTargetCard(
     totalSeconds: Int = PREMIER_TURN_SECONDS,
     active: Boolean = true,
     suddenDeath: Boolean = false,
+    event: Long? = null,
+    typed: Int = 0,
+    showLabel: Boolean = true,
 ) {
     // A light sweep crosses the tile whenever a new letter arrives, and again gently on your turn.
     val shine = remember(required) { Animatable(-.4f) }
-    LaunchedEffect(required, active) {
+    LaunchedEffect(required, active, event) {
         shine.snapTo(-.4f)
         shine.animateTo(1.4f, tween(950, easing = FastOutSlowInEasing))
     }
-    // A new letter settles in.
-    val drop = remember(required) { Animatable(0f) }
-    LaunchedEffect(required) { drop.animateTo(1f, spring(dampingRatio = .82f, stiffness = 360f)) }
-    val tile = size * .84f
-    val shape = RoundedCornerShape(tile * .24f)
+    val drop = remember(required, event, round) { Animatable(0f) }
+    LaunchedEffect(drop) { drop.animateTo(1f, spring(dampingRatio = .73f, stiffness = 315f)) }
+    val nudge = remember { Animatable(0f) }
+    LaunchedEffect(typed, active) {
+        if (active && typed > 0) {
+            nudge.snapTo(if (typed % 2 == 1) 1f else -1f)
+            nudge.animateTo(0f, spring(dampingRatio = .64f, stiffness = 460f))
+        } else nudge.snapTo(0f)
+    }
+    val tile = size * .98f
+    val shape = RoundedCornerShape(tile * .21f)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-            Box(
-                Modifier
-                    .size(tile)
-                    .graphicsLayer {
-                        val s = .7f + .3f * drop.value
-                        scaleX = s
-                        scaleY = s
-                        alpha = drop.value.coerceIn(0f, 1f)
-                    }
-                    .shadow(10.dp, shape, ambientColor = PremierBoard.GoldEdge, spotColor = PremierBoard.GoldEdge)
-                    .clip(shape)
-                    .background(
-                        // Black Theme: a glossy black tile with a gold rim, like the Black Theme board.
-                        if (SonHarfCosmetics.darkArenaTheme) Brush.verticalGradient(listOf(Color(0xFF3B3C43), Color(0xFF1F2025), Color(0xFF0E0F12)))
-                        else Brush.verticalGradient(listOf(Color(0xFFFFF8E1), Color(0xFFF7E4AA), Color(0xFFECCB78))),
-                    )
-                    .border(1.5.dp, Brush.verticalGradient(listOf(Color(0xFFFBEFC8), Color(0xFFB8913F))), shape),
-                contentAlignment = Alignment.Center,
-            ) {
-                // Glossy top light, like a polished wooden tile.
-                Box(
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .fillMaxHeight(.42f)
-                        .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = if (SonHarfCosmetics.darkArenaTheme) .16f else .55f), Color.Transparent))),
-                )
-                // Sized in dp so the system font size can never push the letter out of its tile.
+            val gold = PremierBoard.Gold
+            val edge = if (active) gold else PremierBoard.Rival
+            Canvas(Modifier.matchParentSize()) {
+                val d = this.size.minDimension
+                if (d <= 0f) return@Canvas
+                val ambient = Brush.radialGradient(listOf(edge.copy(alpha = .38f), Color.Transparent),
+                    center = center, radius = d * .76f)
+                drawCircle(ambient, radius = d * .76f)
+                drawOval(Color.Black.copy(alpha = .21f), Offset(d * .04f, d * .805f), Size(d * .92f, d * .17f))
+                drawOval(edge.copy(alpha = .68f), Offset(d * .04f, d * .79f), Size(d * .92f, d * .17f), style = Stroke(d * .016f))
+            }
+            DuelSparks(event, gold, Modifier.matchParentSize())
+            Box(Modifier.size(tile).graphicsLayer {
+                val left = 1f - drop.value
+                translationY = -left * 9.dp.toPx()
+                scaleX = 1f - .18f * left
+                scaleY = scaleX
+            }) {
+                // Convert through dp, independent of accessibility font scaling on the rest of the UI.
                 val letterSize = with(LocalDensity.current) {
                     (tile * when {
                         required.length > 2 -> .24f
                         required.length > 1 -> .34f
-                        else -> .5f
+                        else -> .59f
                     }).toSp()
                 }
-                Text(
-                    required,
-                    color = PremierBoard.TileInk,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 0.sp,
-                    maxLines = 1,
-                    softWrap = false,
-                    textAlign = TextAlign.Center,
-                    // Centred on the tile's own middle: no font padding, line box trimmed both ends.
-                    style = TextStyle(
-                        fontSize = letterSize,
-                        lineHeight = letterSize,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
-                    ),
-                )
-                PremierTileShine(shine.value, Modifier.matchParentSize())
+                val ratio = with(LocalDensity.current) { letterSize.toPx() / tile.toPx().coerceAtLeast(1f) }
+                val spoken = if (required == "★") pt(language, "Serbest kelime", "Free word")
+                    else pt(language, "Hedef $required", "Target $required")
+                DuelDie(required, PremierBoard.Tile, PremierBoard.TileInk, Modifier.matchParentSize(),
+                    large = true, fontRatio = ratio, description = spoken,
+                    pitch = { 17f + 25f * (1f - drop.value) + nudge.value * 3f },
+                    yaw = { (if (active) -8f else 8f) + (1f - drop.value) * 21f + nudge.value * 6f })
+                Box(Modifier.align(Alignment.Center).size(tile * .79f).clip(shape)) {
+                    if (shine.isRunning) PremierTileShine(shine.value, Modifier.matchParentSize())
+                }
             }
         }
+        if (showLabel)
         Text(
             when {
                 suddenDeath -> pt(language, "ANİ ÖLÜM", "SUDDEN DEATH")
@@ -2892,7 +2963,7 @@ private fun PremierTargetCard(
             fontSize = 9.sp,
             fontWeight = FontWeight.Black,
             letterSpacing = 1.4.sp,
-            modifier = Modifier.padding(top = 4.dp),
+            modifier = Modifier.padding(top = 2.dp), maxLines = 1,
         )
     }
 }
@@ -2917,41 +2988,16 @@ private fun PremierLastWordCard(
         )
         return
     }
-    val letters = latestPlayedWord.toList()
-    val tileSize = when {
-        letters.size > 11 -> 22.dp
-        letters.size > 8 -> 26.dp
-        veryCompact -> 30.dp
-        else -> 34.dp
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-        Surface(shape = RoundedCornerShape(6.dp), color = (if (mine) PremierBoard.Mine else PremierBoard.Rival)) {
-            Text(
-                if (mine) pt(language, "SEN", "YOU") else pt(language, "RAKİP", "RIVAL"),
-                Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
-                color = Color.White,
-                fontSize = 8.sp,
-                fontWeight = FontWeight.Black,
-            )
-        }
-        Spacer(Modifier.width(4.dp))
-        letters.forEachIndexed { index, char ->
-            // Staggered drop: each tile falls in a moment after the previous one.
-            val fall = remember(latestPlayedWord, index) { Animatable(0f) }
-            LaunchedEffect(latestPlayedWord, index) {
-                delay(index * PREMIER_WORD_TILE_STAGGER_MS)
-                fall.animateTo(1f, tween(PREMIER_WORD_TILE_DROP_MS.toInt(), easing = FastOutSlowInEasing))
-            }
-            PremierLetterTile(
-                letter = char.toString(),
-                size = tileSize,
-                gold = index >= letters.size - linkLetters,
-                modifier = Modifier.graphicsLayer {
-                    translationY = (1f - fall.value) * -40f
-                    alpha = fall.value.coerceIn(0f, 1f)
-                },
-            )
-        }
+    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)) {
+        val owner = if (mine) pt(language, "SEN", "YOU") else pt(language, "RAKİP", "RIVAL")
+        Text(owner, Modifier.clip(RoundedCornerShape(7.dp))
+            .duelRelief(if (mine) Color(0xFF21714D) else Color(0xFFAA3937), 7.dp, 2.dp)
+            .padding(horizontal = 5.dp, vertical = 4.dp),
+            color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black, maxLines = 1)
+        DuelLetterRack(latestPlayedWord, Modifier.weight(1f, fill = false).fillMaxHeight()
+            .widthIn(max = (latestPlayedWord.length * 40).dp).fillMaxWidth(),
+            preferred = if (veryCompact) 33.dp else 38.dp, suffix = linkLetters)
     }
 }
 
@@ -2965,6 +3011,7 @@ private fun PremierInputBar(
     busy: Boolean,
     usedWords: List<GameWordDto> = emptyList(),
     shakeKey: String? = null,
+    verdict: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val problem = if (myTurn && input.length >= 2) {
@@ -2978,13 +3025,16 @@ private fun PremierInputBar(
     // A rejected word: a red "YANLIŞ" flashes over the bar, then fades away.
     val wrongAlpha = remember { Animatable(0f) }
     LaunchedEffect(shakeKey) {
-        if (shakeKey != null) {
+        if (shakeKey == null) {
+            wrongAlpha.snapTo(0f)
+            shake.snapTo(0f)
+        } else {
             launch {
                 wrongAlpha.snapTo(1f)
                 delay(900)
                 wrongAlpha.animateTo(0f, tween(350))
             }
-            for (offset in listOf(14f, -12f, 9f, -6f, 3f, 0f)) shake.animateTo(offset, tween(45))
+            for (offset in listOf(5f, -4f, 3f, -2f, 1f, 0f)) shake.animateTo(offset, tween(45))
         }
     }
     val accent = when {
@@ -2994,33 +3044,19 @@ private fun PremierInputBar(
     }
     Box(modifier.fillMaxWidth()) {
     Surface(
-        modifier = Modifier.fillMaxWidth().graphicsLayer { translationX = shake.value },
+        modifier = Modifier.fillMaxWidth().graphicsLayer { translationX = shake.value.dp.toPx() },
         shape = RoundedCornerShape(16.dp),
         color = PremierBoard.Card,
         border = BorderStroke(if (myTurn) 2.dp else 1.dp, accent),
     ) {
-        Column(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.duelRelief(PremierBoard.Card, 16.dp)
+            .padding(horizontal = 10.dp, vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.fillMaxWidth().height(36.dp), contentAlignment = Alignment.Center) {
                 if (input.isNotBlank() && !busy) {
                     val shown = premierUpper(input, language)
                     val prefix = if (required == "★") 0 else required.length
-                    val tile = when {
-                        shown.length > 11 -> 24.dp
-                        shown.length > 8 -> 28.dp
-                        else -> 32.dp
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        shown.forEachIndexed { index, char ->
-                            val pop = remember(index) { Animatable(.4f) }
-                            LaunchedEffect(index) { pop.animateTo(1f, spring(dampingRatio = .45f, stiffness = 600f)) }
-                            PremierLetterTile(
-                                letter = char.toString(),
-                                size = tile,
-                                gold = index < prefix,
-                                modifier = Modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value },
-                            )
-                        }
-                    }
+                    DuelLetterRack(shown, Modifier.fillMaxSize(), preferred = 35.dp,
+                        prefix = prefix, typing = true)
                 } else {
                     Text(
                         when {
@@ -3039,7 +3075,11 @@ private fun PremierInputBar(
             }
             // A fixed one-line slot: a rejection note never grows the bar or pushes the board.
             Box(Modifier.fillMaxWidth().height(14.dp), contentAlignment = Alignment.Center) {
-                if (problem != null) {
+                if (verdict != null && problem == null && input.isBlank()) {
+                    Text(verdict, color = if (shakeKey == null) PremierBoard.Ink else PremierBoard.Danger,
+                        fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                } else if (problem != null) {
                     Text(
                         validationMessage(language, problem),
                         color = PremierBoard.Danger,
@@ -3053,7 +3093,7 @@ private fun PremierInputBar(
             }
         }
     }
-    if (wrongAlpha.value > 0f) {
+    if (wrongAlpha.value > 0f && input.isBlank()) {
         Surface(
             modifier = Modifier.align(Alignment.Center).graphicsLayer { alpha = wrongAlpha.value },
             shape = RoundedCornerShape(99.dp),
@@ -3140,12 +3180,21 @@ private fun PremierBackspaceKey(enabled: Boolean, modifier: Modifier, keyHeight:
     val current by rememberUpdatedState(value)
     val deleteNow by rememberUpdatedState(onDelete)
     val isEnabled by rememberUpdatedState(enabled)
+    val erase = sh("Sil", "Delete")
     val scope = rememberCoroutineScope()
     var pressed by remember { mutableStateOf(false) }
     Box(
         modifier
             .height(keyHeight)
-            .graphicsLayer { scaleX = if (pressed) .96f else 1f; scaleY = if (pressed) .96f else 1f }
+            .semantics {
+                role = Role.Button
+                if (enabled) onClick(label = erase) { deleteNow(current.dropLast(1)); true }
+            }
+            .graphicsLayer {
+                translationY = if (pressed && palette.keyImage == null) 2.dp.toPx() else 0f
+                rotationX = if (pressed) 5f else 0f
+                scaleX = if (pressed) .96f else 1f; scaleY = scaleX
+            }
             .keyFace(palette, KeyKind.ALT, enabled, 6.dp, rememberSkinImage(palette.keyImage), pressed)
             .pointerInput(Unit) {
                 detectTapGestures(
@@ -3161,9 +3210,12 @@ private fun PremierBackspaceKey(enabled: Boolean, modifier: Modifier, keyHeight:
                                 delay(70)
                             }
                         }
-                        tryAwaitRelease()
-                        repeat.cancel()
-                        pressed = false
+                        try {
+                            tryAwaitRelease()
+                        } finally {
+                            repeat.cancel()
+                            pressed = false
+                        }
                     },
                 )
             },
@@ -3171,7 +3223,7 @@ private fun PremierBackspaceKey(enabled: Boolean, modifier: Modifier, keyHeight:
     ) {
         Icon(
             Icons.AutoMirrored.Rounded.Backspace,
-            contentDescription = "Sil",
+            contentDescription = erase,
             tint = if (enabled) palette.text else palette.text.copy(alpha = .42f),
             modifier = Modifier.size(20.dp),
         )
@@ -3183,7 +3235,7 @@ private fun PremierKey(label: String, enabled: Boolean, modifier: Modifier, keyH
     val palette = SonHarfCosmetics.keyboardPalette
     val kind = when { action -> KeyKind.ACTION; alt -> KeyKind.ALT; else -> KeyKind.LETTER }
     SkinKey(kind, enabled, 6.dp, modifier.height(keyHeight), onClick) {
-        Text(label, color = palette.labelColor(kind, enabled), fontSize = if (label.length > 5) 9.sp else 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(label, color = palette.labelColor(kind, enabled), fontSize = if (label.length > 5) 11.sp else 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -3375,6 +3427,7 @@ private fun PremierResult(language: String, room: GameRoomDto, meId: String?, bu
             secondaryLabel = pt(language, "ANA SAYFA", "HOME"),
             onSecondary = onHome,
             details = { LastLetterResultDetails(room, words, meId, series) },
+            lastLetter = true,
             scoreExplanation = pt(language, "Maç sonucu kazanılan rauntlara göre belirlenir. Süre aşımı veya pes etme de maçı bitirebilir; toplam puan sırası farklı olabilir.",
                 "The match result follows rounds won. A timeout or resignation can also end the match, so the total-score order may differ."),
         )
@@ -3382,7 +3435,7 @@ private fun PremierResult(language: String, room: GameRoomDto, meId: String?, bu
     }
     val glowTransition = rememberInfiniteTransition(label = "result-glow")
     val glow by glowTransition.animateFloat(.6f, 1f, infiniteRepeatable(tween(1_100), RepeatMode.Reverse), label = "result-glow-value")
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().duelStage(PremierArenaSky.Surface, PremierArenaSky.BackgroundBottom, PremierBoard.TileEdge, false)) {
     Column(
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -3395,9 +3448,7 @@ private fun PremierResult(language: String, room: GameRoomDto, meId: String?, bu
                     CircleShape,
                 )
             )
-            Surface(shape = CircleShape, color = if (won) PremierUi.GoldSoft else PremierUi.RedSoft, border = BorderStroke(2.dp, if (won) PremierUi.Gold else PremierUi.Red)) {
-                Icon(if (won) Icons.Rounded.EmojiEvents else Icons.Rounded.SportsEsports, null, tint = if (won) PremierUi.Gold else PremierUi.Red, modifier = Modifier.padding(22.dp).size(52.dp))
-            }
+            DuelCrest(true, Modifier.size(184.dp, 134.dp))
             // Taç Zaferi: the purchased crown comes down onto the victory, as in Kelime Tahtı.
             if (won && SonHarfCosmetics.crownVictory) {
                 CrownVictoryCelebration(eventKey = "sonharf:${room.id}", modifier = Modifier.size(190.dp), compact = true)
@@ -3421,10 +3472,12 @@ private fun PremierResult(language: String, room: GameRoomDto, meId: String?, bu
             Text(notice, color = PremierUi.OceanDeep, fontSize = 11.sp, textAlign = TextAlign.Center)
         }
         Spacer(Modifier.height(24.dp))
-        Button(onClick = onRematch, enabled = !busy, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(17.dp), colors = ButtonDefaults.buttonColors(containerColor = PremierUi.Ocean)) {
-            Icon(Icons.Rounded.Replay, null)
-            Spacer(Modifier.width(7.dp))
-            Text(if (busy) pt(language, "BEKLENİYOR…", "WAITING…") else pt(language, "HEMEN RÖVANŞ", "INSTANT REMATCH"), fontWeight = FontWeight.Black)
+        DuelAction(onClick = onRematch, enabled = !busy, modifier = Modifier.fillMaxWidth().height(56.dp), color = Color(0xFF147548)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Replay, null, tint = Color.White)
+                Spacer(Modifier.width(7.dp))
+                Text(if (busy) pt(language, "BEKLENİYOR…", "WAITING…") else pt(language, "HEMEN RÖVANŞ", "INSTANT REMATCH"), color = Color.White, fontWeight = FontWeight.Black)
+            }
         }
         Spacer(Modifier.height(9.dp))
         OutlinedButton(onClick = onHome, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(17.dp), border = BorderStroke(1.dp, PremierUi.Border)) {
@@ -3657,9 +3710,14 @@ private fun PremierRoundAnnouncements(
             shape = RoundedCornerShape(22.dp),
             color = bannerColor,
             shadowElevation = 12.dp,
-            modifier = Modifier.padding(horizontal = 28.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value },
+            modifier = Modifier.padding(horizontal = 28.dp).graphicsLayer {
+                scaleX = pop.value; scaleY = pop.value
+                rotationX = (1f - pop.value) * 40f
+                cameraDistance = 14f * density
+            },
         ) {
-            Column(Modifier.padding(horizontal = 24.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.duelStage(lerp(bannerColor, Color.Black, .46f), Color(0xFF0B2934), EventGold)
+                .padding(horizontal = 24.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(shown.first, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp, textAlign = TextAlign.Center)
                 shown.second?.let {
                     Text(it, color = Color.White.copy(alpha = .92f), fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)

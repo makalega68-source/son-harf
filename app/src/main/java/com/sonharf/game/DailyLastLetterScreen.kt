@@ -14,6 +14,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -64,7 +66,9 @@ internal fun DailyLastLetterScreen(language: String, onBack: () -> Unit) {
         if (foreground) while (true) { elapsed = (SystemClock.elapsedRealtime() - anchor).coerceAtLeast(0); delay(200) }
     }
     val current = run
-    val remaining = current?.let { dailyLastLetterRemaining(it.endsAt, it.serverNow, elapsed) } ?: 60
+    val remaining by remember(current) { derivedStateOf {
+        current?.let { dailyLastLetterRemaining(it.endsAt, it.serverNow, elapsed) } ?: 60
+    } }
     val ended = current != null && (current.finished || (current.id != null && remaining == 0))
     val playing = current?.id != null && !ended
     fun act(action: String) {
@@ -105,27 +109,49 @@ internal fun DailyLastLetterScreen(language: String, onBack: () -> Unit) {
         current?.let { value ->
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = LobbyPalette.Paper,
                 border = BorderStroke(1.dp, LobbyPalette.Line)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Column(Modifier.duelRelief(LobbyPalette.Paper, 20.dp, 4.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text(value.day, color = LobbyPalette.Muted, fontSize = 12.sp)
-                    Text(value.startWord.uppercase(locale), color = LobbyPalette.Ink, fontWeight = FontWeight.Black, fontSize = 27.sp)
+                    val currentWord = (value.words.lastOrNull() ?: value.startWord).uppercase(locale)
+                    Column(Modifier.fillMaxWidth().background(Color(0xFF0B3545), RoundedCornerShape(16.dp))
+                        .padding(3.dp).duelStage(Color(0xFF175B68), Color(0xFF0C3644), EventGold, false).padding(10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(if (value.words.isEmpty()) sh("İLK KELİME", "FIRST WORD") else sh("SON KELİME", "LAST WORD"),
+                            color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        DuelLetterRack(currentWord, Modifier.fillMaxWidth().height(52.dp), 44.dp,
+                            suffix = if (ended) 0 else 1)
+                    }
+                    val left = if (ended) 0 else remaining
+                    Box(Modifier.fillMaxWidth().height(8.dp).background(LobbyPalette.Line, RoundedCornerShape(8.dp))) {
+                        Box(Modifier.fillMaxWidth(left / 60f).fillMaxHeight()
+                            .duelRelief(if (left <= 10) Color(0xFFDA5044) else Color(0xFF21966A), 8.dp, 1.dp))
+                    }
                     Text(sh("${value.words.size} kelime · ${if (ended) 0 else remaining} saniye", "${value.words.size} words · ${if (ended) 0 else remaining} seconds"),
                         color = LobbyPalette.Accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                    if (value.words.isNotEmpty()) Text(value.words.joinToString(" → ") { it.uppercase(locale) }, color = LobbyPalette.Ink, lineHeight = 23.sp)
+                    if (value.words.isNotEmpty()) {
+                        val history = listOf(value.startWord) + value.words
+                        Text(history.joinToString(" → ") { it.uppercase(locale) },
+                            Modifier.heightIn(max = 56.dp).verticalScroll(rememberScrollState()),
+                            color = LobbyPalette.Ink, lineHeight = 19.sp, fontSize = 13.sp)
+                    }
                 }
             }
             if (value.id == null) {
                 Text(sh("Başladığında 60 saniye işler. Ekrandan ayrılsan da süre devam eder.",
                     "Your 60 seconds begin when you start and keep running if you leave this screen."), color = LobbyPalette.Muted, fontSize = 12.sp)
-                Button(onClick = { act("start") }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "…" else sh("BAŞLA", "START")) }
+                DuelAction(onClick = { act("start") }, enabled = !busy, color = Color(0xFF147548),
+                    modifier = Modifier.fillMaxWidth().height(54.dp)) {
+                    Text(if (busy) "…" else sh("BAŞLA", "START"), color = Color.White, fontWeight = FontWeight.Black)
+                }
             } else if (playing) {
-                val required = value.words.lastOrNull()?.lastOrNull() ?: value.startWord.last()
+                val required = value.words.lastOrNull()?.lastOrNull() ?: value.startWord.lastOrNull() ?: '★'
                 val requiredLabel = required.toString().uppercase(locale)
                 OutlinedTextField(value = input, onValueChange = { input = it.take(30) }, modifier = Modifier.fillMaxWidth(), enabled = !busy,
                     label = { Text(sh("$requiredLabel ile başlayan kelime", "A word starting with $requiredLabel")) },
                     singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = { act("word") }))
-                Button(onClick = { act("word") }, enabled = !busy && input.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
-                    Text(if (busy) "…" else sh("ZİNCİRE EKLE", "ADD WORD"))
+                DuelAction(onClick = { act("word") }, enabled = !busy && input.isNotBlank(),
+                    color = Color(0xFF147548), modifier = Modifier.fillMaxWidth().height(54.dp)) {
+                    Text(if (busy) "…" else sh("ZİNCİRE EKLE", "ADD WORD"), color = Color.White, fontWeight = FontWeight.Black)
                 }
             } else {
                 Text(sh("Bugünkü mücadele tamamlandı. Yarın yeni bir başlangıç kelimesiyle buluşalım.",

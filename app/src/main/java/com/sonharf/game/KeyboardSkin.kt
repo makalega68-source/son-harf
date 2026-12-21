@@ -213,7 +213,15 @@ internal fun Modifier.keyFace(
     // A faded (disabled) key sits on an opaque plate of the tray colour, so nothing behind it
     // (its shadow, the tray) shows through as a ghost outline.
     if (!enabled) drawRoundRect(p.background.copy(alpha = 1f), cornerRadius = r)
-    drawRoundRect(Brush.verticalGradient(listOf(top, bottom)), cornerRadius = r, alpha = alpha)
+    if (enabled && p.keyTop == null && !p.crystal) {
+        // The default enamel key has a rounded heel. Keep custom painted and crystal skins intact.
+        val heel = if (pressed) .4.dp.toPx() else minOf(size.height * .10f, 3.5.dp.toPx())
+        drawRoundRect(lerp(bottom, Color.Black, .36f), cornerRadius = r)
+        drawRoundRect(Brush.verticalGradient(listOf(lerp(top, Color.White, .26f), top, bottom)),
+            size = Size(size.width, size.height - heel), cornerRadius = r)
+        drawLine(Color.White.copy(alpha = .58f), Offset(r.x, 1.dp.toPx()),
+            Offset(size.width - r.x, 1.dp.toPx()), 1.dp.toPx())
+    } else drawRoundRect(Brush.verticalGradient(listOf(top, bottom)), cornerRadius = r, alpha = alpha)
     if (p.crystal) {
         // Cut-glass facets: a bright upper-left plane, a deeper lower-right plane and a table line.
         val w = size.width
@@ -265,12 +273,20 @@ internal fun SkinKey(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val image = rememberSkinImage(palette.keyImage)
-    val base = modifier.graphicsLayer { val s = if (pressed) .96f else 1f; scaleX = s; scaleY = s }
+    val base = modifier.graphicsLayer {
+        val s = if (pressed) .96f else 1f
+        scaleX = s; scaleY = s
+        if (image == null) {
+            cameraDistance = 12f * density
+            rotationX = if (pressed) 7f else 0f
+            translationY = if (pressed) 2.dp.toPx() else 0f
+        }
+    }
     val faced = if (image != null) {
         base.keyFace(palette, kind, enabled, radius, image, pressed)
     } else {
         base.shadow(if (!enabled) 0.dp else if (kind == KeyKind.ACTION) 5.dp else 1.5.dp, RoundedCornerShape(radius), clip = false)
-            .keyFace(palette, kind, enabled, radius)
+            .keyFace(palette, kind, enabled, radius, pressed = pressed)
     }
     Box(
         if (interactive) faced.clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick) else faced,

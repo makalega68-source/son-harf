@@ -63,6 +63,7 @@ internal fun MatchResultScreen(
     onSecondary: () -> Unit,
     details: @Composable () -> Unit = {},
     scoreExplanation: String? = null,
+    lastLetter: Boolean = false,
 ) {
     val reveal = remember { Animatable(0f) }
     LaunchedEffect(Unit) { reveal.animateTo(1f, tween(500)) }
@@ -88,7 +89,9 @@ internal fun MatchResultScreen(
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
-                .background(Brush.verticalGradient(background))
+                .then(if (lastLetter) Modifier.duelStage(
+                    if (won) Color(0xFF14605C) else Color(0xFF4F3037), Color(0xFF081822), accent, inset = false,
+                ) else Modifier.background(Brush.verticalGradient(background)))
                 .systemBarsPadding()
                 .padding(horizontal = 24.dp, vertical = 18.dp),
             contentAlignment = Alignment.Center,
@@ -106,6 +109,11 @@ internal fun MatchResultScreen(
                             .fillMaxSize()
                             .background(Brush.radialGradient(listOf(accent.copy(alpha = .30f), Color.Transparent))),
                     )
+                    if (lastLetter) {
+                        Box(Modifier.size(clipSize * .67f, clipSize * .12f).align(Alignment.BottomCenter)
+                            .padding(bottom = clipSize * .035f)
+                            .duelRelief(if (won) Color(0xFFB77D29) else Color(0xFF5B5965), 36.dp, 6.dp))
+                    }
                     ChromaKeyVideo(
                         raw = if (won) R.raw.mascot_victory else R.raw.mascot_defeat,
                         modifier = Modifier.fillMaxSize(),
@@ -122,6 +130,10 @@ internal fun MatchResultScreen(
                         .widthIn(max = 420.dp)
                         .verticalScroll(rememberScrollState())
                         .graphicsLayer {
+                            if (lastLetter) {
+                                cameraDistance = 16f * density
+                                rotationX = (1f - reveal.value) * 15f
+                            }
                             alpha = reveal.value
                             translationY = (1f - reveal.value) * 36f
                         },
@@ -164,7 +176,8 @@ internal fun MatchResultScreen(
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .background(Color.White.copy(alpha = .07f), RoundedCornerShape(18.dp))
+                            .then(if (lastLetter) Modifier.duelRelief(Color(0xFF163341), 18.dp, 4.dp)
+                                else Modifier.background(Color.White.copy(alpha = .07f), RoundedCornerShape(18.dp)))
                             .padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -197,7 +210,14 @@ internal fun MatchResultScreen(
                         ) {
                             Text(secondaryLabel, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black, maxLines = 1)
                         }
-                        Button(
+                        if (lastLetter) {
+                            DuelAction(onClick = onPrimary, color = if (won) accent else Color(0xFFFFA281),
+                                modifier = Modifier.weight(1f).height(52.dp)) {
+                                Text(primaryLabel, Modifier.padding(horizontal = 5.dp), color = Color(0xFF29200F),
+                                    fontSize = 14.sp, lineHeight = 16.sp, textAlign = TextAlign.Center,
+                                    fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        } else Button(
                             onClick = onPrimary,
                             modifier = Modifier.weight(1f).height(52.dp),
                             shape = RoundedCornerShape(16.dp),

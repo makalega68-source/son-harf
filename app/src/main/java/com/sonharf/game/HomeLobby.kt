@@ -129,6 +129,7 @@ internal fun HomeLobbyScreen(
     val league = ratingLeagueProgress(p?.rating ?: 1000)
 
     Box(Modifier.fillMaxSize().background(LobbyBrand.Sky)) {
+        Box(Modifier.matchParentSize().duelStage(LobbyBrand.Sky, LobbyBrand.NavBar, LobbyBrand.Gold, false))
         LobbyBoardPattern(Modifier.matchParentSize())
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             // Top band: menu on the left (settings live there), coins on the right.
@@ -177,13 +178,13 @@ internal fun HomeLobbyScreen(
             // Brand stage.
             Box(Modifier.fillMaxWidth().height(150.dp).padding(horizontal = 32.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
                 Image(rememberArtPainter(R.drawable.kelime_tahti_brand_logo), sh("Kelime Tahtı", "Word Throne"),
-                    contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                    contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().duelEntrance())
             }
 
             // Player card: photo, name with win rate and rating, and the league badge with its "?".
             Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = RoundedCornerShape(20.dp),
                 color = LobbyBrand.Band, border = BorderStroke(1.5.dp, LobbyBrand.Gold.copy(alpha = .7f))) {
-                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+                Row(Modifier.duelRelief(LobbyBrand.Band, 20.dp, 4.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(Modifier.clip(CircleShape).clickable(onClickLabel = sh("Profili aç", "Open profile"), onClick = onProfile)) {
                         FramedProfilePhotoAvatar(avatarPath = p?.avatarPath, gender = p?.gender,
@@ -389,14 +390,13 @@ private fun LobbyPill(text: String, info: Boolean = false, gold: Boolean = false
 private fun LobbyBigButton(icon: ImageVector, label: String, color: Color, edge: Color, modifier: Modifier,
     badge: Int = 0, onClick: () -> Unit) {
     Box(modifier) {
-        // A letter-tile: darker base underneath gives the 3D edge, a soft highlight on top.
-        Box(Modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(18.dp)).background(edge)
-            .padding(bottom = 5.dp).clip(RoundedCornerShape(18.dp))
-            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(color.copy(alpha = .85f).compositeOver(Color.White), color, color)))
-            .clickable(onClickLabel = label, onClick = onClick), contentAlignment = Alignment.Center) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(icon, null, tint = Color.White, modifier = Modifier.size(28.dp))
-                Text(label, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black, maxLines = 1)
+        DuelAction(onClick = onClick, color = color, edge = edge, label = label,
+            modifier = Modifier.fillMaxWidth().height(84.dp)) {
+            Row(Modifier.padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally)) {
+                Icon(icon, null, tint = Color.White, modifier = Modifier.size(26.dp))
+                Text(label, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black,
+                    maxLines = 2, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
             }
         }
         CornerNotificationBadge(badge)
