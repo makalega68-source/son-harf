@@ -4,6 +4,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DuelGeometryTest {
+    @Test fun projectedPlanesUseTheComputedTransform() {
+        // Check the compiled calls, including Kotlin implicit receivers, without a running emulator.
+        val bytecode = checkNotNull(javaClass.getResourceAsStream("/com/sonharf/game/DiePainter.class"))
+            .use { it.readBytes().toString(Charsets.ISO_8859_1) }
+        assertTrue(bytecode.contains("setPolyToPoly"))
+        assertTrue(bytecode.contains("concat"))
+        assertFalse(bytecode.contains("getMatrix"))
+    }
+
     @Test fun tiltedTileHasDepthAndConsistentWinding() {
         val cube = DuelProjection()
         val front = FloatArray(8)

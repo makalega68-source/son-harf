@@ -26,7 +26,7 @@ private class DiePainter(text: String, ink: Int, face: Int, dark: Boolean, gold:
     private val projection = DuelProjection()
     private val src = floatArrayOf(0f, 0f, 512f, 0f, 512f, 512f, 0f, 512f)
     private val dst = FloatArray(8)
-    private val matrix = Matrix()
+    private val faceTransform = Matrix()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val label = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
         typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
@@ -58,13 +58,17 @@ private class DiePainter(text: String, ink: Int, face: Int, dark: Boolean, gold:
     }
     private val gloss = enamel(155f, 305f, 0x65FFFFFF, 0x15FFFFFF, 0x00FFFFFF)
 
-    private inline fun NativeCanvas.slice(depth: Float, draw: () -> Unit) {
+    private inline fun slice(canvas: NativeCanvas, depth: Float, draw: () -> Unit) {
         projection.plane(depth, dst)
-        if (!matrix.setPolyToPoly(src, 0, dst, 0, 4)) return
-        val token = save()
-        concat(matrix)
-        draw()
-        restoreToCount(token)
+        if (!faceTransform.setPolyToPoly(src, 0, dst, 0, 4)) return
+        // Use the same instance for both operations. Canvas.getMatrix() returns a copy.
+        val token = canvas.save()
+        try {
+            canvas.concat(faceTransform)
+            draw()
+        } finally {
+            canvas.restoreToCount(token)
+        }
     }
 
     fun render(c: NativeCanvas, side: Float, pitch: Float, yaw: Float, large: Boolean) {
@@ -74,15 +78,15 @@ private class DiePainter(text: String, ink: Int, face: Int, dark: Boolean, gold:
         paint.color = 0x340A1421
         c.drawOval(.10f * side, .83f * side, .92f * side, .985f * side, paint)
         paint.color = 0xFF61340B.toInt()
-        c.slice(-.165f) { c.drawRoundRect(2f, 2f, 510f, 510f, 105f, 105f, paint) }
+        slice(c, -.165f) { c.drawRoundRect(2f, 2f, 510f, 510f, 105f, 105f, paint) }
         paint.shader = edge
         val steps = if (large) 9 else 3
         for (i in 0..steps) {
-            c.slice(-.14f + .26f * i / steps) {
+            slice(c, -.14f + .26f * i / steps) {
                 c.drawRoundRect(0f, 0f, 512f, 512f, 104f, 104f, paint)
             }
         }
-        c.slice(.15f) {
+        slice(c, .15f) {
             paint.shader = bezel
             c.drawRoundRect(0f, 0f, 512f, 512f, 104f, 104f, paint)
             paint.shader = null
@@ -130,8 +134,11 @@ internal fun DuelDie(
         val side = size.minDimension
         val c = drawContext.canvas.nativeCanvas
         val token = c.save()
-        c.translate((size.width - side) * .5f, (size.height - side) * .5f)
-        painter.render(c, side, pitch(), yaw(), large)
-        c.restoreToCount(token)
+        try {
+            c.translate((size.width - side) * .5f, (size.height - side) * .5f)
+            painter.render(c, side, pitch(), yaw(), large)
+        } finally {
+            c.restoreToCount(token)
+        }
     }
 }
