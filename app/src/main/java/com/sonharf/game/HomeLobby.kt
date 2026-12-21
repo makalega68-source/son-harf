@@ -69,6 +69,7 @@ internal fun HomeLobbyScreen(
     onFriends: () -> Unit,
     onEvents: () -> Unit,
     onWorkshop: () -> Unit,
+    onHunt: () -> Unit,
     onLastLetter: () -> Unit,
     gameLanguage: String,
     onGameLanguage: (String) -> Unit,
@@ -112,11 +113,12 @@ internal fun HomeLobbyScreen(
                 val series = async { if (GameAvailability.wordSiege) gameRequestResult { backend.getWordSiegeGameSummaries("series", finishedLimit = 0) }.getOrNull() else emptyList() }
                 val rooms = async { gameRequestResult { backend.getLastLetterRooms() }.getOrNull() }
                 val inv1 = async { if (GameAvailability.wordSiege) gameRequestResult { backend.getIncomingWordSiegeInvites().map { "si:${it.id}" } }.getOrDefault(emptyList()) else emptyList() }
+                val seriesInvites = async { if (GameAvailability.wordSiege) gameRequestResult { backend.getIncomingWordSiegeSeriesInvites().map { "series:${it.id}" } }.getOrDefault(emptyList()) else emptyList() }
                 val inv2 = async { gameRequestResult { backend.getIncomingGameInvites().map { "gi:${it.id}" } }.getOrDefault(emptyList()) }
                 val rows = matchListRows(classic.await().orEmpty() + series.await().orEmpty(), rooms.await().orEmpty(), me)
                 // Each waiting turn is keyed by its deadline, so a new turn in the same game counts again.
                 val waiting = rows.filter { !it.finished && it.turn == HomeTurn.YOURS }.map { "${it.kind}:${it.id}:${it.date}" } +
-                    inv1.await() + inv2.await()
+                    inv1.await() + seriesInvites.await() + inv2.await()
                 waitingForMe = SeenBadges.report(myGamesBadgeKey(me), waiting.toSet())
             }
             delay(20_000)
@@ -244,6 +246,8 @@ internal fun HomeLobbyScreen(
                     onClick = onNewGame, enabled = GameAvailability.wordSiege)
                 LobbyGameCard(R.drawable.kelime_atolyesi_game_icon, sh("Kelime Atölyesi", "Word Workshop"),
                     workshopStatus, onClick = onWorkshop, enabled = GameAvailability.wordWorkshop)
+                LobbyGameCard(R.drawable.hunt_compass, sh("Kelime Avı", "Word Hunt"),
+                    sh("Günün beş harfli kelimesi", "Today’s five-letter word"), onClick = onHunt, enabled = GameAvailability.wordHunt)
             }
             // Room to scroll the last card clear of the home friend at the bottom.
             Spacer(Modifier.height(if (eveHere) 140.dp else 96.dp))

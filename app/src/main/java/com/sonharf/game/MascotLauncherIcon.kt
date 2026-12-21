@@ -107,7 +107,7 @@ internal object MascotLauncherIcon {
 
         // Touching components makes launchers refresh; do nothing when the face is already right.
         val already = Mood.entries.all {
-            val state = pm.getComponentEnabledSetting(ComponentName(pkg, pkg + it.alias))
+            val state = pm.getComponentEnabledSetting(ComponentName(pkg, MainActivity::class.java.name.substringBeforeLast('.') + it.alias))
             val on = state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
                 (state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && it == Mood.HAPPY)
             on == (it == mood)
@@ -119,13 +119,13 @@ internal object MascotLauncherIcon {
 
         // Enable the new face first so the app always keeps one launcher entry, then hide the rest.
         pm.setComponentEnabledSetting(
-            ComponentName(pkg, pkg + mood.alias),
+            ComponentName(pkg, MainActivity::class.java.name.substringBeforeLast('.') + mood.alias),
             PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
             PackageManager.DONT_KILL_APP,
         )
         Mood.entries.filter { it != mood }.forEach {
             pm.setComponentEnabledSetting(
-                ComponentName(pkg, pkg + it.alias),
+                ComponentName(pkg, MainActivity::class.java.name.substringBeforeLast('.') + it.alias),
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
                 PackageManager.DONT_KILL_APP,
             )

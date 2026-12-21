@@ -106,6 +106,7 @@ private fun WalnutIvoryScreenshotFixture() {
  when(stage) {
   "fallback"->FallbackRuntimeFixture()
   "search"->PremierSearching("tr",me,{})
+  "hunt"->DailyCipherScreen {}
   "duel"->PremierLobby("tr",me,"",false,{}, {}, {})
   "versus"->PremierVsScreen("tr",me,null,GameRoomDto("preview","PREVIEW","preview-1",status="playing",isBot=true,botName="Selin"))
   else->Column(Modifier.fillMaxSize().background(SonHarfTheme.Background).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {

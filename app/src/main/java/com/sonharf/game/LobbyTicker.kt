@@ -255,7 +255,7 @@ internal fun HomeEventPanel(onOpenEvents: () -> Unit, onPlay: () -> Unit, modifi
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(if (live) sh("TAHT SAATİ BAŞLADI", "THRONE HOUR IS LIVE") else sh("SIRADAKİ ETKİNLİK", "NEXT EVENT"), color = LobbyBrand.Gold, fontSize = 10.sp, fontWeight = FontWeight.Black)
-                Text(if (live) sh("Tüm oyunlarda ×2 XP", "×2 XP in every game") else sh("Taht Saati · 19.00–22.00 · ×2 XP", "Throne Hour · 19:00–22:00 · ×2 XP"), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                Text(if (live) sh("Son Harf · Kuşatma · Atölye ×2", "Duel · Siege · Workshop ×2") else sh("Taht Saati · 19.00–22.00 · ×2 XP", "Throne Hour · 19:00–22:00 · ×2 XP"), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Black, maxLines = 1)
                 Text(if (live) sh("Bitmesine $throneClock", "Ends in $throneClock") else sh("$throneClock sonra  •  Atölye ×1,5: $workshopClock", "$throneClock away  •  Workshop ×1.5: $workshopClock"), color = Color.White.copy(alpha = .72f), fontSize = 10.sp, maxLines = 1)
             }
             Surface(onClick = onPlay, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp), color = LobbyBrand.Gold) {

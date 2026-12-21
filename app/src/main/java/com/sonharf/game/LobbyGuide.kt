@@ -55,6 +55,12 @@ internal fun lobbyGuideTopics(): List<LobbyGuideTopic> = listOf(
         sh("Yapay zekâ rakibe karşı oynanan antrenman oyunları lig puanını değiştirmez.",
             "Practice games against the AI do not change your rating."),
     )),
+    LobbyGuideTopic("hunt", Icons.Rounded.Search, sh("Kelime Avı", "Word Hunt"), listOf(
+        sh("Beş harfli bir kelime dene. Yeşil taş doğru yerde, altın taş başka yerde. Gri taş için farklı bir harf dene.",
+           "Guess a five-letter word. Green is in place, gold belongs elsewhere. Try another letter for a grey tile."),
+        sh("Günün kelimesi herkes için aynı. Sonucu paylaşırsan sadece renkler görünür.",
+           "Everyone playing in your language gets the same daily word. Share the colours without giving away the answer."),
+    )),
     LobbyGuideTopic("throne", Icons.Rounded.EmojiEvents, sh("Taht", "Throne"), listOf(
         if (GameAvailability.wordSiege || GameAvailability.wordWorkshop) sh("Taht, üç oyunun tamamını kapsayan haftalık yarıştır. Kelime Kuşatması, Son Harf ve Kelime Atölyesi'nde kazandığın tecrübe puanı (XP) tek bir sıralamada toplanır.",
             "The Throne is a weekly race across all three games. Experience (XP) earned in Word Siege, Last Letter and Word Workshop adds up in one ranking.")
@@ -94,6 +100,7 @@ internal fun lobbyGuideTopics(): List<LobbyGuideTopic> = listOf(
             "In English too, proper nouns, abbreviations and single letters are invalid."),
     )),
 ).filter { topic -> when (topic.id) {
+    "hunt" -> GameAvailability.wordHunt
     "siege" -> GameAvailability.wordSiege
     "workshop" -> GameAvailability.wordWorkshop
     else -> true

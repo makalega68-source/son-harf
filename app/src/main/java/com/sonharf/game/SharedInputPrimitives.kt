@@ -89,7 +89,7 @@ internal fun EmbeddedWordKeyboard(
                     },
                 )
                 SharedKeyboardKeyButton(
-                    label = "TEMİZLE",
+                    label = sh("TEMİZLE", "CLEAR"),
                     enabled = enabled && value.isNotEmpty(),
                     modifier = Modifier.weight(1.35f),
                     alt = true,
@@ -99,7 +99,7 @@ internal fun EmbeddedWordKeyboard(
                     },
                 )
                 SharedKeyboardKeyButton(
-                    label = "GÖNDER  ➤",
+                    label = sh("GÖNDER  ➤", "ENTER  ➤"),
                     enabled = submitEnabled && value.isNotBlank(),
                     modifier = Modifier.weight(2.15f),
                     action = true,

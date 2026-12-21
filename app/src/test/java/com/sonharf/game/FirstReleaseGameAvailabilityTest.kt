@@ -16,11 +16,13 @@ class FirstReleaseGameAvailabilityTest {
         }
     }
 
-    @Test fun deferredGamesAndUnknownTargetsCannotBecomePlayableThroughOldLinks() {
-        listOf("siege", "series", "classic", "word_siege", "atelier", "workshop", "word_workshop", "arena", "", "unknown").forEach {
+    @Test fun fourGameReleasePreservesKnownModesAndRejectsUnknownTargets() {
+        listOf("siege", "series", "classic", "word_siege", "atelier", "workshop", "word_workshop",
+            "word_hunt", "daily_cipher", "hunt").forEach { assertTrue(it, GameAvailability.isAvailable(it)) }
+        listOf("arena", "word_siege_fake", "classicx", "", "unknown").forEach {
             assertFalse(it, GameAvailability.isAvailable(it))
         }
-        assertFalse(GameAvailability.dailyPuzzles)
+        assertTrue(GameAvailability.dailyPuzzles)
     }
 
     @Test fun automaticEntryOnlyTracksExplicitInvitationsFromTheCurrentAccount() {

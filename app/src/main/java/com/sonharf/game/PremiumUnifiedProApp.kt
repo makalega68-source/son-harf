@@ -32,7 +32,7 @@ import kotlinx.coroutines.delay
 
 private enum class PremiumDestination {
     HOME, MY_GAMES, GAMES, COMPETE, PROFILE, COLLECTION,
-    LAST_LETTER, SIEGE, WORD_WORKSHOP,
+    LAST_LETTER, SIEGE, WORD_WORKSHOP, WORD_HUNT,
     ACTIVITY, EVENTS, RIVALS, SOCIAL, SETTINGS, ACCOUNT, PROFILE_DETAILS, SHOP, PRO, PRIVATE_ROOM, MASCOT_CHAT
 }
 
@@ -53,6 +53,7 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
     val defaultGameLanguage = SharedDictionaryService.canonicalLanguage(SonHarfUiState.language)
     var siegeLanguage by rememberSaveable { mutableStateOf(defaultGameLanguage) }
     var lastLetterLanguage by rememberSaveable { mutableStateOf(defaultGameLanguage) }
+    var huntLanguage by rememberSaveable { mutableStateOf(defaultGameLanguage) }
     var workshopLanguage by rememberSaveable { mutableStateOf(defaultGameLanguage) }
     var uiLanguageBeforeGame by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -66,6 +67,7 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
     }
     fun openGame(target: PremiumDestination, language: String, quickDuel: Boolean = false) {
         val closedTitle = when {
+            target == PremiumDestination.WORD_HUNT && !GameAvailability.wordHunt -> sh("Kelime Avı", "Word Hunt")
             target == PremiumDestination.SIEGE && !GameAvailability.wordSiege -> sh("Kelime Kuşatması", "Word Siege")
             target == PremiumDestination.WORD_WORKSHOP && !GameAvailability.wordWorkshop -> sh("Kelime Atölyesi", "Word Workshop")
             else -> null
@@ -74,7 +76,10 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
             unavailableGame = closedTitle
             return
         }
-        gameReturn = if (destination == PremiumDestination.MY_GAMES) PremiumDestination.MY_GAMES else PremiumDestination.HOME
+        gameReturn = when (destination) {
+            PremiumDestination.MY_GAMES, PremiumDestination.EVENTS, PremiumDestination.GAMES -> destination
+            else -> PremiumDestination.HOME
+        }
         gameLaunchRevision++
         startQuickDuel = quickDuel
         if (uiLanguageBeforeGame == null) uiLanguageBeforeGame = SonHarfUiState.language
@@ -99,7 +104,9 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                     }
                     "social" -> destination = PremiumDestination.SOCIAL
                     "activity" -> destination = PremiumDestination.ACTIVITY
-                    "siege", "series" -> {
+                    "daily_cipher", "word_hunt", "hunt" -> openGame(PremiumDestination.WORD_HUNT, huntLanguage)
+                    "workshop", "word_workshop", "atelier" -> openGame(PremiumDestination.WORD_WORKSHOP, workshopLanguage)
+                    "siege", "series", "classic", "word_siege" -> {
                         if (!GameAvailability.wordSiege) {
                             unavailableGame = sh("Kelime Kuşatması", "Word Siege")
                             return@launch
@@ -145,7 +152,7 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
             destination = gameReturn
         }
     }
-    AppPresence(backend, destination in setOf(PremiumDestination.LAST_LETTER, PremiumDestination.SIEGE, PremiumDestination.WORD_WORKSHOP))
+    AppPresence(backend, destination in setOf(PremiumDestination.LAST_LETTER, PremiumDestination.SIEGE, PremiumDestination.WORD_HUNT, PremiumDestination.WORD_WORKSHOP))
 
     BackHandler(enabled = destination != PremiumDestination.HOME) {
         destination = when (destination) {
@@ -156,7 +163,7 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
             PremiumDestination.RIVALS -> PremiumDestination.PROFILE
             PremiumDestination.SOCIAL, PremiumDestination.SHOP -> PremiumDestination.HOME
             PremiumDestination.ACCOUNT -> PremiumDestination.SETTINGS
-            PremiumDestination.LAST_LETTER, PremiumDestination.SIEGE, PremiumDestination.WORD_WORKSHOP -> {
+            PremiumDestination.LAST_LETTER, PremiumDestination.SIEGE, PremiumDestination.WORD_HUNT, PremiumDestination.WORD_WORKSHOP -> {
                 uiLanguageBeforeGame?.let { SonHarfUiState.language = it }
                 uiLanguageBeforeGame = null
                 gameReturn
@@ -218,7 +225,7 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
         )
     }
 
-    val inGame = destination in setOf(PremiumDestination.LAST_LETTER, PremiumDestination.SIEGE, PremiumDestination.WORD_WORKSHOP)
+    val inGame = destination in setOf(PremiumDestination.LAST_LETTER, PremiumDestination.SIEGE, PremiumDestination.WORD_HUNT, PremiumDestination.WORD_WORKSHOP)
     val pageScheme = if (inGame) scheme else scheme.copy(
         primary = LobbyPalette.Accent, onPrimary = if (SonHarfTheme.IsDark) Color(0xFF193523) else Color.White,
         primaryContainer = LobbyPalette.Soft, onPrimaryContainer = LobbyPalette.Ink,
@@ -245,7 +252,7 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                     ThroneChampionWatcher()
                     CrashReportUploader()
                     TopNewsTicker()
-                    if (destination !in setOf(PremiumDestination.LAST_LETTER, PremiumDestination.SIEGE, PremiumDestination.WORD_WORKSHOP)) SonHarfTopAdBanner(isPremium = isPro)
+                    if (destination !in setOf(PremiumDestination.LAST_LETTER, PremiumDestination.SIEGE, PremiumDestination.WORD_HUNT, PremiumDestination.WORD_WORKSHOP)) SonHarfTopAdBanner(isPremium = isPro)
                 }
             },
             // Menu pages: the workshop countdown band, then the five-tab bar
@@ -284,17 +291,20 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                         onMyGames = { gamesTab = 0; destination = PremiumDestination.MY_GAMES },
                         onFriends = { destination = PremiumDestination.SOCIAL },
                         onEvents = { destination = PremiumDestination.EVENTS },
+                        onHunt = { openGame(PremiumDestination.WORD_HUNT, huntLanguage) },
                         onWorkshop = { openGame(PremiumDestination.WORD_WORKSHOP, workshopLanguage) },
                         onLastLetter = { openGame(PremiumDestination.LAST_LETTER, lastLetterLanguage) },
                         gameLanguage = SonHarfUiState.language,
                         // One switch for the whole app: menus and the word language of every game.
                         onGameLanguage = {
                             SonHarfPreferences.setLanguage(shellContext, it)
-                            siegeLanguage = it; lastLetterLanguage = it; workshopLanguage = it
+                            siegeLanguage = it; lastLetterLanguage = it; workshopLanguage = it; huntLanguage = it
                         },
                     )
                     PremiumDestination.MY_GAMES -> MyGamesScreen(backend, onOpen = { kind, id -> openPlayerTarget(kind, id) }, initialTab = gamesTab)
                     PremiumDestination.GAMES -> PremiumGameCenter(
+                        huntLanguage = huntLanguage,
+                        onHuntLanguage = { huntLanguage = it },
                         siegeLanguage = siegeLanguage,
                         lastLetterLanguage = lastLetterLanguage,
                         workshopLanguage = workshopLanguage,
@@ -303,6 +313,7 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                         onWorkshopLanguage = { workshopLanguage = it },
                         onSiege = { openGame(PremiumDestination.SIEGE, siegeLanguage) },
                         onLastLetter = { openGame(PremiumDestination.LAST_LETTER, lastLetterLanguage) },
+                        onHunt = { openGame(PremiumDestination.WORD_HUNT, huntLanguage) },
                         onWorkshop = { openGame(PremiumDestination.WORD_WORKSHOP, workshopLanguage) },
                     )
                     PremiumDestination.COMPETE -> CompetitionHubScreen(
@@ -338,6 +349,7 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                         onRoomReady = { language -> openGame(PremiumDestination.LAST_LETTER, language) },
                     )
                     PremiumDestination.LAST_LETTER -> OnlineGameScreenV6()
+                    PremiumDestination.WORD_HUNT -> DailyCipherScreen { leaveGame() }
                     PremiumDestination.SIEGE -> WordSiegeEntryScreen(
                         startQuickDuel = startQuickDuel,
                         onExit = { leaveGame() },
@@ -357,6 +369,7 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                         })
                     PremiumDestination.EVENTS -> EventsCalendarScreen(
                         onBack = { destination = PremiumDestination.HOME },
+                        onHunt = { openGame(PremiumDestination.WORD_HUNT, huntLanguage) },
                         onAtelier = { openGame(PremiumDestination.WORD_WORKSHOP, workshopLanguage) },
                         onThrone = { destination = PremiumDestination.COMPETE })
                     PremiumDestination.SOCIAL, PremiumDestination.RIVALS -> MainSocialScreen(
@@ -421,6 +434,9 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
 
 @Composable
 private fun PremiumGameCenter(
+    huntLanguage: String,
+    onHuntLanguage: (String) -> Unit,
+    onHunt: () -> Unit,
     siegeLanguage: String,
     lastLetterLanguage: String,
     workshopLanguage: String,
@@ -489,11 +505,22 @@ private fun PremiumGameCenter(
                 icon = Icons.Rounded.Route,
                 title = sh("KELİME ATÖLYESİ", "WORD WORKSHOP"),
                 artRes = R.drawable.kelime_atolyesi_game_icon,
-                subtitle = sh("7 harf, 3 görev, 60 saniye", "7 letters, 3 tasks, 60 seconds"),
+                subtitle = sh("Harfleri seç, süre dolmadan kelime kur", "Use the tiles before time runs out"),
                 language = workshopLanguage,
                 onLanguageChange = onWorkshopLanguage,
                 available = GameAvailability.wordWorkshop,
                 onClick = onWorkshop,
+            )
+        }
+        item {
+            PremiumGameCard(
+                icon = Icons.Rounded.Search,
+                title = sh("KELİME AVI", "WORD HUNT"),
+                subtitle = sh("Beş harften gizli kelimeyi bul", "Find the hidden five-letter word"),
+                language = huntLanguage,
+                onLanguageChange = onHuntLanguage,
+                available = GameAvailability.wordHunt,
+                onClick = onHunt,
             )
         }
     }
@@ -535,7 +562,7 @@ private fun PremiumGameCard(
                 Spacer(Modifier.height(10.dp))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (artRes != null) HfGameArt(artRes, 58.dp, 58.dp) else HfGameIconSlot(50.dp)
+                if (artRes != null) HfGameArt(artRes, 58.dp, 58.dp) else Icon(icon, null, Modifier.size(50.dp), tint = SonHarfTheme.Primary)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(title, color = SonHarfTheme.TextPrimary, fontWeight = FontWeight.Black, fontSize = 14.sp)

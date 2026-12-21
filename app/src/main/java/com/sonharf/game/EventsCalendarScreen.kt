@@ -26,11 +26,12 @@ internal fun atelierCalendar(now: Long): List<Pair<Long, Double>> {
 }
 
 @Composable
-internal fun EventsCalendarScreen(onBack: () -> Unit, onAtelier: () -> Unit, onThrone: () -> Unit) {
+internal fun EventsCalendarScreen(onBack: () -> Unit, onAtelier: () -> Unit, onThrone: () -> Unit, onHunt: () -> Unit) {
     var selected by remember { mutableStateOf<DailyWordEvent?>(null) }
     val context=androidx.compose.ui.platform.LocalContext.current
     val user=remember { OnlineGameBackend().currentUserId() ?: "guest" }
     if(selected!=null) {
+        androidx.activity.compose.BackHandler { selected = null }
         DailyWordEventScreen(requireNotNull(selected),user) { selected=null }
         return
     }
@@ -81,6 +82,12 @@ internal fun EventsCalendarScreen(onBack: () -> Unit, onAtelier: () -> Unit, onT
                         else next?.let { socialDate(Instant.ofEpochMilli(it.first).toString())+" · "+tournamentClockText(it.first,now) } ?: "—",color=LobbyPalette.Muted)
                     Button(onClick=onAtelier) { Text(if(event.active)sh("Katıl","Join")else sh("Atölyeyi aç","Open workshop")) }
                 }
+            }
+        }
+        if (GameAvailability.wordHunt) item(key = "daily_cipher") {
+            ActivityTile(sh("Kelime Avı", "Word Hunt")) {
+                Text(sh("Beş harfli gizli kelime her gün değişir.", "A different five-letter word every day."), color = LobbyPalette.Muted)
+                Button(onClick = onHunt) { Text(sh("Avı başlat", "Play Word Hunt")) }
             }
         }
         if (GameAvailability.dailyPuzzles) item { Text(sh("Günün bulmacaları", "Daily puzzles"),color=LobbyPalette.Ink,fontWeight=FontWeight.Bold) }

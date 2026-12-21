@@ -24,8 +24,8 @@ android {
         applicationId = "com.sonharf.game"
         minSdk = 26
         targetSdk = 36
-        versionCode = 59
-        versionName = "1.0.22"
+        versionCode = 60
+        versionName = "1.0.23"
 
         val supabaseUrl = providers.gradleProperty("SON_HARF_SUPABASE_URL")
             .orElse("https://bzdtftzdjtjoqhtcqtxb.supabase.co")
@@ -79,7 +79,16 @@ android {
         }
     }
 
+    if (providers.gradleProperty("arenaPreview").orNull == "true") {
+        sourceSets.getByName("debug").res.srcDir("src/arena/res")
+    }
+
     buildTypes {
+        if (providers.gradleProperty("arenaPreview").orNull == "true") getByName("debug") {
+            // Install this candidate beside the user's current game. Release identity stays unchanged.
+            applicationIdSuffix = ".arena"
+            versionNameSuffix = "-arena"
+        }
         getByName("release") {
             // Store build: R8 drops library code the app never calls (e.g. the unused part of the
             // icon set) and resource shrinking drops unused resources. App classes are kept whole.
