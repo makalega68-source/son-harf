@@ -31,7 +31,6 @@ internal fun EventsCalendarScreen(onBack: () -> Unit, onAtelier: () -> Unit, onT
     val context=androidx.compose.ui.platform.LocalContext.current
     val user=remember { OnlineGameBackend().currentUserId() ?: "guest" }
     if(selected!=null) {
-        androidx.activity.compose.BackHandler { selected = null }
         DailyWordEventScreen(requireNotNull(selected),user) { selected=null }
         return
     }

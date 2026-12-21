@@ -1,6 +1,8 @@
 package com.sonharf.game
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -23,6 +25,7 @@ internal fun EmbeddedWordKeyboard(
     onValueChange: (String) -> Unit,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
+    huntMarks: Map<Char, Char> = emptyMap(),
 ) {
     val palette = SonHarfCosmetics.keyboardPalette
     val rows = if (language.lowercase() == "en") {
@@ -63,6 +66,7 @@ internal fun EmbeddedWordKeyboard(
                     row.forEach { key ->
                         SharedKeyboardKeyButton(
                             label = key,
+                            mark = huntMarks[key.first()],
                             enabled = enabled && value.length < maxLength,
                             modifier = Modifier.weight(1f),
                             onClick = {
@@ -201,6 +205,7 @@ private fun SharedKeyboardKeyButton(
     label: String,
     enabled: Boolean,
     modifier: Modifier,
+    mark: Char? = null,
     alt: Boolean = false,
     action: Boolean = false,
     onClick: () -> Unit,
@@ -208,6 +213,10 @@ private fun SharedKeyboardKeyButton(
     val palette = SonHarfCosmetics.keyboardPalette
     val kind = when { action -> KeyKind.ACTION; alt -> KeyKind.ALT; else -> KeyKind.LETTER }
     SkinKey(kind, enabled, 11.dp, modifier.height(35.dp), onClick) {
-        Text(label, color = palette.labelColor(kind, enabled), fontSize = if (label.length > 4) 10.sp else 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            if (mark != null) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth(.73f).height(5.dp)
+                .background(huntMarkColor(mark), RoundedCornerShape(2.dp)))
+            Text(label, color = palette.labelColor(kind, enabled), fontSize = if (label.length > 4) 10.sp else 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
     }
 }

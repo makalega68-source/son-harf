@@ -480,7 +480,7 @@ private fun PremiumGameCenter(
             PremiumGameCard(
                 icon = Icons.Rounded.Bolt,
                 title = sh("SON HARF", "LAST LETTER"),
-                artRes = R.drawable.son_harf_game_icon,
+                artRes = R.drawable.arena_duel,
                 subtitle = sh("Ana oyun • hızlı kelime düellosu", "Main game • fast word duel"),
                 language = lastLetterLanguage,
                 onLanguageChange = onLastLetterLanguage,
@@ -492,7 +492,7 @@ private fun PremiumGameCenter(
             PremiumGameCard(
                 icon = Icons.Rounded.GridView,
                 title = sh("KELİME KUŞATMASI", "WORD SIEGE"),
-                artRes = R.drawable.kelime_tahti_game_icon,
+                artRes = R.drawable.arena_siege,
                 subtitle = sh("Taktik alan savaşı", "Tactical territory battle"),
                 language = siegeLanguage,
                 onLanguageChange = onSiegeLanguage,
@@ -504,7 +504,7 @@ private fun PremiumGameCenter(
             PremiumGameCard(
                 icon = Icons.Rounded.Route,
                 title = sh("KELİME ATÖLYESİ", "WORD WORKSHOP"),
-                artRes = R.drawable.kelime_atolyesi_game_icon,
+                artRes = R.drawable.arena_workshop,
                 subtitle = sh("Harfleri seç, süre dolmadan kelime kur", "Use the tiles before time runs out"),
                 language = workshopLanguage,
                 onLanguageChange = onWorkshopLanguage,
@@ -515,6 +515,7 @@ private fun PremiumGameCenter(
         item {
             PremiumGameCard(
                 icon = Icons.Rounded.Search,
+                artRes = R.drawable.arena_hunt,
                 title = sh("KELİME AVI", "WORD HUNT"),
                 subtitle = sh("Beş harften gizli kelimeyi bul", "Find the hidden five-letter word"),
                 language = huntLanguage,

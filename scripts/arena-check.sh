@@ -22,3 +22,5 @@ for stage in home-dark welcome-dark store-dark mascot-face controls-dark duel at
     adb logcat -b crash -d > "arena-check/$stage.log"
     adb shell pidof "$pkg" || exit 1
 done
+
+python3 scripts/arena-play.py
