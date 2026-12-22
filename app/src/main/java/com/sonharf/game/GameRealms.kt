@@ -48,8 +48,9 @@ internal fun RealmBanner(siege: Boolean, title: String, detail: String, compact:
                 translate(w - edge, if (siege) -h*.005f else -h*1.015f) {
                     with(atlas) { draw(size = Size(edge, edge)) }
                 }
-                drawRect(Brush.horizontalGradient(0f to shade, .32f to shade,
-                    .51f to shade.copy(.88f), .74f to Color.Transparent))
+                val seam = ((w - edge) / w).coerceIn(.32f, .75f)
+                drawRect(Brush.horizontalGradient(0f to shade, seam to shade,
+                    (seam + .11f) to shade.copy(.56f), maxOf(.73f, seam + .22f) to Color.Transparent))
                 drawRect(Brush.verticalGradient(listOf(Color.White.copy(.06f),Color.Transparent,
                     Color.Black.copy(.22f))))
             }

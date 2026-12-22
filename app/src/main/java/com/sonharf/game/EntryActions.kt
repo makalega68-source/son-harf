@@ -33,7 +33,8 @@ internal fun EntryActions(
     onEmail: () -> Unit,
     onGuest: () -> Unit,
 ) {
-    val browser = PlayerAccount.preferBrowser
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val browser = androidx.compose.runtime.remember(context) { PlayerAccount.preferBrowser(context) }
     val ivory = Color(0xFFFFF9EC)
     val gold = Color(0xFFFFD77F)
     val muted = Color(0xFFB2D2DB)

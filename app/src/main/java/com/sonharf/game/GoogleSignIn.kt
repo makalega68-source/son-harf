@@ -27,6 +27,14 @@ internal fun Context.googleActivity(): Activity = generateSequence(this) {
 /** A pending login cannot replace a guest. A link must return to exactly the original player. */
 internal object GoogleReturnPolicy {
     const val REDIRECT = "sonharf://auth"
+    /** Only chooses which Google UI goes first. The provider verifies credentials on both routes. */
+    fun browserFirst(buildType: String, signer: String?): Boolean = when (buildType) {
+        "release" -> false
+        // The CI re-signs the test-ad APK with the upload certificate. Lite uses a new debug key.
+        "releaseCheck" -> signer != "faa0dd15d803efc43541af3efed2d5e9ffb9b10fb138d83f36fa1acccfa073ef"
+        else -> true
+    }
+
     fun fresh(started: Long, now: Long) = started > 0 && now - started in 0L..600_000L
     // Only return local identifiers. No server-supplied string is displayed or logged.
     fun providerProblem(error: String?, reason: String?, description: String?): String? {

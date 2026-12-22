@@ -254,13 +254,14 @@ internal fun WordSiegeEntryScreen(
                         },
                         title = sh("HIZLI DÜELLO", "QUICK DUEL"),
                         subtitle = when {
-                            entitlementError -> sh("PRO erişimi doğrulanamadı", "PRO access could not be verified")
+                            entitlementError -> sh("Bağlantı kurulamadı. Tekrar dene.", "Couldn’t connect. Try again.")
                             access == null -> sh("HIZLI DÜELLO • kontrol ediliyor", "QUICK DUEL • checking")
                             seriesOwned -> sh("HIZLI DÜELLO • 3 / 5 / 10 dk", "QUICK DUEL • 3 / 5 / 10 min")
                             else -> sh("HIZLI DÜELLO • 🎬 5 oyun ücretsiz", "QUICK DUEL • 🎬 5 free games")
                         },
                         accent = SonHarfTheme.ActionOrange,
                         enabled = !starting && (access != null || entitlementError),
+                        retryAccess = entitlementError,
                         onClick = {
                             when {
                                 entitlementError -> retry++
@@ -403,6 +404,7 @@ private fun SiegeModeCard(
     subtitle: String,
     accent: Color,
     enabled: Boolean = true,
+    retryAccess: Boolean = false,
     onClick: () -> Unit,
 ) {
     Surface(
@@ -446,7 +448,7 @@ private fun SiegeModeCard(
                 Spacer(Modifier.height(1.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        sh("SEÇ", "SELECT"),
+                        if (retryAccess) sh("YENİLE", "RETRY") else sh("SEÇ", "SELECT"),
                         color = accent.copy(alpha = if (enabled) 1f else .45f),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Black,

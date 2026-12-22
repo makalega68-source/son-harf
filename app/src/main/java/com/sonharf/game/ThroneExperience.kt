@@ -52,7 +52,7 @@ import kotlinx.coroutines.delay
  }
  val now=serverNow(event?.serverTime.orEmpty(),Unit)
  return when {
-  failed -> sh("Turnuva · Bağlantı yenileniyor", "Tournament · Reconnecting")
+  failed -> sh("Serbest antrenman · 1–5 dk", "Free practice · 1–5 min")
   event?.active==true -> sh("Turnuva açık · ×${event?.multiplier} XP", "Tournament live · ×${event?.multiplier} XP")
   now>0 -> sh("Turnuva: ", "Tournament: ")+tournamentClockText(tournamentNextRegular(now),now)
   else -> sh("Kelime bul · Turnuvaya katıl", "Find words · Join tournaments")
@@ -159,6 +159,28 @@ internal fun throneMissionText(m:ThroneMission)=when(m.id){
   }
   if(section==0) item { Text(sh("Maç 35 XP · Galibiyet +85 XP · Görevler 100/150/200 XP. Sıfırlama: pazartesi 00:00.","Official match: 35 XP; win: +85 XP. Workshop score converts to XP by duration. Tournament multipliers apply only to tournament stages. Mission rewards are automatic. Practice does not award weekly XP."),color=LobbyPalette.Muted,fontSize=11.sp) }
   if(week==null)item { if(error)Text(sh("Taht yüklenemedi. Bağlantı tekrar deneniyor.","Unable to load the throne. Reconnecting."),color=LobbyPalette.Muted)else CircularProgressIndicator(color=SonHarfTheme.Primary) }
+ }
+}
+
+/** No fabricated countdown or join promise while the tournament service is unreachable. */
+@Composable internal fun TournamentConnection(failed: Boolean, configured: Boolean, onRetry: () -> Unit) {
+ Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+  .background(Brush.verticalGradient(listOf(Color(0xFF1F6F80), Color(0xFF12485A)))).padding(14.dp),
+  verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+  Icon(Icons.Rounded.EmojiEvents, null, tint = EventGold, modifier = Modifier.size(28.dp))
+  Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+   Text(sh("TURNUVA", "TOURNAMENT"), color = EventGold, fontSize = 12.sp, fontWeight = FontWeight.Black)
+   Text(sh("3 aşama · 1, 2 ve 3 dakika", "3 stages · 1, 2 and 3 minutes"),
+    color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+   Text(if (failed) sh("Turnuva saati alınamadı.", "Schedule unavailable.")
+        else sh("Turnuva takvimi yükleniyor…", "Checking the schedule…"),
+    color = Color.White.copy(.85f), fontSize = 12.sp)
+  }
+  if (failed && configured) {
+   TextButton(onClick = onRetry) {
+    Text(sh("Yenile", "Retry"), color = EventGold, fontWeight = FontWeight.Bold)
+   }
+  } else if (!failed) CircularProgressIndicator(Modifier.size(22.dp), color = EventGold, strokeWidth = 2.dp)
  }
 }
 

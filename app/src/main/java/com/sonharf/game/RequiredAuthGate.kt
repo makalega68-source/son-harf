@@ -509,7 +509,10 @@ fun RequiredAuthGate(onAuthenticated: () -> Unit) {
             Modifier.fillMaxSize().entrySky().statusBarsPadding().navigationBarsPadding().imePadding(),
             contentAlignment = Alignment.TopCenter,
         ) {
-            val artHeight = (maxHeight - 444.dp).coerceIn(235.dp, (maxWidth * .94f).coerceIn(235.dp, 390.dp))
+            // Keep email and guest play within reach after an unsuccessful account hand-off.
+            val controls = 444.dp + (if (showAlternative) 54.dp else 0.dp) + (if (notice.isNotBlank()) 86.dp else 0.dp)
+            val artHeight = (maxHeight - controls).coerceIn(if (showAlternative) 188.dp else 235.dp,
+                (maxWidth * .94f).coerceIn(235.dp, 390.dp))
             Column(
                 Modifier.widthIn(max = 460.dp).fillMaxWidth().verticalScroll(scrollState)
                     .padding(horizontal = 24.dp, vertical = 10.dp),

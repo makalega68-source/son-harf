@@ -5,6 +5,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GoogleReturnPolicyTest {
+    @Test fun stableSignedTestUsesDeviceCredentialsAndLiteKeepsItsBrowser() {
+        val known = "faa0dd15d803efc43541af3efed2d5e9ffb9b10fb138d83f36fa1acccfa073ef"
+        val policy = GoogleReturnPolicy
+        assertFalse(policy.browserFirst("release", null))
+        assertFalse(policy.browserFirst("releaseCheck", known))
+        assertTrue(policy.browserFirst("releaseCheck", null))
+        assertTrue(policy.browserFirst("releaseCheck", "fb83c8914fb0f4ef322d31dd0bc734c79e01935e1235846d132fdb84b933b6da"))
+        assertTrue(policy.browserFirst("debug", known))
+    }
+
     @Test fun providerErrorsNeverEchoExternalDetails() {
         val policy = GoogleReturnPolicy
         org.junit.Assert.assertEquals("google_provider_configuration", policy.providerProblem(

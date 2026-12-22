@@ -214,10 +214,18 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
     var readyForTournament by remember { mutableStateOf(false) }
     val myId = remember { runCatching { SupabaseProvider.client.auth.currentUserOrNull()?.id }.getOrNull() }
     var tournamentSaveFailed by remember { mutableStateOf(false) }
-    LaunchedEffect(mode) {
+    var scheduleFailed by remember { mutableStateOf(!online) }
+    var scheduleRetry by remember { mutableIntStateOf(0) }
+    LaunchedEffect(mode, scheduleRetry) {
         if (!online || (mode != AtelierMode.LOBBY && mode != AtelierMode.TOURNAMENT)) return@LaunchedEffect
         while (true) {
-            gameRequestResult { com.sonharf.game.data.ThroneBackend.tournament() }.onSuccess { tournament = it }
+            gameRequestResult { com.sonharf.game.data.ThroneBackend.tournament() }
+                .onSuccess { tournament = it; scheduleFailed = false }
+                .onFailure {
+                    // A stale schedule cannot enroll a player. Preserve any match already in progress.
+                    scheduleFailed = true
+                    if (mode == AtelierMode.LOBBY) tournament = null
+                }
             // Faster during the tournament: the live ranking and the next stage's opening matter.
             delay(if (mode == AtelierMode.TOURNAMENT) 5_000 else 10_000)
         }
@@ -638,10 +646,18 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
                     onPractice = { if (engine != null) startPractice() },
                     onClaim = { claimReward() },
                     tournament = {
-                        AtelierTournamentCompact(tournament, startingDaily || startingRound, onJoin = { startTournament() },
-                            ready = readyForTournament, onReady = { readyForTournament = true })
+                        if (tournament == null) {
+                            TournamentConnection(scheduleFailed, online) {
+                                scheduleFailed = false
+                                scheduleRetry++
+                            }
+                        } else {
+                            AtelierTournamentCompact(tournament, startingDaily || startingRound || engine == null,
+                                onJoin = { startTournament() }, ready = readyForTournament,
+                                onReady = { readyForTournament = true })
+                        }
                     },
-                    leaderboard = { AtelierTournamentLeaderboard(online) },
+                    leaderboard = { if (tournament != null) AtelierTournamentLeaderboard(online) },
                 )
                 }
                 current == null -> Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {

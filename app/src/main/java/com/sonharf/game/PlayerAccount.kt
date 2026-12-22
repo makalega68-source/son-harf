@@ -68,8 +68,25 @@ internal object PlayerAccount {
         SonHarfPreferences.setRememberLogin(context, true)
     }
 
-    // Full test and the R8 Lite build both use ephemeral CI signatures.
-    val preferBrowser: Boolean get() = BuildConfig.BUILD_TYPE != "release"
+    // Android OAuth clients are identified by package and signing certificate, not build name.
+    @Suppress("DEPRECATION")
+    fun preferBrowser(context: Context): Boolean {
+        val type = BuildConfig.BUILD_TYPE
+        if (type != "releaseCheck") return GoogleReturnPolicy.browserFirst(type, null)
+        val fingerprint = runCatching {
+            val pm = context.packageManager
+            val signatures = if (android.os.Build.VERSION.SDK_INT >= 28) {
+                pm.getPackageInfo(context.packageName, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES)
+                    .signingInfo?.apkContentsSigners
+            } else {
+                pm.getPackageInfo(context.packageName, android.content.pm.PackageManager.GET_SIGNATURES).signatures
+            }
+            val signer = signatures?.singleOrNull() ?: return@runCatching null
+            MessageDigest.getInstance("SHA-256").digest(signer.toByteArray())
+                .joinToString("") { "%02x".format(java.util.Locale.ROOT, it) }
+        }.getOrNull()
+        return GoogleReturnPolicy.browserFirst(type, fingerprint)
+    }
 
     private suspend fun googleIdToken(context: Context, rawNonce: String): String {
         val activity = context.googleActivity()
@@ -111,7 +128,7 @@ internal object PlayerAccount {
     /** True only after a confirmed link. The browser route completes in MainActivity. */
     suspend fun linkGoogle(activityContext: Context): Boolean {
         check(isGuest()) { "google_session_changed" }
-        if (preferBrowser) {
+        if (preferBrowser(activityContext)) {
             GoogleBrowser.open(activityContext, link = true)
             return false
         }

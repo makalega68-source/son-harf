@@ -285,6 +285,8 @@ internal fun AtelierTournamentLeaderboard(online: Boolean) {
                 loading && current == null -> Box(Modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(Modifier.size(24.dp), color = CompUi.Green, strokeWidth = 2.dp)
                 }
+                current == null -> Text(sh("Sıralama alınamadı. Bağlantı yenileniyor.", "Standings unavailable. Reconnecting."),
+                    Modifier.fillMaxWidth().padding(18.dp), color = CompUi.InkMuted, fontSize = 13.sp, textAlign = TextAlign.Center)
                 rows.isEmpty() -> Text(sh("Henüz kimse yarışmadı. İlk turnuvada kürsüye sen çık!", "No one has raced yet. Take the podium in the first tournament!"),
                     Modifier.fillMaxWidth().padding(18.dp), color = CompUi.InkMuted, fontSize = 13.sp, textAlign = TextAlign.Center)
                 else -> {
