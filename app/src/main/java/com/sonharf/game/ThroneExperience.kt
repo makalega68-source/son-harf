@@ -97,7 +97,7 @@ internal fun throneMissionText(m:ThroneMission)=when(m.id){
  "mastery"->if(m.game=="atelier")sh("12 atölye görevi tamamla","Complete 12 workshop tasks")else sh("3 maç kazan","Win 3 matches")
  else->sh("1.000 oyun XP kazan","Earn 1,000 game XP")
 }
-@Composable internal fun ThroneScreen(onBack:()->Unit,onLegacy:(Int)->Unit) {
+@Composable internal fun ThroneScreen(onBack:()->Unit,onLegacy:(Int)->Unit,onArena:()->Unit = {}) {
  var week by remember{mutableStateOf<ThroneWeek?>(null)}
  var error by remember{mutableStateOf(false)}
  var section by remember{mutableIntStateOf(0)}
@@ -107,6 +107,7 @@ internal fun throneMissionText(m:ThroneMission)=when(m.id){
  val now=serverNow(week?.serverTime.orEmpty(),Unit)
  LazyColumn(Modifier.fillMaxSize().menuGround(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
   item { ThroneHero(onBack,tournamentTimeMillis(week?.resetAt.orEmpty()),now) }
+  item { CircuitEntryCard(onArena) }
   item { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
    listOf(sh("Ligler","Leagues"),sh("Kupa","Cup"),sh("Rakipler","Rivals")).forEachIndexed { i,label ->
     Surface(onClick={onLegacy(i)},modifier=Modifier.weight(1f).premiumPanel(RoundedCornerShape(16.dp)),shape=RoundedCornerShape(16.dp),color=Color.Transparent) {

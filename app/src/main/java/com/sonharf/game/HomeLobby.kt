@@ -72,6 +72,7 @@ internal fun HomeLobbyScreen(
     onLastLetter: () -> Unit,
     gameLanguage: String,
     onGameLanguage: (String) -> Unit,
+    onArena: () -> Unit = {},
 ) {
     val me = backend.currentUserId()
     var profile by remember { mutableStateOf<ProfileDto?>(OwnProfile.snapshot()) }
@@ -244,6 +245,9 @@ internal fun HomeLobbyScreen(
                     workshopStatus, onClick = onWorkshop, enabled = GameAvailability.wordWorkshop)
             }
             HomeSecureAccountBanner(me)
+            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                CircuitEntryCard(onArena)
+            }
             // Room to scroll the last card clear of the home friend at the bottom.
             Spacer(Modifier.height(if (eveHere) 140.dp else 96.dp))
         }

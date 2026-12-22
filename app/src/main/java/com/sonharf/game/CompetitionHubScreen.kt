@@ -33,8 +33,13 @@ fun CompetitionHubScreen(onBack: () -> Unit, clubEntry: Boolean = false) {
     @Suppress("UNUSED_PARAMETER") val ignoredClubEntry = clubEntry
     var showThrone by remember { mutableStateOf(true) }
     var tab by remember { mutableIntStateOf(0) }
+    var arena by remember { mutableStateOf(false) }
+    if (arena) {
+        CompetitionCircuitScreen(onBack = { arena = false })
+        return
+    }
     if (showThrone) {
-        ThroneScreen(onBack = onBack, onLegacy = { tab = it; showThrone = false })
+        ThroneScreen(onBack = onBack, onLegacy = { tab = it; showThrone = false }, onArena = { arena = true })
         return
     }
     // Leagues, Cup and Rivals open from the Throne's top buttons, so back always returns there.
@@ -61,7 +66,7 @@ fun CompetitionHubScreen(onBack: () -> Unit, clubEntry: Boolean = false) {
 }
 
 @Composable
-private fun ClubCompetitionTab() {
+internal fun ClubCompetitionTab() {
     val backend = remember { if (SupabaseProvider.configured) OnlineGameBackend() else null }
     val scope = rememberCoroutineScope()
     var myClub by remember { mutableStateOf<MyClubDto?>(null) }

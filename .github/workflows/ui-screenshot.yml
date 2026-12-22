@@ -96,6 +96,7 @@ jobs:
             # A slow emulator can raise "isn't responding" dialogs for system apps (Quickstep); they
             # cover the app and break UI dumps. Hide system error dialogs so the checks see the app.
             adb shell settings put global hide_error_dialogs 1 || true
+            python3 scripts/verify_circuit.py
             adb shell am start -W -n com.sonharf.game/.UiScreenshotActivity --ez walnut_ivory_board true
             sleep 8
             adb exec-out screencap -p > Ceviz-Fildisi-Android.png

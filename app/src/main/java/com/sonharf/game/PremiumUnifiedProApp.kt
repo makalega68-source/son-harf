@@ -32,7 +32,7 @@ import kotlinx.coroutines.delay
 
 private enum class PremiumDestination {
     HOME, MY_GAMES, GAMES, COMPETE, PROFILE, COLLECTION,
-    LAST_LETTER, SIEGE, WORD_WORKSHOP,
+    LAST_LETTER, SIEGE, WORD_WORKSHOP, CIRCUIT,
     ACTIVITY, EVENTS, RIVALS, SOCIAL, SETTINGS, ACCOUNT, PROFILE_DETAILS, SHOP, PRO, PRIVATE_ROOM, MASCOT_CHAT
 }
 
@@ -218,7 +218,7 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
         )
     }
 
-    val inGame = destination in setOf(PremiumDestination.LAST_LETTER, PremiumDestination.SIEGE, PremiumDestination.WORD_WORKSHOP)
+    val inGame = destination in setOf(PremiumDestination.LAST_LETTER, PremiumDestination.SIEGE, PremiumDestination.WORD_WORKSHOP, PremiumDestination.CIRCUIT)
     val pageScheme = if (inGame) scheme else scheme.copy(
         primary = LobbyPalette.Accent, onPrimary = if (SonHarfTheme.IsDark) Color(0xFF193523) else Color.White,
         primaryContainer = LobbyPalette.Soft, onPrimaryContainer = LobbyPalette.Ink,
@@ -286,6 +286,7 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                         onEvents = { destination = PremiumDestination.EVENTS },
                         onWorkshop = { openGame(PremiumDestination.WORD_WORKSHOP, workshopLanguage) },
                         onLastLetter = { openGame(PremiumDestination.LAST_LETTER, lastLetterLanguage) },
+                        onArena = { destination = PremiumDestination.CIRCUIT },
                         gameLanguage = SonHarfUiState.language,
                         // One switch for the whole app: menus and the word language of every game.
                         onGameLanguage = {
@@ -308,6 +309,7 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                     PremiumDestination.COMPETE -> CompetitionHubScreen(
                         onBack = { destination = PremiumDestination.HOME },
                     )
+                    PremiumDestination.CIRCUIT -> CompetitionCircuitScreen(onBack = { destination = PremiumDestination.HOME })
                     PremiumDestination.PROFILE -> MainPlayerProfileScreen(
                         backend,
                         { destination = PremiumDestination.PROFILE_DETAILS },

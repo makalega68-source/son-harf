@@ -1,0 +1,72 @@
+package com.sonharf.game.data
+
+import io.github.jan.supabase.postgrest.postgrest
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+@Serializable internal data class CircuitPlayer(
+    val id: String, val name: String, val side: Int,
+    val rematch: Boolean = false, val withdrawn: Boolean = false,
+)
+@Serializable internal data class CircuitCastle(val slot: Int, val owner: Int, val health: Int, val captures: Int = 0)
+@Serializable internal data class CircuitWord(
+    @SerialName("user_id") val userId: String, val word: String, val round: Int,
+    @SerialName("phase_no") val phaseNo: Int = 0, val phase: String, val points: Int,
+)
+@Serializable internal data class CircuitRound(val round: Int, val phase: String, val winner: Int, val score0: Int, val score1: Int)
+@Serializable internal data class CircuitRoom(
+    val id: String, val code: String, val format: String, val language: String,
+    val status: String, val phase: String, @SerialName("round_no") val roundNo: Int = 1,
+    @SerialName("phase_no") val phaseNo: Int = 0,
+    @SerialName("server_time") val serverTime: String,
+    @SerialName("starts_at") val startsAt: String? = null,
+    @SerialName("ends_at") val endsAt: String? = null,
+    @SerialName("turn_deadline") val turnDeadline: String? = null,
+    @SerialName("turn_user") val turnUser: String? = null,
+    @SerialName("my_side") val mySide: Int, val capacity: Int = 2,
+    val letters: String = "", val target: String = "a",
+    val score0: Int = 0, val score1: Int = 0, val wins0: Int = 0, val wins1: Int = 0,
+    val flags0: Int = 0, val flags1: Int = 0, val winner: Int? = null,
+    @SerialName("last_word") val lastWord: String = "",
+    @SerialName("last_action") val lastAction: String = "",
+    @SerialName("event_seq") val eventSeq: Long = 0,
+    @SerialName("rematch_id") val rematchId: String? = null,
+    @SerialName("host_name") val hostName: String = "",
+    @SerialName("guest_name") val guestName: String = "",
+    val players: List<CircuitPlayer> = emptyList(), val castles: List<CircuitCastle> = emptyList(),
+    val words: List<CircuitWord> = emptyList(), val history: List<CircuitRound> = emptyList(),
+    val streak: Int = 0, val accepted: Boolean? = null,
+)
+@Serializable internal data class CircuitRegion(val region: Int, val owner: String? = null, val name: String = "")
+@Serializable internal data class CircuitClubStanding(val id: String, val name: String, val trophies: Int)
+@Serializable internal data class CircuitWarMap(
+    val week: String, @SerialName("resets_at") val resetsAt: String,
+    val regions: List<CircuitRegion> = emptyList(), val standings: List<CircuitClubStanding> = emptyList(),
+)
+
+internal object CompetitionCircuit {
+    suspend fun open(format: String, language: String, publicQueue: Boolean, region: Int): CircuitRoom =
+        SupabaseProvider.client.postgrest.rpc("tahti_arena_open_v1", buildJsonObject {
+            put("p_format", format); put("p_language", language); put("p_public", publicQueue); put("p_region", region)
+        }).decodeSingle()
+    suspend fun join(code: String): CircuitRoom = SupabaseProvider.client.postgrest.rpc(
+        "tahti_arena_join_v1", buildJsonObject { put("p_code", code.trim()) },
+    ).decodeSingle()
+    suspend fun state(id: String): CircuitRoom = SupabaseProvider.client.postgrest.rpc(
+        "tahti_arena_state_v1", buildJsonObject { put("p_room_id", id) },
+    ).decodeSingle()
+    suspend fun submit(room: CircuitRoom, word: String, request: String, target: Int, defense: Boolean): CircuitRoom =
+        SupabaseProvider.client.postgrest.rpc("tahti_arena_submit_v1", buildJsonObject {
+            put("p_room_id", room.id); put("p_word", word); put("p_request_id", request)
+            put("p_phase_no", room.phaseNo); put("p_target", target); put("p_defense", defense)
+        }).decodeSingle()
+    suspend fun leave(id: String) { SupabaseProvider.client.postgrest.rpc(
+        "tahti_arena_leave_v1", buildJsonObject { put("p_room_id", id) },
+    ) }
+    suspend fun rematch(id: String): CircuitRoom = SupabaseProvider.client.postgrest.rpc(
+        "tahti_arena_rematch_v1", buildJsonObject { put("p_room_id", id) },
+    ).decodeSingle()
+    suspend fun warMap(): CircuitWarMap = SupabaseProvider.client.postgrest.rpc("tahti_club_war_map_v1").decodeSingle()
+}
