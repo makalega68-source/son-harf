@@ -100,6 +100,9 @@ def verify_entry():
     stage("entry")
     entry = await_ui("TÜRKÇE", "ENGLISH", "BAŞLA")
     capture("welcome")
+    tap(await_ui("Obi’nin sihirli kitabı"), "Obi’nin sihirli kitabı")
+    time.sleep(.38)
+    capture("royal-cast")
     tap(entry, "ENGLISH")
     english = await_ui("LET'S PLAY", "TÜRKÇE")
     capture("welcome-en")
@@ -125,6 +128,58 @@ def verify_entry():
     print("PASS: intro, languages, methods, email, guest validation, PKCE and cancel", flush=True)
     print("Google provider redirect matches the Android web client:", verified, flush=True)
     capture("google-check")
+
+
+def open_room(label):
+    adb("shell", "am", "force-stop", PACKAGE)
+    adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.UiScreenshotActivity", "--es", "review_stage", "home-dark")
+    time.sleep(3)
+    home = await_ui("Yeni Oyun", "Oyunlarım")
+    if label == "Kelime Kuşatması":
+        capture("realms")
+    # Reveal the cards above any navigation bar or floating companion.
+    adb("shell", "input", "swipe", "410", "1470", "410", "820", "450")
+    time.sleep(1)
+    tap(await_ui(label), label)
+
+
+def verify_realms():
+    open_room("Kelime Kuşatması")
+    modes = await_ui("12 SAAT", "24 SAAT", "HIZLI DÜELLO", "AI İLE OYNA")
+    capture("siege")
+    tap(modes, "AI İLE OYNA")
+    board = await_ui("KELİME KUŞATMASI", "Pes et", "ALIŞTIRMA", "Başlangıç mührü", "GERİ AL", timeout=50)
+    assert not any("Sözlük yüklenemedi" in n.get("text", "") for n in board)
+    capture("siege-ai")
+    rack = [n for n in board if n.get("content-desc", "").startswith("Raftaki ")]
+    assert rack, "Missing rack letters"
+    first = rack[0]["content-desc"]
+    tap(rack, first)
+    tap(board, "Başlangıç mührü")
+    placed = await_ui("Başlangıç mührü " + first.split()[-1], "GERİ AL")
+    capture("siege-move")
+    tap(placed, "GERİ AL")
+    await_ui("Başlangıç mührü", first)
+    print("PASS: lobby to siege, AI, placement on the seal and undo", flush=True)
+
+    open_room("Kelime Atölyesi")
+    lobby = await_ui("1 dk", "2 dk", "3 dk", "5 dk", "Serbest Antrenman", timeout=45)
+    tap(lobby, "2 dk")
+    practice = await_ui("2 Dakika · 15 görev", "Serbest Antrenman")
+    capture("workshop")
+    tap(practice, "Serbest Antrenman")
+    pool = await_ui("Atölye", "Gönder", "Temizle", timeout=45)
+    capture("workshop-play")
+    letters = [n for n in pool if re.fullmatch(r"[A-ZÇĞİÖŞÜ]", n.get("content-desc", ""))]
+    assert len(letters) == 7, "Expected seven usable letters"
+    ch = letters[0]["content-desc"]
+    tap(letters, ch)
+    picked = await_ui("Seçili " + ch, "Temizle")
+    capture("workshop-move")
+    tap(picked, "Temizle")
+    clean = await_ui("Temizle", "Gönder")
+    assert not named(clean, "Seçili " + ch)
+    print("PASS: lobby to workshop, four durations, two-minute practice, pick and clear", flush=True)
 
 
 def verify_duel():
@@ -172,6 +227,7 @@ def verify_duel():
     await_ui("MUVAFFAKİYETSİZLEŞTİRİCİLERDEN", "Hedef M", "GÖNDER")
     capture("compact")
     verify_entry()
+    verify_realms()
     runtime = adb("logcat", "-d", "-s", "AndroidRuntime:E")
     Path("Game-arena-runtime.log").write_bytes(runtime)
     assert b"FATAL EXCEPTION" not in runtime, runtime

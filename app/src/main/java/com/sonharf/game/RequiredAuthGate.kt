@@ -509,7 +509,7 @@ fun RequiredAuthGate(onAuthenticated: () -> Unit) {
             Modifier.fillMaxSize().entrySky().statusBarsPadding().navigationBarsPadding().imePadding(),
             contentAlignment = Alignment.TopCenter,
         ) {
-            val artHeight = (maxHeight - 444.dp).coerceIn(190.dp, (maxWidth * .94f).coerceIn(190.dp, 390.dp))
+            val artHeight = (maxHeight - 444.dp).coerceIn(235.dp, (maxWidth * .94f).coerceIn(235.dp, 390.dp))
             Column(
                 Modifier.widthIn(max = 460.dp).fillMaxWidth().verticalScroll(scrollState)
                     .padding(horizontal = 24.dp, vertical = 10.dp),

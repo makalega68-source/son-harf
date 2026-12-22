@@ -207,6 +207,10 @@ internal fun WordSiegeEntryScreen(
                 )
             }
 
+            item(key = "castle") {
+                RealmBanner(true, sh("Kelime Kuşatması", "Word Siege"),
+                    sh("Kelimeni kur, komşu taşları ele geçir.", "Build words and capture nearby tiles."))
+            }
             if (starting) item { androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth()) }
             launchError?.let { item { Text(it, color = SonHarfTheme.Error) } }
 
@@ -410,7 +414,7 @@ private fun SiegeModeCard(
         border = BorderStroke(1.dp, if (enabled) LobbyPalette.Line else LobbyPalette.Line.copy(alpha = .45f)),
         shadowElevation = if (enabled) 2.dp else 0.dp,
     ) {
-        Column(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().duelRelief(LobbyPalette.Paper, 18.dp, 4.dp)) {
             Box(Modifier.fillMaxWidth().height(4.dp).background(accent.copy(alpha = if (enabled) 1f else .35f)))
             Column(
                 Modifier.fillMaxWidth().padding(13.dp),
@@ -433,8 +437,8 @@ private fun SiegeModeCard(
                 Text(
                     subtitle,
                     color = LobbyPalette.Muted.copy(alpha = if (enabled) 1f else .55f),
-                    fontSize = 9.sp,
-                    lineHeight = 12.sp,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
                     minLines = 2,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -444,7 +448,7 @@ private fun SiegeModeCard(
                     Text(
                         sh("SEÇ", "SELECT"),
                         color = accent.copy(alpha = if (enabled) 1f else .45f),
-                        fontSize = 9.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Black,
                     )
                     Spacer(Modifier.weight(1f))

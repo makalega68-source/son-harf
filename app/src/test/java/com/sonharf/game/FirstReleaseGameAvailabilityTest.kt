@@ -16,8 +16,16 @@ class FirstReleaseGameAvailabilityTest {
         }
     }
 
-    @Test fun deferredGamesAndUnknownTargetsCannotBecomePlayableThroughOldLinks() {
-        listOf("siege", "series", "classic", "word_siege", "atelier", "workshop", "word_workshop", "arena", "", "unknown").forEach {
+    @Test fun siegeRoomsAndWorkshopLaunchFromMenuHistoryAndInvitations() {
+        assertTrue(GameAvailability.wordSiege)
+        assertTrue(GameAvailability.wordWorkshop)
+        listOf("siege", "series", "classic", "word_siege", "atelier", "workshop", "word_workshop").forEach {
+            assertTrue(it, GameAvailability.isAvailable(it))
+        }
+    }
+
+    @Test fun unrelatedTargetsStayUnavailable() {
+        listOf("arena", "", "unknown", "daily", "puzzle", "siege_unknown", "atelier_test").forEach {
             assertFalse(it, GameAvailability.isAvailable(it))
         }
         assertFalse(GameAvailability.dailyPuzzles)

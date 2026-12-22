@@ -176,7 +176,7 @@ internal fun HomeLobbyScreen(
             }
 
             // Brand stage.
-            Box(Modifier.fillMaxWidth().height(150.dp).padding(horizontal = 32.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(103.dp).padding(horizontal = 32.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
                 Image(rememberArtPainter(R.drawable.kelime_tahti_brand_logo), sh("Kelime Tahtı", "Word Throne"),
                     contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().duelEntrance())
             }
@@ -215,8 +215,6 @@ internal fun HomeLobbyScreen(
                 }
             }
 
-            // A guest's progress lives on this phone only: ask them, right here, to keep it with Google.
-            HomeSecureAccountBanner(me)
 
             // Son Harf is the main game: its two 3D tiles (new match, my games) lead the lobby.
             Text(sh("Son Harf", "Last Letter").uppercase(), Modifier.fillMaxWidth().padding(top = 14.dp),
@@ -240,11 +238,12 @@ internal fun HomeLobbyScreen(
                 textAlign = TextAlign.Center)
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 LobbyGameCard(R.drawable.kelime_tahti_game_icon, sh("Kelime Kuşatması", "Word Siege"),
-                    if (GameAvailability.wordSiege) sh("Kelimelerle tahtayı fethet", "Conquer the board with words") else sh("Yakında", "Coming soon"),
+                    if (GameAvailability.wordSiege) sh("Rakiple veya yapay zekâyla", "Challenge a player or AI") else sh("Yakında", "Coming soon"),
                     onClick = onNewGame, enabled = GameAvailability.wordSiege)
                 LobbyGameCard(R.drawable.kelime_atolyesi_game_icon, sh("Kelime Atölyesi", "Word Workshop"),
                     workshopStatus, onClick = onWorkshop, enabled = GameAvailability.wordWorkshop)
             }
+            HomeSecureAccountBanner(me)
             // Room to scroll the last card clear of the home friend at the bottom.
             Spacer(Modifier.height(if (eveHere) 140.dp else 96.dp))
         }
@@ -332,24 +331,13 @@ private fun HomeSecureAccountBanner(userId: String?) {
     }
 }
 
-/** A game row: icon on the left, name and one live line in the middle, an arrow on the right. */
+/** The entire landscape is one accessible target, including the artwork. */
 @Composable
 private fun LobbyGameCard(icon: Int, title: String, detail: String, onClick: () -> Unit, enabled: Boolean = true) {
-    Surface(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().height(76.dp), shape = RoundedCornerShape(18.dp),
-        color = LobbyBrand.Band, border = BorderStroke(1.dp, LobbyBrand.Grid)) {
-        Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                Image(painterResource(icon), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                Text(detail, color = LobbyBrand.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Icon(if (enabled) Icons.Rounded.ChevronRight else Icons.Rounded.Schedule, null,
-                tint = if (enabled) Color.White.copy(alpha = .8f) else LobbyBrand.Gold, modifier = Modifier.size(26.dp))
-        }
+    Surface(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth(),
+        color = Color.Transparent, shape = RoundedCornerShape(17.dp), shadowElevation = 4.dp) {
+        RealmBanner(siege = icon == R.drawable.kelime_tahti_game_icon,
+            title = title, detail = detail, compact = true)
     }
 }
 

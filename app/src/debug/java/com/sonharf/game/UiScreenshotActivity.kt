@@ -34,6 +34,9 @@ import java.time.Instant
 class UiScreenshotActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent.getStringExtra("review_stage")?.startsWith("home-") == true) {
+            com.sonharf.game.data.SharedDictionaryService.attach(this)
+        }
         SonHarfUiState.language = "tr"
         SonHarfCosmetics.restore(this)
         TickerMotion.enabled = false

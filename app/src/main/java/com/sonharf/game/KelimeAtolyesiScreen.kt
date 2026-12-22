@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -160,6 +161,7 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
     var loadNonce by remember { mutableIntStateOf(0) }
     var roundKey by remember { mutableIntStateOf(0) }
     val contentScroll = rememberScrollState()
+    val flight = remember(roundKey) { WorkshopFlight() }
     // Each duration has its own daily race and personal record.
     var roundSeconds by remember { mutableIntStateOf(KelimeAtolyesiEngine.STRATEGY_ROUND_SECONDS) }
     var secondsLeft by remember { mutableIntStateOf(KelimeAtolyesiEngine.STRATEGY_ROUND_SECONDS) }
@@ -556,7 +558,7 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
 
     Box(
         Modifier
-            .fillMaxSize()
+            .fillMaxSize().then(flight.anchor())
             .background(Brush.verticalGradient(if (mode == AtelierMode.LOBBY) listOf(LobbyPalette.Ground, LobbyPalette.Ground) else listOf(AtelierUi.WoodTop, AtelierUi.WoodBottom))),
     ) {
         // The clock and score stay pinned on top while playing; only the content below scrolls.
@@ -585,9 +587,10 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
                     HfGameArt(R.drawable.kelime_atolyesi_game_icon,48.dp,48.dp,description=null)
                     Column(Modifier.padding(start=8.dp)) {
                         Text(sh("KELİME ATÖLYESİ","WORD WORKSHOP"),color=AtelierUi.Ink,fontSize=21.sp,fontWeight=FontWeight.Black)
-                        Text(sh("Harflerini seç. Kürsüyü ele geçir.","Choose your letters. Claim the podium."),color=AtelierUi.InkMuted,fontSize=11.sp)
                     }
                 }
+                RealmBanner(false, sh("Harf presi", "Letter press"),
+                    sh("Yedi harften kelimeler üret, görevleri tamamla.", "Make words from seven letters and complete tasks."))
             } else {
             AtelierMascotRow(
                 eveOwned = eveOwned,
@@ -675,30 +678,39 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
                     if (mode == AtelierMode.DAILY) AtelierRivalStrip(raceBoard, current.score)
                     AtelierMatchProgressCard(roundSeconds, secondsLeft, current, combo, best)
                     AtelierTasks(current, language)
-                    AtelierSlot(current, language, gain = gain, gainNonce = gainNonce, shakeNonce = shakeNonce) { index ->
+                    AtelierSlot(current, language, flight, gain = gain, gainNonce = gainNonce, shakeNonce = shakeNonce) { index ->
                         SonHarfSoundFx.puzzleKey()
-                        if (!busy && !hintLoading) { val current = state ?: return@AtelierSlot; state = current.unpickAt(index) }
+                        if (!busy && !hintLoading) { val current = state ?: return@AtelierSlot; flight.cancel(); state = current.unpickAt(index) }
                     }
                     AtelierFeedbackLine(feedback)
-                    AtelierPool(current, language) { tileId ->
+                    AtelierPool(current, language, flight) { tileId ->
                         SonHarfSoundFx.puzzleTap()
-                        if (!busy && !hintLoading) { val current = state ?: return@AtelierPool; state = current.pick(tileId) }
+                        if (!busy && !hintLoading) {
+                            val current = state ?: return@AtelierPool
+                            state = current.pick(tileId)
+                            val index = current.pool.indexOfFirst { it.id == tileId }
+                            if (index >= 0 && state?.picked?.size == current.picked.size + 1) {
+                                flight.send(tileId, KelimeAtolyesiEngine.display(current.pool[index].letter, language),
+                                    index, current.picked.size)
+                            }
+                        }
                     }
                     AtelierActions(
                         canClear = current.picked.isNotEmpty() && !busy && !hintLoading,
                         canSubmit = current.picked.isNotEmpty() && !busy && !hintLoading,
-                        onClear = { if (!busy && !hintLoading) state = state?.clearPicks() },
+                        onClear = { if (!busy && !hintLoading) { flight.cancel(); state = state?.clearPicks() } },
                         onShuffle = {
                             SonHarfSoundFx.puzzleTap()
                             if (!busy && !hintLoading) state = state?.let { it.copy(pool = it.pool.shuffled()) }
                         },
-                        onSubmit = { submit() },
+                        onSubmit = { flight.cancel(); submit() },
                     )
                 }
             }
             Spacer(Modifier.height(8.dp))
         }
         }
+        if (mode != AtelierMode.LOBBY) flight.Draw(Modifier.matchParentSize())
         ArenaMoveImpact(eventKey = if (gainNonce > 0 && state?.words?.isNotEmpty() == true && mode != AtelierMode.LOBBY) "$roundKey:$gainNonce" else null,
             label = if (combo >= 3) sh("KOMBO ×$combo · +$gain", "COMBO ×$combo · +$gain") else sh("KELİME TAMAM · +$gain", "WORD COMPLETE · +$gain"),
             accent = AtelierUi.Green, modifier = Modifier.matchParentSize(), bannerTop = 110.dp)
@@ -866,7 +878,7 @@ private fun AtelierMascotRow(
 }
 
 @Composable
-private fun AtelierPool(state: AtelierState, language: String, onPick: (Long) -> Unit) {
+private fun AtelierPool(state: AtelierState, language: String, flight: WorkshopFlight, onPick: (Long) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val gap = 10.dp
         val tile = min(60.dp, (maxWidth - gap * 3) / 4)
@@ -877,6 +889,7 @@ private fun AtelierPool(state: AtelierState, language: String, onPick: (Long) ->
                         AtelierPoolTile(
                             letter = KelimeAtolyesiEngine.display(t.letter, language),
                             tileId = t.id,
+                            position = flight.target(state.pool.indexOf(t), source = true),
                             size = tile,
                             used = t.id in state.picked,
                             onClick = { onPick(t.id) },
@@ -889,7 +902,7 @@ private fun AtelierPool(state: AtelierState, language: String, onPick: (Long) ->
 }
 
 @Composable
-private fun AtelierPoolTile(letter: String, tileId: Long, size: Dp, used: Boolean, onClick: () -> Unit) {
+private fun AtelierPoolTile(letter: String, tileId: Long, position: Modifier, size: Dp, used: Boolean, onClick: () -> Unit) {
     // Each new tile (a fresh round or a refill) settles in with a short pop.
     val appear = remember(tileId) { Animatable(0f) }
     LaunchedEffect(tileId) { appear.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .82f, stiffness = 420f)) }
@@ -897,24 +910,20 @@ private fun AtelierPoolTile(letter: String, tileId: Long, size: Dp, used: Boolea
     val pressed by press.collectIsPressedAsState()
     val squeeze by androidx.compose.animation.core.animateFloatAsState(if (pressed) .96f else 1f, tween(110, easing = FastOutSlowInEasing), label = "tile-press")
     Box(
-        Modifier
-            .size(size)
-            .graphicsLayer {
-                scaleX = (.7f + .3f * appear.value) * squeeze
-                scaleY = (.7f + .3f * appear.value) * squeeze
-                translationY = (1f - appear.value) * -18f
-                alpha = if (used) .38f else appear.value.coerceIn(0f, 1f)
-            }
-            .shadow(if (used || pressed) 0.dp else 1.5.dp, RoundedCornerShape(12.dp))
-            .clip(RoundedCornerShape(12.dp))
-            .background(arenaTileBrush(if (used) AtelierUi.TileUsed else AtelierUi.Cream))
-            .arenaTileFinish()
-            .border(1.dp, AtelierUi.TileEdge, RoundedCornerShape(12.dp))
+        Modifier.size(size).then(position)
             .clickable(interactionSource = press, indication = null, enabled = !used, onClick = onClick)
             .semantics { contentDescription = letter },
         contentAlignment = Alignment.Center,
     ) {
-        Text(letter, color = AtelierUi.Ink, fontSize = (size.value * .46f).sp, fontWeight = FontWeight.Bold)
+        DuelDie(letter, if (SonHarfCosmetics.darkArenaTheme) Color(0xFF303845) else Color(0xFFFAE7BA),
+            if (SonHarfCosmetics.darkArenaTheme) Color.White else Color(0xFF39200C),
+            Modifier.fillMaxSize().clearAndSetSemantics { }.graphicsLayer {
+                scaleX = (.70f + .30f * appear.value) * squeeze
+                scaleY = scaleX
+                translationY = (1f - appear.value) * -this.size.height*.38f
+                alpha = if (used) .24f else appear.value.coerceIn(0f, 1f)
+            }, large = true, fontRatio = .64f,
+            pitch = { 10f + (1f-appear.value)*28f + (1f-squeeze)*120f }, yaw = { 0f })
     }
 }
 
@@ -986,7 +995,7 @@ private fun AtelierTaskCard(index: Int, task: AtelierTask, language: String) {
 }
 
 @Composable
-private fun AtelierSlot(state: AtelierState, language: String, gain: Int, gainNonce: Int, shakeNonce: Int, onUnpick: (Int) -> Unit) {
+private fun AtelierSlot(state: AtelierState, language: String, flight: WorkshopFlight, gain: Int, gainNonce: Int, shakeNonce: Int, onUnpick: (Int) -> Unit) {
     // A wrong word shakes the slot left and right; the letters stay where they are.
     val shake = remember { Animatable(0f) }
     LaunchedEffect(shakeNonce) {
@@ -1002,7 +1011,7 @@ private fun AtelierSlot(state: AtelierState, language: String, gain: Int, gainNo
                     val letter = letters.getOrNull(i)
                     Box(
                         Modifier
-                            .size(cell)
+                            .size(cell).then(flight.target(i, source = false))
                             .clip(RoundedCornerShape(10.dp))
                             .background(arenaTileBrush(if (letter != null) AtelierUi.Cream else AtelierUi.WoodTop.copy(alpha = .7f)))
                             .arenaTileFinish()
@@ -1014,13 +1023,11 @@ private fun AtelierSlot(state: AtelierState, language: String, gain: Int, gainNo
                             .then(if (letter != null) Modifier.clickable { onUnpick(i) } else Modifier),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (letter != null) {
-                            Text(
-                                KelimeAtolyesiEngine.display(letter, language),
-                                color = AtelierUi.Ink,
-                                fontSize = (cell.value * .48f).sp,
-                                fontWeight = FontWeight.Bold,
-                            )
+                        if (letter != null && !flight.moving(state.picked[i])) {
+                            val glyph = KelimeAtolyesiEngine.display(letter, language)
+                            DuelDie(glyph, AtelierUi.Gold, Color(0xFF39200C), Modifier.fillMaxSize(),
+                                gold = true, large = true, description = sh("Seçili $glyph", "Selected $glyph"),
+                                pitch = { 10f }, yaw = { 0f })
                         }
                     }
                 }

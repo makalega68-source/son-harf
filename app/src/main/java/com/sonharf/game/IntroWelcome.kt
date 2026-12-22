@@ -1,7 +1,5 @@
 package com.sonharf.game
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
@@ -18,13 +16,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -41,8 +36,8 @@ private val Lagoon = Color(0xFF0A2230)
 internal fun Modifier.entrySky() = drawWithCache {
     val w = size.width
     val h = size.height
-    val glow = Brush.radialGradient(listOf(Color(0xFF1A7080), Color(0xFF0D4253),
-        Color(0xFF082639), Color(0xFF061725)), Offset(w*.5f, h*.29f), maxOf(1f,h*.73f,w*.65f))
+    val glow = Brush.radialGradient(listOf(Color(0xFF284273), Color(0xFF10244B),
+        Color(0xFF09162C), Color(0xFF060F20)), Offset(w*.5f, h*.29f), maxOf(1f,h*.73f,w*.65f))
     val thread = Stroke(.75.dp.toPx())
     val bright = Brush.verticalGradient(listOf(Gilt.copy(.02f), Gilt.copy(.38f), Gilt.copy(.03f)))
     onDrawBehind {
@@ -65,57 +60,17 @@ internal fun Modifier.entrySky() = drawWithCache {
     }
 }
 
-private fun Modifier.turntable() = drawWithCache {
-    val w = size.width
-    val h = size.height
-    val metal = Brush.horizontalGradient(listOf(Color(0xFFA26731), Gilt, Color(0xFFFFF6D2), Gilt, Color(0xFFA26731)))
-    val plate = Brush.verticalGradient(listOf(Color(0xFF1E7384), Lagoon), h*.78f, h*.99f)
-    val ring = Stroke(1.dp.toPx())
-    val halo = Brush.radialGradient(listOf(Color(0x6E67F8EF), Color.Transparent),
-        Offset(w*.5f, h*.57f), maxOf(1f,h*.52f))
-    onDrawBehind {
-        drawRect(halo)
-        drawOval(metal, Offset(w*.175f,h*.794f), Size(w*.65f,h*.165f))
-        drawOval(Lagoon, Offset(w*.175f,h*.782f), Size(w*.65f,h*.16f))
-        drawOval(plate, Offset(w*.175f,h*.735f), Size(w*.65f,h*.17f))
-        drawOval(metal, Offset(w*.175f,h*.735f), Size(w*.65f,h*.17f), style=ring)
-        drawOval(Color(0x9971F1F2), Offset(w*.223f,h*.755f), Size(w*.554f,h*.13f), style=ring)
-        drawOval(Color.Black.copy(.35f), Offset(w*.32f,h*.783f), Size(w*.36f,h*.075f))
-    }
-}
-
-/** Actual orb and die meshes from the duel, including a tap reaction and finite entrance. */
 @Composable
 internal fun EntryArtwork(logo: Int, height: Dp, english: Boolean) {
-    var key by remember { mutableLongStateOf(1L) }
-    val arrival = remember { Animatable(0f) }
-    LaunchedEffect(key) {
-        arrival.snapTo(0f)
-        arrival.animateTo(1f, spring(dampingRatio = .62f, stiffness = 115f))
-    }
-    val stage = height * .62f
-    Box(Modifier.fillMaxWidth().height(height), contentAlignment = Alignment.TopCenter) {
-        Box(Modifier.align(Alignment.BottomCenter).widthIn(max = 380.dp).fillMaxWidth()
-            .height(stage).turntable(), contentAlignment = Alignment.TopCenter) {
-            for (left in listOf(true, false)) {
-                val side = if (left) -1f else 1f
-                DuelDie(if (left) "K" else "T", if (left) Color(0xFF138355) else Color(0xFFBB312D), Pearl,
-                    Modifier.align(if (left) Alignment.CenterStart else Alignment.CenterEnd)
-                        .size(stage*.218f).clearAndSetSemantics { }.graphicsLayer {
-                            val t = arrival.value
-                            translationX = -side * size.width * (.22f + .36f * (1f-t))
-                            translationY = size.height * (if (left) .40f else -.36f) - (1f-t)*size.height*.60f
-                            rotationZ = side * (13f + (1f-t)*18f)
-                        }, large=true, pitch={ 16f + (1f-arrival.value)*22f }, yaw={ -side*22f })
-            }
-            WordSiegeMascot(moveId=null, lastMoveMine=false, pendingCells=emptyList(), playerTurn=false,
-                skin=WordSiegeMascotSkin.ORB, hat=WordSiegeMascotHat.NONE,
-                modifier=Modifier.size(stage * .96f).offset(x = -stage * .024f),
-                actionKey=key, action=if (key == 1L) WordSiegeMascotAction.WAVE else WordSiegeMascotAction.LOVE,
-                watching=true, onTap={ key++ })
+    BoxWithConstraints(Modifier.fillMaxWidth().height(height)) {
+        val scene = minOf(maxWidth / 1.5f, height * .70f)
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)) {
+            Image(rememberArtPainter(logo), if (english) "Word Throne" else "Kelime Tahtı",
+                modifier = Modifier.fillMaxWidth(.87f).height((height - scene - 20.dp).coerceIn(46.dp,152.dp)),
+                contentScale = ContentScale.Fit)
+            RoyalObi(scene, english)
         }
-        Image(rememberArtPainter(logo), if (english) "Word Throne" else "Kelime Tahtı",
-            modifier = Modifier.fillMaxWidth(.92f).height(height*.423f), contentScale = ContentScale.Fit)
     }
 }
 

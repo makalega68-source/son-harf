@@ -1,9 +1,9 @@
 package com.sonharf.game
 
-/** The public launch opens Last Letter first. Reopen other games in a tested app update. */
+/** All three game rooms are open. Entitlements and tournament hours are checked inside each game. */
 internal object GameAvailability {
-    const val wordSiege = false
-    const val wordWorkshop = false
+    const val wordSiege = true
+    const val wordWorkshop = true
     const val dailyPuzzles = false
 
     fun isAvailable(mode: String): Boolean = when (mode) {

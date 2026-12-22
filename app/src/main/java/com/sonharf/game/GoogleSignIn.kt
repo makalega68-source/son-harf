@@ -28,6 +28,23 @@ internal fun Context.googleActivity(): Activity = generateSequence(this) {
 internal object GoogleReturnPolicy {
     const val REDIRECT = "sonharf://auth"
     fun fresh(started: Long, now: Long) = started > 0 && now - started in 0L..600_000L
+    // Only return local identifiers. No server-supplied string is displayed or logged.
+    fun providerProblem(error: String?, reason: String?, description: String?): String? {
+        if (error == null && reason == null && description == null) return null
+        val detail = description.orEmpty().take(1024).replace('+', ' ').lowercase()
+        val names = listOfNotNull(error?.lowercase(), reason?.lowercase())
+        return when {
+            "identity_already_exists" in names -> "identity_already_exists"
+            "manual_linking_disabled" in names -> "manual_linking_disabled"
+            "access_denied" in names -> "google_canceled"
+            "invalid_client" in names || "invalid_client" in detail || "client secret" in detail ||
+                "unable to exchange external code" in detail -> "google_provider_configuration"
+            "server_error" in names || "unexpected_failure" in names ||
+                "temporarily_unavailable" in names -> "google_provider_unavailable"
+            else -> "google_return_error"
+        }
+    }
+
     fun accepts(owner: String?, current: String?, returned: String, email: String?, google: Boolean): Boolean =
         returned.isNotBlank() && !email.isNullOrBlank() && google && owner == current &&
             (owner == null || owner == returned)
@@ -129,14 +146,18 @@ internal object GoogleBrowser {
         val owner = prefs.getString("owner", null)
         prefs.edit().remove("started").apply()
         try {
-            // Map server error identifiers only. Never echo callback parameters to the screen.
-            val reason = uri.getQueryParameter("error_code")
-            reason?.takeIf { it == "identity_already_exists" || it == "manual_linking_disabled" }?.let { error(it) }
-            val code = uri.getQueryParameters("code").singleOrNull()
             check(uri.authority == "auth" && uri.scheme == "sonharf" &&
-                (uri.path.isNullOrEmpty() || uri.path == "/") && uri.fragment.isNullOrEmpty() &&
-                uri.getQueryParameter("error") == null && !code.isNullOrBlank() && code.length <= 2048) {
-                if (uri.getQueryParameter("error") == "access_denied") "google_canceled" else "google_return_error"
+                (uri.path.isNullOrEmpty() || uri.path == "/")) { "google_return_error" }
+            // Supabase may send a provider error in the query or in the fragment.
+            val fragment = uri.encodedFragment?.takeIf { it.isNotEmpty() }?.let {
+                Uri.parse(GoogleReturnPolicy.REDIRECT).buildUpon().encodedQuery(it).build()
+            }
+            fun field(key: String) = uri.getQueryParameter(key) ?: fragment?.getQueryParameter(key)
+            GoogleReturnPolicy.providerProblem(field("error"), field("error_code"), field("error_description"))
+                ?.let { error(it) }
+            val code = uri.getQueryParameters("code").singleOrNull()
+            check(uri.fragment.isNullOrEmpty() && !code.isNullOrBlank() && code.length <= 2048) {
+                "google_return_error"
             }
             val live = SupabaseProvider.client.auth
             withTimeout(20_000L) {

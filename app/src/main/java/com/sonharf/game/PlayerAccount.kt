@@ -133,6 +133,11 @@ internal object PlayerAccount {
     /** A readable message for the account errors a player can meet. */
     fun friendlyError(raw: String): String = when {
         "google_canceled" in raw -> ""
+        "google_provider_configuration" in raw || "google_provider_unavailable" in raw ->
+            if (hasPlayableSession()) sh("Google şu anda bağlanamıyor. Mevcut hesabın korunuyor.",
+                "Google linking is unavailable. Your current account is unchanged.")
+            else sh("Google şu anda bağlanamıyor. E-posta ile giriş yapabilir veya misafir oynayabilirsin.",
+                "Google is unavailable. Sign in with email or play as a guest.")
         "google_expired" in raw -> sh("Giriş süresi doldu. Google ile yeniden dene.", "Sign-in expired. Try Google again.")
         "google_session_changed" in raw -> sh("Oyuncu hesabı değişti. Mevcut hesabını kontrol et.", "The player changed. Check your current account.")
         "ActivityNotFoundException" in raw -> sh("Google girişi için bir tarayıcı gerekli.", "Google sign-in needs a browser.")

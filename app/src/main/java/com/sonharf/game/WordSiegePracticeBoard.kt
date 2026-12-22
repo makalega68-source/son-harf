@@ -16,6 +16,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -305,6 +307,7 @@ internal fun WordSiegePracticeBoard(
                                 cell = cell,
                                 pendingLetter = pendingRackIndex?.let(rack::getOrNull),
                                 pending = pendingRackIndex != null,
+                                centerSeal = index == WordSiegeBoardSpec.CenterIndex,
                                 myOwner = myOwner,
                                 enabled = enabled,
                                 overview = closeScale <= fitScale * 1.3f,
@@ -439,6 +442,7 @@ private fun WordSiegePracticeBoardCell(
     cell: WordSiegeCellDto,
     pendingLetter: Char?,
     pending: Boolean,
+    centerSeal: Boolean,
     myOwner: Int,
     enabled: Boolean,
     overview: Boolean,
@@ -496,6 +500,9 @@ private fun WordSiegePracticeBoardCell(
     Box(
         Modifier
             .size(PracticeSiegeCellSize)
+            .then(if (centerSeal) Modifier.semantics {
+                contentDescription = sh("Başlangıç mührü", "Starting seal") + (letter?.let { " $it" } ?: "")
+            } else Modifier)
             .then(dragSource)
             .combinedClickable(
                 interactionSource = cellInteraction,
@@ -520,6 +527,7 @@ private fun WordSiegePracticeBoardCell(
                 }
             }
             .padding(regionGap)
+            .siegeLanding(pending, letter)
             // Raised stones cast a short soft shadow; empty recesses cast none.
             .shadow(if (letter != null && !WordSiegeWalnutIvory.enabled) 2.dp else 0.dp, RoundedCornerShape(8.dp), clip = false)
             .clip(RoundedCornerShape(8.dp))
@@ -627,8 +635,19 @@ internal fun WordSiegePracticeRackTile(
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val pressScale by animateFloatAsState(if (pressed) .95f else 1f, tween(if (pressed) 65 else 150), label = "practice rack press")
+    val lift by animateFloatAsState(if (selected && !used) 1f else 0f,
+        androidx.compose.animation.core.spring(dampingRatio = .68f, stiffness = 460f), label = "raised rack letter")
     Surface(
-        modifier = modifier.height(48.dp).graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+        modifier = modifier.height(48.dp).semantics {
+            contentDescription = if (used) sh("Tahtada $letter", "On board $letter")
+                else sh("Raftaki $letter", "Rack $letter")
+        }.graphicsLayer {
+            scaleX = pressScale
+            scaleY = pressScale
+            translationY = -lift * 4.dp.toPx()
+            rotationX = 8f * lift
+            cameraDistance = density * 14f
+        }
             .combinedClickable(interactionSource = interaction, indication = null, onClick = onClick, enabled = enabled),
         color = when {
             used -> WordSiegeGameUi.SurfaceSoft
@@ -640,7 +659,7 @@ internal fun WordSiegePracticeRackTile(
         border = BorderStroke(if (selected) 2.dp else 1.dp, if (WordSiegeWalnutIvory.enabled) (if (selected) WordSiegeWalnutIvory.selection else WordSiegeWalnutIvory.bevel) else (if (selected) PracticeSiegeMineBorder else PracticeSiegeTileBorder.copy(alpha = .7f))),
         shadowElevation = if (pressed) 0.dp else if (selected) 3.dp else 1.5.dp,
     ) {
-        Box(if (WordSiegeWalnutIvory.enabled) Modifier.background(WordSiegeWalnutIvory.tile) else Modifier, contentAlignment = Alignment.Center) {
+        Box((if (WordSiegeWalnutIvory.enabled) Modifier.background(WordSiegeWalnutIvory.tile) else Modifier).siegeEnamel(used), contentAlignment = Alignment.Center) {
             Text(
                 letter.toString(),
                 color = if (WordSiegeWalnutIvory.enabled) (if (used) WordSiegeWalnutIvory.ink.copy(alpha = .35f) else WordSiegeWalnutIvory.ink) else (if (used) WordSiegeGameUi.Muted.copy(alpha = .45f) else PracticeSiegeLightTileText),

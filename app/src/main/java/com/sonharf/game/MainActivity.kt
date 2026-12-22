@@ -223,6 +223,9 @@ class MainActivity : ComponentActivity() {
         // Decode the large lobby art in the background now, so the first pages show it at once.
         bestEffortStartup("art cache") {
             lifecycleScope.launch {
+                if (!SonHarfPreferences.rememberLogin(this@MainActivity)) {
+                    ArtCache.prefetchAt(this@MainActivity, ArtCache.HERO_MAX_WIDTH_PX, R.drawable.obi_royal_library)
+                }
                 ArtCache.prefetch(this@MainActivity, R.drawable.kelime_tahti_brand_logo, R.drawable.son_harf_game_icon, R.drawable.kelime_atolyesi_game_icon)
                 // Frames and the page heroes, so avatars and pages open with their art already drawn.
                 FrameBitmaps.prefetchAll(resources)

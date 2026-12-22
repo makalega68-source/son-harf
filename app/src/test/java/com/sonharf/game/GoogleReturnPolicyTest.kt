@@ -5,6 +5,25 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GoogleReturnPolicyTest {
+    @Test fun providerErrorsNeverEchoExternalDetails() {
+        val policy = GoogleReturnPolicy
+        org.junit.Assert.assertEquals("google_provider_configuration", policy.providerProblem(
+            "server_error", "unexpected_failure", "Unable+to+exchange+external+code:+example"))
+        org.junit.Assert.assertEquals("google_provider_configuration", policy.providerProblem("invalid_client", null, null))
+        org.junit.Assert.assertEquals("google_provider_unavailable", policy.providerProblem("server_error", null, null))
+        org.junit.Assert.assertEquals("google_return_error", policy.providerProblem("unknown", null, "do not display"))
+    }
+
+    @Test fun cancelAndGuestConflictsStaySeparate() {
+        val policy = GoogleReturnPolicy
+        org.junit.Assert.assertNull(policy.providerProblem(null, null, null))
+        org.junit.Assert.assertEquals("google_canceled", policy.providerProblem("access_denied", null, null))
+        org.junit.Assert.assertEquals("identity_already_exists", policy.providerProblem(
+            "server_error", "identity_already_exists", null))
+        org.junit.Assert.assertEquals("manual_linking_disabled", policy.providerProblem(
+            "server_error", "manual_linking_disabled", null))
+    }
+
     @Test fun acceptsOnlyARecentAttempt() {
         assertTrue(GoogleReturnPolicy.fresh(100, 101))
         assertFalse(GoogleReturnPolicy.fresh(0, 100))

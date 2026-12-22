@@ -65,6 +65,14 @@ internal fun GoogleReturnReview() {
             check(runCatching { GoogleBrowser.finish(context, denied) }.exceptionOrNull()?.message == "google_expired")
             val retry = GoogleBrowser.prepare(context, link = false)
             check(retry.getQueryParameter("code_challenge") != url.getQueryParameter("code_challenge"))
+            for (separator in listOf("?", "#")) {
+                if (!GoogleBrowser.pending(context)) GoogleBrowser.prepare(context, link = false)
+                val failed = Uri.parse(GoogleReturnPolicy.REDIRECT + separator +
+                    "error=server_error&error_code=unexpected_failure&error_description=Unable+to+exchange+external+code")
+                val result = runCatching { GoogleBrowser.finish(context, failed) }.exceptionOrNull()
+                check(result?.message == "google_provider_configuration")
+                check(!GoogleBrowser.pending(context) && !PlayerAccount.hasPlayableSession())
+            }
             GoogleBrowser.abandon(context)
             check(!GoogleBrowser.pending(context))
             provider

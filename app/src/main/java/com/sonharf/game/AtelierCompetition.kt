@@ -148,7 +148,7 @@ internal fun AtelierLobby(
                 val selected = seconds == value
                 Box(
                     Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(12.dp))
-                        .background(if (selected) CompUi.Green else LobbyPalette.Paper)
+                        .duelRelief(if (selected) CompUi.Green else LobbyPalette.Paper, 12.dp)
                         .border(1.dp, if (selected) CompUi.Green else CompUi.Edge, RoundedCornerShape(12.dp))
                         .clickable(enabled = !starting) { onSeconds(value) },
                     contentAlignment = Alignment.Center,
@@ -161,18 +161,16 @@ internal fun AtelierLobby(
         Text(lengths.firstOrNull { it.first == seconds }?.second.orEmpty(), color = LobbyPalette.Muted, fontSize = 12.sp)
 
         // 2. Play: the big obvious button.
-        Button(
-            onClick = onPractice,
-            enabled = !starting,
-            modifier = Modifier.fillMaxWidth().height(64.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = CompUi.Green, contentColor = Color.White),
-        ) {
-            Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(28.dp))
-            Spacer(Modifier.width(8.dp))
-            Column(horizontalAlignment = Alignment.Start) {
-                Text(sh("OYNA", "PLAY"), fontSize = 20.sp, fontWeight = FontWeight.Black)
-                Text(sh("Serbest Antrenman", "Free Practice"), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = .85f))
+        DuelAction(onPractice, color = CompUi.Green,
+            modifier = Modifier.fillMaxWidth().height(65.dp), enabled = !starting) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (starting) androidx.compose.material3.CircularProgressIndicator(Modifier.size(22.dp), color=Color.White, strokeWidth=2.dp)
+                else Icon(Icons.Rounded.PlayArrow, null, Modifier.size(28.dp), tint=Color.White)
+                Spacer(Modifier.width(8.dp))
+                Column(horizontalAlignment = Alignment.Start) {
+                    Text(sh("OYNA", "PLAY"), fontSize=19.sp, fontWeight=FontWeight.Black, color=Color.White)
+                    Text(sh("Serbest Antrenman", "Free Practice"), fontSize=12.sp, fontWeight=FontWeight.Medium, color=Color.White.copy(.92f))
+                }
             }
         }
 
