@@ -79,15 +79,15 @@ internal fun DrawScope.drawSiegeSculptedFrame(skin: WordSiegeBoardSkin) {
         style = Stroke(maxOf(1f, band * .035f)))
     // Recessed playing well: upper wall casts a deeper shadow than the lower lip.
     val lip = band * .16f
-    drawRoundRect(Brush.linearGradient(listOf(Color(0xFF02090F), Color(0xFF0A242D),
-        Color(0xFF64948C))), Offset(-lip, -lip),
+    drawRoundRect(Brush.linearGradient(listOf(Color(0xFF778A82), Color(0xFF8E9F96),
+        Color(0xFFC4CEC5))), Offset(-lip, -lip),
         Size(size.width + lip * 2, size.height + lip * 2), CornerRadius(lip))
-    drawRect(Brush.radialGradient(listOf(Color(0xFF31555A), Color(0xFF112B34)),
+    drawRect(Brush.radialGradient(listOf(Color(0xFFADB9B1), Color(0xFF95A39A)),
         center = Offset(size.width * .36f, size.height * .22f), radius = size.width * .95f))
     val fall = band * .28f
-    drawRect(Brush.verticalGradient(listOf(Color.Black.copy(.5f), Color.Transparent), 0f, fall),
+    drawRect(Brush.verticalGradient(listOf(Color.Black.copy(.12f), Color.Transparent), 0f, fall),
         size = Size(size.width, fall))
-    drawRect(Brush.horizontalGradient(listOf(Color.Black.copy(.35f), Color.Transparent), 0f, fall),
+    drawRect(Brush.horizontalGradient(listOf(Color.Black.copy(.08f), Color.Transparent), 0f, fall),
         size = Size(fall, size.height))
     for (corner in listOf(Offset(origin.x + inset, origin.y + inset),
         Offset(origin.x + slab.width - inset, origin.y + inset),
@@ -115,14 +115,14 @@ internal fun Modifier.siegeSculptedSocket(bonus: String?): Modifier = drawWithCa
     val corner = size.minDimension * .13f
     val floor = Brush.linearGradient(listOf(androidx.compose.ui.graphics.lerp(color, Color.Black, .18f),
         color, androidx.compose.ui.graphics.lerp(color, Color.White, .22f)))
-    val wall = Brush.verticalGradient(listOf(Color(0xFF020D16), Color(0xFF376165)))
+    val wall = Brush.verticalGradient(listOf(Color(0xFF7A8B84), Color(0xFFB0BDB5)))
     onDrawBehind {
         drawRoundRect(wall, cornerRadius = CornerRadius(corner))
         drawRoundRect(floor, Offset(rim, rim * 1.9f), Size(size.width - rim * 2, size.height - rim * 2.6f),
             CornerRadius(corner * .75f))
-        drawRoundRect(Brush.verticalGradient(listOf(Color.Black.copy(.25f), Color.Transparent)),
+        drawRoundRect(Brush.verticalGradient(listOf(Color.Black.copy(.09f), Color.Transparent)),
             Offset(rim, rim * 1.9f), Size(size.width - rim * 2, size.height * .27f), CornerRadius(corner * .75f))
-        drawLine(Color.White.copy(.52f), Offset(corner, size.height - rim * .6f),
+        drawLine(Color.White.copy(.35f), Offset(corner, size.height - rim * .6f),
             Offset(size.width - corner, size.height - rim * .6f), maxOf(.6f, rim * .5f))
     }
 }
