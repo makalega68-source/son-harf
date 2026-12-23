@@ -10,7 +10,7 @@ class PlayerFeedbackBatchContractTest {
     private fun source(name: String) = File("src/main/java/com/sonharf/game/$name").readText()
 
     @Test fun blackThemeReachesSiegeAndSonHarfArenas() {
-        assertTrue(source("WordSiegeGameUi.kt").contains("val Background: Color get() = if (SonHarfCosmetics.darkArenaTheme) Color(0xFF101419) else if (SonHarfCosmetics.walnutTheme) Color(0xFFEFE3CC) else Color(0xFFE6ECF2)"))
+        assertTrue(source("WordSiegeGameUi.kt").contains("val Background: Color get() = if (SonHarfCosmetics.darkArenaTheme) Color(0xFF101419) else if (SonHarfCosmetics.walnutTheme) Color(0xFFEFE3CC) else Color(0xFFF1EADF)"))
         val duel = source("PremierWordDuelScreen.kt")
         assertTrue(duel.contains("val BackgroundTop: Color get() = if (SonHarfCosmetics.darkArenaTheme)"))
         assertTrue(duel.contains("val Tile: Color get() = if (SonHarfCosmetics.darkArenaTheme) Color(0xFF1F2025)"))
