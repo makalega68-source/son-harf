@@ -27,7 +27,8 @@ def verify_ai():
     tap(setup, "Usta")
     tap(await_ui("AI MAÇINI BAŞLAT"), "AI MAÇINI BAŞLAT")
     started = time.monotonic()
-    nodes = await_ui("AKIL SAVAŞI", "KELİMENİ KUR", "GÖNDER", timeout=45)
+    nodes = await_ui("AKIL SAVAŞI", "KELİMENİ KUR", "GÖNDER",
+                     "Kelimeler süre bitene kadar gizli.", timeout=45)
     rack = [n["content-desc"].split()[-1] for n in nodes if n.get("content-desc", "").startswith("Raftaki ")]
     assert len(rack) == 7, rack
     available = Counter(tr_lower("".join(rack)))
@@ -36,17 +37,22 @@ def verify_ai():
                       and not Counter(tr_lower(w.strip())) - available}, key=lambda w: (len(w), w))
     assert choices, rack
     word = tr_upper(choices[0])
-    # Rack generation happens before the countdown. Wait for the actual playable state,
-    # rather than timing from the setup-button tap (slow devices need longer to prepare).
-    nodes = await_ui("Kelimeler süre bitene kadar gizli.", "KELİMENİ KUR", "GÖNDER", timeout=25)
-    typed = spell(nodes, word)
-    tap(typed, "GÖNDER")
-    accepted = await_ui("Kelime kabul edildi", "KELİMENİ KUR")
+    # The live keyboard stays in place. Reuse its actual validated bounds instead of
+    # pausing the 60-second game for a full accessibility dump after every word.
+    for ch in word:
+        tap(nodes, ch)
+    tap(nodes, "GÖNDER")
+    time.sleep(.7)
+    capture("revision-ai-play")
+    for ch in word:
+        tap(nodes, ch)
+    tap(nodes, "GÖNDER")
+    accepted = await_ui("Bu kelimeyi zaten kullandın.", "KELİMENİ KUR")
+    # A duplicate rejection and exactly one word's points jointly verify the first
+    # acceptance and ensure submitting it twice cannot increase the score.
     assert named(accepted, str(len(word) * 10)), "Accepted word did not earn provisional points"
     assert named(accepted, "?"), "AI score leaked before the end"
-    capture("revision-ai-play")
-    tap(spell(accepted, word), "GÖNDER")
-    await_ui("Bu kelimeyi zaten kullandın.")
+    capture("revision-ai-duplicate")
     # Let the actual production 60-second timer finish; do not inject a final score.
     deadline = started + 100
     result = None
