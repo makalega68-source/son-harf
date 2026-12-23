@@ -142,9 +142,10 @@ private class CircuitCastleRig(engine: Engine, asset: FilamentAsset) {
     private val names = (0..2).flatMap { slot -> listOf("Wall$slot") + (-1..1).map { "Flag${slot}_$it" } }
     private val instances = names.mapNotNull { name ->
         val entity = asset.getFirstEntityByName(name)
-        if (entity == 0) null else name to tm.getInstance(entity)
+        if (entity == 0) null else name to entity
     }.toMap()
-    private val rest = instances.mapValues { (_, id) -> tm.getTransform(id, FloatArray(16)) }
+    // Filament instance handles can move when another component is destroyed. Cache entities only.
+    private val rest = instances.mapValues { (_, entity) -> tm.getTransform(tm.getInstance(entity), FloatArray(16)) }
     private val matrix = FloatArray(16)
     private val owner = IntArray(3) { -2 }
     private val changed = LongArray(3)
@@ -153,7 +154,7 @@ private class CircuitCastleRig(engine: Engine, asset: FilamentAsset) {
             if (owner[castle.slot] != castle.owner) { owner[castle.slot] = castle.owner; changed[castle.slot] = frame }
             for (owner in -1..1) {
                 val name = "Flag${castle.slot}_$owner"
-                val id = instances[name] ?: continue
+                val id = tm.getInstance(instances[name] ?: continue)
                 rest.getValue(name).copyInto(matrix)
                 if (owner != castle.owner) { matrix[0] = 0f; matrix[5] = 0f; matrix[10] = 0f }
                 else {
@@ -169,7 +170,8 @@ private class CircuitCastleRig(engine: Engine, asset: FilamentAsset) {
                 tm.setTransform(id, matrix)
             }
             val name = "Wall${castle.slot}"
-            instances[name]?.let { id ->
+            instances[name]?.let { entity ->
+                val id=tm.getInstance(entity)
                 rest.getValue(name).copyInto(matrix)
                 matrix[13] -= (1f - castle.health / 100f) * .28f
                 tm.setTransform(id, matrix)
@@ -203,13 +205,14 @@ private class CircuitObiRig(engine: Engine, asset: FilamentAsset) {
     private val tm=engine.transformManager
     private val nodes=listOf("Eye-1","Eye1","Brow-1","Brow1","Crown").mapNotNull { name ->
         val entity=asset.getFirstEntityByName(name)
-        if(entity==0)null else name to tm.getInstance(entity)
+        if(entity==0)null else name to entity
     }.toMap()
-    private val rest=nodes.mapValues { (_,id)->tm.getTransform(id,FloatArray(16)) }
+    private val rest=nodes.mapValues { (_,entity)->tm.getTransform(tm.getInstance(entity),FloatArray(16)) }
     private val matrix=FloatArray(16)
-    fun restore() { rest.forEach { (name,pose)->tm.setTransform(nodes.getValue(name),pose) } }
+    fun restore() { rest.forEach { (name,pose)->tm.setTransform(tm.getInstance(nodes.getValue(name)),pose) } }
     fun express(time:Float,mood:String) {
-        nodes.forEach { (name,id) ->
+        nodes.forEach { (name,entity) ->
+            val id=tm.getInstance(entity)
             tm.getTransform(id,matrix)
             when {
                 name.startsWith("Eye") -> { matrix[12] += sin(time*.9f)*.014f;matrix[13] += sin(time*1.3f)*.005f }
