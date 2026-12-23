@@ -5,7 +5,6 @@ import android.content.Context
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -51,30 +50,26 @@ internal fun CircuitStudio(
         manager?.isLowRamDevice == true || (manager?.deviceConfigurationInfo?.reqGlEsVersion ?: 0) < 0x30000
     }
     val foreground = rememberAppForeground()
-    BoxWithConstraints(modifier.background(Brush.radialGradient(listOf(Color(0xFF18495A), CircuitInk)))
+    Box(modifier.background(Brush.radialGradient(listOf(Color(0xFF18495A), CircuitInk)))
         .semantics { contentDescription = when(asset) {
             "castles" -> sh("Üç boyutlu üç kale savaş alanı", "Three-dimensional three-castle battlefield")
             "press" -> sh("Üç boyutlu mekanik harf presi", "Three-dimensional mechanical letter press")
             else -> sh("Obi üç boyutlu maskot", "Obi three-dimensional mascot")
         } }) {
-        if (!foreground) return@BoxWithConstraints
+        if (!foreground) return@Box
         if (lowRam) {
             if (asset == "obi") Image(rememberArtPainter(R.drawable.obi_royal_library, ArtCache.HERO_MAX_WIDTH_PX), null, Modifier.fillMaxSize())
             else CircuitCompatibleStage(asset, castles)
-        } else CircuitLiveModel(asset, emotion, event, castles, (maxWidth.value/maxHeight.value).coerceAtLeast(.2f))
+        } else CircuitLiveModel(asset, emotion, event, castles)
     }
 }
 
-@Composable private fun CircuitLiveModel(asset: String, emotion: String, event: Long, castles: List<CircuitCastle>, aspect: Float) {
+@Composable private fun CircuitLiveModel(asset: String, emotion: String, event: Long, castles: List<CircuitCastle>) {
     val engine = rememberEngine()
     val loader = rememberModelLoader(engine)
-    // With gestures disabled Filament's default eye is only one metre from the origin.
-    // Fit both the portrait preview and the short landscape stage before rendering the model.
-    val modelWidth = if(asset=="obi")2.15f else 3.1f
-    val modelHeight = when(asset){"castles"->1.05f;"press"->1.75f;else->2.1f}
-    val distance = maxOf(modelHeight,modelWidth/aspect)*1.5f
-    val camera = rememberCameraNode(engine) { position=Position(z=distance) }
-    LaunchedEffect(camera,distance) { camera.position=Position(z=distance) }
+    // Fit the loaded geometry against the actual viewport and lens projection.
+    // SceneView 4.31 waits for non-empty bounds and adds a margin on both axes.
+    val camera = rememberCameraNode(engine)
     val view = rememberView(engine)
     remember(view) {
         view.ambientOcclusionOptions = view.ambientOcclusionOptions.apply { enabled = false }
@@ -95,7 +90,7 @@ internal fun CircuitStudio(
     SceneView(
         modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = loader, view = view,
         isOpaque = false, surfaceType = SurfaceType.TextureSurface, cameraManipulator = null,
-        mainLightNode = light, fillLightNode = fill, cameraNode = camera,
+        mainLightNode = light, fillLightNode = fill, cameraNode = camera, autoFitContent = true,
         onFrame = { frame ->
             val (mood, key, forts) = state.value
             if (clock[0] != key) { clock[0] = key; clock[1] = frame }

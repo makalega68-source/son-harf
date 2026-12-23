@@ -47,7 +47,10 @@ def rgb_rows(data):
         rows.append(line);previous=line
     return width,height,bpp,rows
 
-def wait_model(label):
+MODEL_ERRORS = []
+
+
+def wait_model(label, scene):
     nodes=await_ui(label,timeout=45)
     node=next(n for n in nodes if n.get("content-desc")==label)
     left,top,right,bottom=map(int,re.findall(r"-?\d+",node["bounds"]))
@@ -66,15 +69,16 @@ def wait_model(label):
             print("PASS: visible, framed 3D geometry: "+label,flush=True)
             return
         time.sleep(.4)
-    capture("circuit-model-failure")
-    raise AssertionError("3D model missing or clipped: "+label)
+    capture("circuit-"+scene+"-model-failure")
+    MODEL_ERRORS.append("3D model missing or clipped: "+label)
+    print("FAIL: "+MODEL_ERRORS[-1],flush=True)
 
 
 def main():
     adb("logcat", "-c")
     open_stage("circuit-mind")
     keys=await_ui("AKIL SAVAŞI", "KELİMENİ KUR", "GÖNDER", timeout=45)
-    wait_model("Üç boyutlu mekanik harf presi")
+    wait_model("Üç boyutlu mekanik harf presi", "press")
     capture("circuit-mind")
     typed=spell(keys,"KALEM")
     capture("circuit-typed")
@@ -83,7 +87,7 @@ def main():
     await_ui("Kelime kabul edildi", "KELİMENİ KUR")
     open_stage("circuit-castles")
     keys=await_ui("ÜÇ KALE", "KALE 1", "KALE 2", "KALE 3", "GÖNDER", timeout=45)
-    wait_model("Üç boyutlu üç kale savaş alanı")
+    wait_model("Üç boyutlu üç kale savaş alanı", "castles")
     capture("circuit-castles")
     tap(spell(keys,"KALEM"),"GÖNDER")
     moved=await_ui("30 / 100", "Kelime kabul edildi")
@@ -101,7 +105,7 @@ def main():
     capture("circuit-result")
     open_stage("circuit-obi")
     buttons=await_ui("Kutla", "Üzül", "Şaşır", "Heyecanlan", timeout=45)
-    wait_model("Obi üç boyutlu maskot")
+    wait_model("Obi üç boyutlu maskot", "obi")
     capture("circuit-obi")
     for label,name in [("Kutla","win"),("Üzül","lose"),("Şaşır","surprise"),("Heyecanlan","excited")]:
         tap(buttons,label)
@@ -110,6 +114,7 @@ def main():
     log=adb("logcat", "-d", "-s", "AndroidRuntime:E", "Filament:E")
     Path("Game-circuit-runtime.log").write_bytes(log)
     assert b"FATAL EXCEPTION" not in log, log
+    assert not MODEL_ERRORS, MODEL_ERRORS
     print("PASS: production 3D rigs, seven letters, keyboard, press, castle selection, attack, repair, final and results")
 
 

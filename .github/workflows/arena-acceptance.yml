@@ -28,7 +28,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          files=['supabase/tests/circuit_ci_fixture.sql','supabase/migrations/20261222230845_competition_circuit_v1.sql','supabase/tests/competition_circuit_regression.sql','supabase/tests/competition_circuit_clubs_ci.sql']
+          files=['supabase/tests/circuit_ci_fixture.sql','supabase/migrations/20261223044921_competition_circuit_v1.sql','supabase/tests/competition_circuit_regression.sql','supabase/tests/competition_circuit_clubs_ci.sql']
           Path('/tmp/circuit.sql').write_text('\n'.join(Path(p).read_text() for p in files)+'\nrollback;\n')
           PY
           docker exec -i "$CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d circuit < /tmp/circuit.sql

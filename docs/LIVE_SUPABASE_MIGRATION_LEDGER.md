@@ -120,3 +120,16 @@ Son provenance doğrulama tarihi: 12 Eylül 2026. #344 ve #345 provenance auditl
 - `20260924140000_owner_test_accounts_full_access` production'a MCP ile uygulandı (yalnız veri): makalega68@gmail.com ve makalega58@gmail.com için `free_test_purchases`, `is_vip`, kalıcı `pro_lifetime`/`series_game`/`letter_table`/`score_calculator`/7 maskot entitlement'ı (`source_id = owner_full_access_20260924`), 2099'a kadar sezon kartı, tüm `shop_items` envanteri ve 999999 elmas.
 - `20260924160000_sonharf_fifteen_second_turns_round_prep` production'a MCP ile uygulandı: tüm odalarda turu 10 sn'ye kırpan eski `game_rooms_bomb_duel_deadline_v1` tetikleyicisi kaldırıldı (Bomb Duel odası yok); her raund 15 sn; yeni raundun (ve ani ölümün) ilk turuna 20 sn hazırlık ekleyen `game_rooms_round_prep_v1` tetikleyicisi eklendi. Rollback'li testte normal tur 15,0 sn, yeni raund ilk turu 35,0 sn.
 - `20260924170000_sonharf_bot_balance_v3` production'a MCP ile uygulandı: puanlama kelime başına ~10 olduğundan botun skor dengesi artık kelime cinsinden farkı ölçüyor; normal bot bonus peşinde uzun kelimeler yerine 5-7 harfli günlük kelimeleri seçiyor.
+
+
+## 23 Aralık 2026 — Taht Arenası
+
+| Canlı version | Canlı ad | Güncel repo kaynağı |
+|---|---|---|
+| `20261223044921` | `competition_circuit_v1` | `supabase/migrations/20261223044921_competition_circuit_v1.sql` |
+
+Version ve ad canlı `supabase_migrations.schema_migrations` kaydından doğrulandı. Daha önceki authored `20261222230845` dosya adı gerçek version ile eşleştirildi; canlı geçmiş yeniden yazılmadı. Migration tekrar uygulamaya dayanıklı `CREATE IF NOT EXISTS` / `CREATE OR REPLACE` kullanır. Kale aşaması kayıt silmek yerine UPSERT ile başlatılır.
+
+Yedi tablo RLS açık kapalı `tahti_competition` şemasındadır; yedi public RPC katılımcı, süre, sıra ve kulüp üyeliğini denetler. Eski oyun, ekonomi ve satın alma fonksiyonları değiştirilmez. Yeni şema için güvenlik taramasında uyarı bulunmadı; mevcut proje bulguları bu denetimin dışında kalır.
+
+[Arena Server Acceptance 51250385840](https://github.com/makalega68-source/son-harf/actions/runs/51250385840) kaynak `a7abab435dcb362e47f6ba69d97a162d7f6db655` ile ayrı PostgreSQL kurallarını ve üç gerçek anonim Supabase oturumunu başarıyla doğruladı. Akıl Savaşı puanı/gizliliği, eşzamanlı final, kritik saldırı, kale ele geçirme/savunma, karşılıklı rövanş ve üç oyunluk şampiyonluk geçti. Oluşturduğu üç test hesabı mevcut hesap silme hizmetiyle temizlendi. 5’e 5 takım kuralları ayrı test veritabanında doğrulandı; bu kayıt on gerçek cihazla kulüp savaşı oynandığı anlamına gelmez.
