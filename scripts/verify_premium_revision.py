@@ -47,7 +47,7 @@ def verify_ai():
     for ch in word:
         tap(nodes, ch)
     tap(nodes, "GÖNDER")
-    accepted = await_ui("Bu kelimeyi zaten kullandın.", "KELİMENİ KUR")
+    accepted = await_ui("Bu kelimeyi zaten kullandın.", word)
     # A duplicate rejection and exactly one word's points jointly verify the first
     # acceptance and ensure submitting it twice cannot increase the score.
     assert named(accepted, str(len(word) * 10)), "Accepted word did not earn provisional points"
