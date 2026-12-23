@@ -36,7 +36,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      REUSE_VERIFIED_ARENA_APK: ${{ contains(github.event.head_commit.message, '[verify-apk:7b3e0458]') }}
+      REUSE_VERIFIED_ARENA_APK: ${{ contains(github.event.head_commit.message, '[verify-apk:7b3e0458]') || contains(github.event.head_commit.message, '[verify-apk:57f9cd04]') }}
+      ARENA_REUSE_SHA: ${{ contains(github.event.head_commit.message, '[verify-apk:57f9cd04]') && '57f9cd04d73edadff2c02d82f74358d194b5c1be' || '7b3e04581244c1c41145135c8312369b77be09fe' }}
+      ARENA_REUSE_UI_RUN_ID: ${{ contains(github.event.head_commit.message, '[verify-apk:57f9cd04]') && '51315677950' || '51255030543' }}
+      ARENA_REUSE_SIGNED_RUN_ID: ${{ contains(github.event.head_commit.message, '[verify-apk:57f9cd04]') && '51315677951' || '51255030596' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v5
@@ -77,19 +80,19 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: ceviz-fildisi-android-teslim
-          run-id: 51255030543
+          run-id: ${{ env.ARENA_REUSE_UI_RUN_ID }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: reused-arena
       - name: Verify the reused APK source and checksum
         if: env.REUSE_VERIFIED_ARENA_APK == 'true'
         run: |
-          git fetch --no-tags origin 7b3e04581244c1c41145135c8312369b77be09fe
-          git diff --exit-code 7b3e04581244c1c41145135c8312369b77be09fe HEAD -- app build.gradle.kts settings.gradle.kts gradle.properties gradle gradlew gradlew.bat
+          git fetch --no-tags origin "$ARENA_REUSE_SHA"
+          git diff --exit-code "$ARENA_REUSE_SHA" HEAD -- app build.gradle.kts settings.gradle.kts gradle.properties gradle gradlew gradlew.bat
           (cd reused-arena && sha256sum -c Kelime-Tahti-Guncel.sha256)
           cp reused-arena/Kelime-Tahti-Guncel.apk reused-arena/Kelime-Tahti-Guncel.sha256 .
           mkdir -p app/build/test-results/testDebugUnitTest
           cp reused-arena/app/build/test-results/testDebugUnitTest/*.xml app/build/test-results/testDebugUnitTest/
-          echo "ARENA_APK_SOURCE_SHA=7b3e04581244c1c41145135c8312369b77be09fe" >> "$GITHUB_ENV"
+          echo "ARENA_APK_SOURCE_SHA=$ARENA_REUSE_SHA" >> "$GITHUB_ENV"
       - name: Prepare APK
         if: env.REUSE_VERIFIED_ARENA_APK != 'true'
         run: |
@@ -248,8 +251,8 @@ jobs:
             git switch -c "$BRANCH"
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git add -- Game-circuit-*-Android.png Arena-Android-Provenance.json
-            for image in Game-revision-*-Android.png; do [ ! -f "$image" ] || git add -- "$image"; done
+            git add -- Arena-Android-Provenance.json
+            for image in Game-circuit-*-Android.png Game-revision-*-Android.png Game-failure-Android.png; do [ ! -f "$image" ] || git add -- "$image"; done
             if [ -f Game-welcome-Android.png ]; then git add -- Game-welcome-Android.png; fi
             git commit -m "Android arena screenshots for ${GITHUB_SHA::8} [no apk]"
             git push origin "HEAD:refs/heads/$BRANCH"
@@ -260,7 +263,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: Kelime-Tahti-Imzali-Dogrulama
-          run-id: 51255030596
+          run-id: ${{ env.ARENA_REUSE_SIGNED_RUN_ID }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: signed-arena
       - name: Publish the signed arena APK after all Android acceptance checks
