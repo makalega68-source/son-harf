@@ -1,0 +1,9 @@
+{
+  "source": "a7abab435dcb362e47f6ba69d97a162d7f6db655",
+  "unit_tests": 492,
+  "failures": 0,
+  "android_api": 35,
+  "screenshots_use_deterministic_debug_fixtures": true,
+  "ui_status": "failure",
+  "live_sessions_have_separate_report": true
+}
