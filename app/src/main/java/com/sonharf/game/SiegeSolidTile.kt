@@ -69,6 +69,7 @@ private class SiegeSolidPainter(word: String, value: String, face: Int, ink: Int
         projection.pose(side, SiegeTilePose.Pitch, SiegeTilePose.Yaw)
         paint.shader = null; paint.color = 0x48030C12
         canvas.drawOval(side * .08f, side * .80f, side * .95f, side * .99f, paint)
+        paint.alpha = 255 // The body's enamel is opaque; only its cast shadow is translucent.
         paint.shader = wall
         // More slices only on large rack tiles; a small board tile needs four.
         val steps = if (side >= 90f) 8 else 3
