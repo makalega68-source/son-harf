@@ -10,6 +10,8 @@ Ana menüdeki **Taht Arenası** kartı beş ek rekabet biçimini açar. Klasik S
 | Taht Savaşı | Aynı iki oyuncu Ölüm Kalım, Üç Kale ve Akıl Savaşı oynar. İki mücadeleyi kazanan şampiyondur. Berabere mücadele 10 saniyelik eşzamanlı ek finalde çözülür; üç sonuçsuz uzatma sonrası beraberlik. |
 | Kulüp Savaşları | İki kulüpten beşer hesap gelmeden başlamaz. Üç kalede 120 saniyelik takım savaşı; haftalık dokuz bölgeden biri seçilir. Galibiyet üç, diğer sonuçlar bir kupa. İki takımın da en az beş kelimesi gerekir. Aynı kulüp çifti haftada bir ödül alır; rövanş kupa çoğaltmaz. İstanbul pazartesi 00.00 yeni harita başlar. |
 
+Hızlı eşleşmede eşzamanlı gelen oyuncular aynı kuyruğa yerleştirilir. Kulüp kuyruğunda seçilen harita bölgesi korunur.
+
 Bekleme odasında sahte rakip veya kendiliğinden başlayan bot yoktur. Oda koduyla arkadaş katılabilir. Rövanşta herkes onay verir; başlangıç tarafları değişir. Bire bir maçtan ayrılmak hükmen yenilgidir; kulüp maçında kalan takım devam eder.
 
 ## Hesaplar ve adalet
@@ -33,6 +35,7 @@ Tek seferde bir küçük 3B sahne; ağır gölge, bloom ve ortam örtme kapalıd
 - competition_circuit_regression.sql: üyelik, gizlilik, puan, geciken hamle, kale, rövanş ve eski bakiyeler.
 - competition_circuit_clubs_ci.sql: ayrı PostgreSQL test konteynerinde 5v5 kadro, ödül tekrarı, boş maç ve hesap silinmesi.
 - verify_circuit.py: üretim Compose/Filament sahnelerinin Android 35 emülatöründe gerçek ekran ve dokunma kontrolleri. Ekran verileri kontrollü test örnekleridir.
+- competition_circuit_concurrency.py: izole PostgreSQL içinde iki eşzamanlı authenticated bağlantıyla gerçek oda yarışı ve kulüp bölgesi seçimi.
 - verify_circuit_live.py: üç geçici oturumla gerçek Supabase HTTP/RPC; oyun biçimleri, eşzamanlı final ve karşılıklı rövanş. Kendi oluşturduğu hesapları mevcut silme hizmetiyle temizler. Tokenlar rapora/loga yazılmaz.
 - Arena-Android-Provenance.json: görüntü kaynağı, Android sürümü ve gerçek birim testi sayısı. Canlı ağ raporu ayrıdır.
 

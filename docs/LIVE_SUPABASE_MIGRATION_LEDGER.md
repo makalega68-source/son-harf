@@ -133,3 +133,11 @@ Version ve ad canlı `supabase_migrations.schema_migrations` kaydından doğrula
 Yedi tablo RLS açık kapalı `tahti_competition` şemasındadır; yedi public RPC katılımcı, süre, sıra ve kulüp üyeliğini denetler. Eski oyun, ekonomi ve satın alma fonksiyonları değiştirilmez. Yeni şema için güvenlik taramasında uyarı bulunmadı; mevcut proje bulguları bu denetimin dışında kalır.
 
 [Arena Server Acceptance 51250385840](https://github.com/makalega68-source/son-harf/actions/runs/51250385840) kaynak `a7abab435dcb362e47f6ba69d97a162d7f6db655` ile ayrı PostgreSQL kurallarını ve üç gerçek anonim Supabase oturumunu başarıyla doğruladı. Akıl Savaşı puanı/gizliliği, eşzamanlı final, kritik saldırı, kale ele geçirme/savunma, karşılıklı rövanş ve üç oyunluk şampiyonluk geçti. Oluşturduğu üç test hesabı mevcut hesap silme hizmetiyle temizlendi. 5’e 5 takım kuralları ayrı test veritabanında doğrulandı; bu kayıt on gerçek cihazla kulüp savaşı oynandığı anlamına gelmez.
+
+
+### Eşzamanlı hızlı eşleşme — 23 Aralık 2026
+
+- Canlı version: `20261223053939`, ad: `competition_circuit_queue_serialization`; kaynak: `supabase/migrations/20261223053939_competition_circuit_queue_serialization.sql`. Version canlı migration geçmişinden doğrulandı.
+- Aynı oyun/dilde boş kuyruğu seçme ve oda açma işlemi ortak işlem kilidiyle sıralanır. Aynı anda gelen oyuncular ayrı odalara dağılmaz. Kulüp kuyruğu seçilen haftalık bölgeyi dikkate alır.
+- [İzole PostgreSQL doğrulaması](https://github.com/makalega68-source/son-harf/actions/runs/51257939534): ilk bağlantı odasını açık işlemde tutarken ikinci bağlantı gerçekten eşzamanlı gelir. Akıl Savaşı, Üç Kale ve Ölüm Kalım aynı odaya bağlandı. Farklı kulüp bölgeleri ayrıldı; eski bakiyeler değişmedi. Gerçek oyuncuların açık kuyruğuna test hesabı sokulmadı.
+- Bu ileri migration yalnız yeni arenanın oda açma fonksiyonunu değiştirir. Klasik kuyruklara, hesaplara ve satın almalara veri yazmaz.
