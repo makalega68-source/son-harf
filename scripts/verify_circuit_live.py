@@ -89,6 +89,7 @@ def run(a,b,c):
     theirs=b.submit(room,shared,request=request)
     again=b.submit(room,shared,request=request)
     assert theirs["score1"]==again["score1"] and len(again["words"])==1
+    assert all(not w.get("shared") for w in again["words"]),"Shared words leaked before the deadline"
     assert all(w["user_id"]==b.id for w in again["words"]),"Opponent words leaked"
     room,unique=good(a,a.state(room),used)
     denied=b.state(room)

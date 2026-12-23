@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -22,6 +23,7 @@ import io.github.sceneview.SurfaceType
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
+import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberFillLightNode
 import io.github.sceneview.rememberMainLightNode
@@ -49,23 +51,30 @@ internal fun CircuitStudio(
         manager?.isLowRamDevice == true || (manager?.deviceConfigurationInfo?.reqGlEsVersion ?: 0) < 0x30000
     }
     val foreground = rememberAppForeground()
-    Box(modifier.background(Brush.radialGradient(listOf(Color(0xFF18495A), CircuitInk)))
+    BoxWithConstraints(modifier.background(Brush.radialGradient(listOf(Color(0xFF18495A), CircuitInk)))
         .semantics { contentDescription = when(asset) {
             "castles" -> sh("Üç boyutlu üç kale savaş alanı", "Three-dimensional three-castle battlefield")
             "press" -> sh("Üç boyutlu mekanik harf presi", "Three-dimensional mechanical letter press")
             else -> sh("Obi üç boyutlu maskot", "Obi three-dimensional mascot")
         } }) {
-        if (!foreground) return@Box
+        if (!foreground) return@BoxWithConstraints
         if (lowRam) {
             if (asset == "obi") Image(rememberArtPainter(R.drawable.obi_royal_library, ArtCache.HERO_MAX_WIDTH_PX), null, Modifier.fillMaxSize())
             else CircuitCompatibleStage(asset, castles)
-        } else CircuitLiveModel(asset, emotion, event, castles)
+        } else CircuitLiveModel(asset, emotion, event, castles, (maxWidth.value/maxHeight.value).coerceAtLeast(.2f))
     }
 }
 
-@Composable private fun CircuitLiveModel(asset: String, emotion: String, event: Long, castles: List<CircuitCastle>) {
+@Composable private fun CircuitLiveModel(asset: String, emotion: String, event: Long, castles: List<CircuitCastle>, aspect: Float) {
     val engine = rememberEngine()
     val loader = rememberModelLoader(engine)
+    // With gestures disabled Filament's default eye is only one metre from the origin.
+    // Fit both the portrait preview and the short landscape stage before rendering the model.
+    val modelWidth = if(asset=="obi")2.15f else 3.1f
+    val modelHeight = when(asset){"castles"->1.05f;"press"->1.75f;else->2.1f}
+    val distance = maxOf(modelHeight,modelWidth/aspect)*1.5f
+    val camera = rememberCameraNode(engine) { position=Position(z=distance) }
+    LaunchedEffect(camera,distance) { camera.position=Position(z=distance) }
     val view = rememberView(engine)
     remember(view) {
         view.ambientOcclusionOptions = view.ambientOcclusionOptions.apply { enabled = false }
@@ -86,7 +95,7 @@ internal fun CircuitStudio(
     SceneView(
         modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = loader, view = view,
         isOpaque = false, surfaceType = SurfaceType.TextureSurface, cameraManipulator = null,
-        mainLightNode = light, fillLightNode = fill,
+        mainLightNode = light, fillLightNode = fill, cameraNode = camera,
         onFrame = { frame ->
             val (mood, key, forts) = state.value
             if (clock[0] != key) { clock[0] = key; clock[1] = frame }
