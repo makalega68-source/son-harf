@@ -29,8 +29,16 @@ def read_screen():
     adb("shell", "rm", "-f", path)
     # Bound the process on the device too: an animated window can stall UiAutomator.
     # Killing only the host adb command leaves its accessibility session attached.
-    subprocess.check_output(["adb", "shell", "timeout", "12", "uiautomator", "dump", "--compressed", path], timeout=18)
-    root = ET.fromstring(adb("exec-out", "cat", path))
+    # A busy animated home may spend 10 seconds waiting for idle before writing its
+    # hierarchy. Leave time for serialization instead of terminating it mid-file.
+    subprocess.check_output(["adb", "shell", "timeout", "25", "uiautomator", "dump", "--compressed", path], timeout=30)
+    data = adb("exec-out", "cat", path)
+    try:
+        root = ET.fromstring(data)
+    except ET.ParseError:
+        Path("Mascot-ui-incomplete.xml").write_bytes(data)
+        print("Incomplete Android UI dump:", len(data), repr(data[:240]), flush=True)
+        raise
     Path("Mascot-arena-last.xml").write_bytes(ET.tostring(root))
     return [el.attrib for el in root.iter("node")]
 
@@ -47,7 +55,7 @@ def await_ui(*labels, timeout=28):
         try:
             seen = read_screen()
         except (ET.ParseError, subprocess.SubprocessError) as exc:
-            print("Transient UI tree read:", type(exc).__name__, flush=True)
+            print("Transient UI tree read:", type(exc).__name__, str(exc)[:200], flush=True)
             time.sleep(.8)
             continue
         if all(named(seen, item) for item in labels):
@@ -143,6 +151,11 @@ def open_room(label, theme="home-dark"):
     home = await_ui("Yeni Oyun", "Oyunlarım")
     if label == "Kelime Kuşatması":
         capture("realms")
+    if named(home, label):
+        # The actual device hierarchy already contains the visible card. Tap that
+        # validated control instead of scrolling it and reattaching to a moving home.
+        tap(home, label)
+        return
     # Reveal the cards above any navigation bar or floating companion.
     adb("shell", "input", "swipe", "410", "1470", "410", "820", "450")
     time.sleep(1)
