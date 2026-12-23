@@ -564,7 +564,7 @@ private fun WordSiegePracticeBoardCell(
         if (letter != null && !WordSiegeWalnutIvory.enabled) {
             SiegeSolidTile(letter, practiceLetterValue(letter), displayCellColor,
                 if (!pending && owner != 0) Color.White else PracticeSiegeLightTileText,
-                Modifier.matchParentSize(), sh("Taş $letter", "Tile $letter"))
+                Modifier.matchParentSize(), if (centerSeal) "" else sh("Taş $letter", "Tile $letter"))
         }
         if (WordSiegeWalnutIvory.enabled && letter != null) {
             Box(
