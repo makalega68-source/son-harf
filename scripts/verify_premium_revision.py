@@ -1,10 +1,12 @@
 """Exercise production AI play and board controls on Android, with synthetic QA profiles only."""
 import re
 import time
+import subprocess
+import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 from verify_son_harf import adb, await_ui, tap, spell, capture, named, open_room
-from verify_circuit import open_stage
+from verify_circuit import open_stage, rgb_rows
 
 
 def tr_lower(text):
@@ -63,45 +65,90 @@ def verify_ai():
     print("PASS: real Atelier menu, three AI levels, seven-letter rack, accepted/duplicate words, hidden scores, full timed result and rematch", flush=True)
 
 
+def board_pref():
+    result = subprocess.run(["adb", "shell", "run-as", "com.sonharf.game", "cat",
+        "shared_prefs/word_siege_board_presentation.xml"], capture_output=True, timeout=20)
+    if result.returncode:
+        return True  # The preference has not been written on a fresh install.
+    root = ET.fromstring(result.stdout)
+    value = next((n.get("value") for n in root if n.get("name") == "companion_visible"), "true")
+    return value == "true"
+
+
+def board_frame(visible, name):
+    # A moving native view makes UiAutomator traversal of the pan board unreliable.
+    # Verify its actual pixels, in addition to the preference written by a real button tap.
+    deadline = time.monotonic() + 18
+    last = None
+    while time.monotonic() < deadline:
+        data = adb("exec-out", "screencap", "-p")
+        width, height, bpp, rows = rgb_rows(data)
+        assert (width, height) == (1080, 2400), (width, height)
+        blue = 0
+        for y in range(int(height * .28), int(height * .73), 4):
+            for x in range(0, width, 4):
+                r, g, b = rows[y][x*bpp:x*bpp+3]
+                blue += b > 145 and g > 115 and b - r > 45 and g - r > 35
+        last = blue
+        if board_pref() == visible and (blue > 80 if visible else blue < 40):
+            Path(f"Game-{name}-Android.png").write_bytes(data)
+            return
+        time.sleep(.6)
+    raise AssertionError(("Rendered companion visibility did not match", visible, last, board_pref()))
+
+
+def pan_toggle():
+    # Centre of the toolbar button in the real Pixel 6 frame inspected in the diagnostic.
+    # Keep the screen-size assertion above so this never taps an unrelated device layout.
+    adb("shell", "input", "tap", "930", "676")
+    time.sleep(.6)
+
+
 def verify_board():
-    # This debug host seeds a local Obi entitlement, never a server account or purchase.
     open_stage("premium-board")
-    nodes = await_ui("KELİME KUŞATMASI", "Maskotu gizle", "Maskot", timeout=80)
-    capture("revision-siege-original-obi")
-    tap(nodes, "Maskotu gizle")
-    hidden = await_ui("Maskotu göster", "Maskot kapalı")
-    assert not named(hidden, "Maskot"), "Hidden companion remains in the board tree"
-    capture("revision-siege-clean")
+    time.sleep(3)
+    if not board_pref():
+        pan_toggle()
+    board_frame(True, "revision-siege-original-obi")
+    pan_toggle()
+    board_frame(False, "revision-siege-clean")
     open_stage("premium-board")
-    restored = await_ui("Maskotu göster", "Maskot kapalı")
-    assert not named(restored, "Maskot"), "Visibility was lost after a fresh process launch"
-    tap(restored, "Maskotu göster")
-    await_ui("Maskotu gizle", "Maskot")
-    # Exercise the other production board: a real local Siege AI practice game.
+    time.sleep(3)
+    board_frame(False, "revision-siege-hidden-restored")
+    pan_toggle()
+    board_frame(True, "revision-siege-shown")
+    pan_toggle()
+    board_frame(False, "revision-siege-hidden-again")
+    print("PASS: original Obi pixels, actual live-board toggle, fresh-process persistence, show and hide again", flush=True)
+    # The other production board: an actual local AI practice, with the saved hidden preference.
     open_room("Kelime Kuşatması", theme="home-light")
     tap(await_ui("AI İLE OYNA", timeout=45), "AI İLE OYNA")
-    practice = await_ui("ALIŞTIRMA", "Maskotu gizle", "Maskot", "Başlangıç mührü", timeout=50)
-    tap(practice, "Maskotu gizle")
+    practice = await_ui("ALIŞTIRMA", "Maskotu göster", "Başlangıç mührü", timeout=50)
+    assert not named(practice, "Maskot")
+    capture("revision-siege-ai-clean")
+    # Its current button bounds come from the real stationary board hierarchy.
+    tap(practice, "Maskotu göster")
+    board_frame(True, "revision-siege-ai-obi")
+    tap(practice, "Maskotu göster")  # Same unchanged toolbar position; now hides it.
     hidden = await_ui("Maskotu göster", "Başlangıç mührü")
     assert not named(hidden, "Maskot")
-    # The toolbar must not steal or offset a grid-cell touch.
     rack = [n for n in hidden if n.get("content-desc", "").startswith("Raftaki ")]
     assert len(rack) == 7
     first = rack[0]["content-desc"]
     tap(hidden, first)
     tap(hidden, "Başlangıç mührü")
     placed = await_ui("Başlangıç mührü " + first.split()[-1], "GERİ AL")
-    capture("revision-siege-ai-clean")
+    capture("revision-siege-ai-placement")
     tap(placed, "GERİ AL")
     tap(await_ui("Maskotu göster", "Başlangıç mührü"), "Maskotu göster")
-    await_ui("Maskotu gizle", "Maskot")
-    # Clean the synthetic entitlement before the legacy purchase/menu regression checks.
+    board_frame(True, "revision-siege-ai-restored")
+    # Remove only the synthetic debug entitlement before legacy purchase/menu regressions.
     adb("shell", "input", "keyevent", "3")
     time.sleep(3)
     adb("shell", "am", "force-stop", "com.sonharf.game")
     adb("shell", "am", "start", "-W", "-n", "com.sonharf.game/.UiScreenshotActivity",
         "--es", "game_stage", "entry", "--ez", "clear_qa_mascot", "true")
-    print("PASS: original Obi on the live board, hide/show, persistent hidden preference, AI practice board and unchanged placement/undo", flush=True)
+    print("PASS: AI practice respects the preference, renders/hides Obi, places on the seal and undoes correctly", flush=True)
 
 
 if __name__ == "__main__":

@@ -36,10 +36,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      REUSE_VERIFIED_ARENA_APK: ${{ contains(github.event.head_commit.message, '[verify-apk:7b3e0458]') || contains(github.event.head_commit.message, '[verify-apk:57f9cd04]') }}
-      ARENA_REUSE_SHA: ${{ contains(github.event.head_commit.message, '[verify-apk:57f9cd04]') && '57f9cd04d73edadff2c02d82f74358d194b5c1be' || '7b3e04581244c1c41145135c8312369b77be09fe' }}
-      ARENA_REUSE_UI_RUN_ID: ${{ contains(github.event.head_commit.message, '[verify-apk:57f9cd04]') && '51315677950' || '51255030543' }}
-      ARENA_REUSE_SIGNED_RUN_ID: ${{ contains(github.event.head_commit.message, '[verify-apk:57f9cd04]') && '51315677951' || '51255030596' }}
+      REUSE_VERIFIED_ARENA_APK: ${{ contains(github.event.head_commit.message, '[verify-apk:7b3e0458]') || contains(github.event.head_commit.message, '[verify-apk:57f9cd04]') || contains(github.event.head_commit.message, '[verify-apk:880acc7f]') }}
+      ARENA_REUSE_SHA: ${{ contains(github.event.head_commit.message, '[verify-apk:880acc7f]') && '880acc7f49dcdcdc4c8b0df2ddbdc74e5c6aba58' || contains(github.event.head_commit.message, '[verify-apk:57f9cd04]') && '57f9cd04d73edadff2c02d82f74358d194b5c1be' || '7b3e04581244c1c41145135c8312369b77be09fe' }}
+      ARENA_REUSE_UI_RUN_ID: ${{ contains(github.event.head_commit.message, '[verify-apk:880acc7f]') && '51319869596' || contains(github.event.head_commit.message, '[verify-apk:57f9cd04]') && '51315677950' || '51255030543' }}
+      ARENA_REUSE_SIGNED_RUN_ID: ${{ contains(github.event.head_commit.message, '[verify-apk:880acc7f]') && '51319869487' || contains(github.event.head_commit.message, '[verify-apk:57f9cd04]') && '51315677951' || '51255030596' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v5

@@ -22,4 +22,6 @@ Tahta dışındaki Maskot açık/kapalı düğmesi, hem antrenman hem canlı ma�
 
 `verify_premium_revision.py`: gerçek Atölye menüsünden AI maçına giriş, üç zorluk, geçerli kelime gönderme, tekrar reddi, gerçek 60 saniye sonunda sonuç ve rövanş; üretim Kuşatma tahtalarında maskotu gizleme/gösterme, uygulama yeniden başlatıldığında kalıcılık ve hücre yerleştirme/geri alma. Test profilleri ve yerel maskot hakkı yalnız debug ekranında üretilir. Kullanıcının telefon ekran görüntüleri yayımlanmaz.
 
+Pan tahtasında maskot kontrolü, gerçek düğme dokunuşlarından sonra görünür pikseller ve cihazın kaydettiği tercih birlikte okunarak doğrulanır; hareketli tahtanın yavaş UiAutomator taramasına dayanmaz. Antrenmanda yerleştirme ve geri alma erişilebilirlik düğümleriyle kontrol edilir.
+
 Mevcut birim testleri ve Android menü, mağaza, klasik oyun, sürükleme, GPU, kale ve pres kontrolleri de CI'da çalışır. Başarı yalnız ilgili kaynak commit'inin CI sonucu ve gerçek Android görüntüleri incelendikten sonra raporlanır. Google girişinde değişiklik veya Google Play yayını yapılmaz.
