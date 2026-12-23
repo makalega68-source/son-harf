@@ -10,11 +10,16 @@ on:
     paths:
       - 'app/src/main/java/com/sonharf/game/**'
       - 'app/src/main/res/**'
+      - 'app/src/main/assets/**'
+      - 'app/src/main/AndroidManifest.xml'
+      - 'app/build.gradle.kts'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'gradle/**'
       - 'app/src/debug/**'
       - 'app/src/test/**'
-      - '.github/workflows/**'
       - 'scripts/**'
-      - 'supabase/migrations/**'
       - '.github/workflows/ui-screenshot.yml'
 
 permissions:
@@ -30,6 +35,8 @@ jobs:
     if: "!contains(github.event.head_commit.message, '[reuse-apk:e948d04]')"
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      REUSE_VERIFIED_ARENA_APK: ${{ contains(github.event.head_commit.message, '[verify-apk:7b3e0458]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v5
@@ -41,9 +48,11 @@ jobs:
           SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-36" "build-tools;36.0.0"
       - uses: gradle/actions/setup-gradle@v4
+        if: env.REUSE_VERIFIED_ARENA_APK != 'true'
         with:
           validate-wrappers: false
       - name: Unit tests and debug APK
+        if: env.REUSE_VERIFIED_ARENA_APK != 'true'
         run: |
           set -o pipefail
           ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process clean :app:testDebugUnitTest :app:assembleDebug --stacktrace --warning-mode all 2>&1 | tee gradle-build.log
@@ -63,11 +72,31 @@ jobs:
                           print(f"::error::{case.get('classname')}.{case.get('name')}: {msg}")
                       n += 1
           PY
+      - name: Download the unchanged arena APK and its unit test results
+        if: env.REUSE_VERIFIED_ARENA_APK == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: ceviz-fildisi-android-teslim
+          run-id: 51255030543
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: reused-arena
+      - name: Verify the reused APK source and checksum
+        if: env.REUSE_VERIFIED_ARENA_APK == 'true'
+        run: |
+          git fetch --no-tags origin 7b3e04581244c1c41145135c8312369b77be09fe
+          git diff --exit-code 7b3e04581244c1c41145135c8312369b77be09fe HEAD -- app build.gradle.kts settings.gradle.kts gradle.properties gradle gradlew gradlew.bat
+          (cd reused-arena && sha256sum -c Kelime-Tahti-Guncel.sha256)
+          cp reused-arena/Kelime-Tahti-Guncel.apk reused-arena/Kelime-Tahti-Guncel.sha256 .
+          mkdir -p app/build/test-results/testDebugUnitTest
+          cp reused-arena/app/build/test-results/testDebugUnitTest/*.xml app/build/test-results/testDebugUnitTest/
+          echo "ARENA_APK_SOURCE_SHA=7b3e04581244c1c41145135c8312369b77be09fe" >> "$GITHUB_ENV"
       - name: Prepare APK
+        if: env.REUSE_VERIFIED_ARENA_APK != 'true'
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk Kelime-Tahti-Guncel.apk
           sha256sum Kelime-Tahti-Guncel.apk > Kelime-Tahti-Guncel.sha256
           echo "SOURCE_SHA=$(git rev-parse HEAD)"
+          echo "ARENA_APK_SOURCE_SHA=$GITHUB_SHA" >> "$GITHUB_ENV"
       # Without KVM the emulator is software-emulated: it took ~7 minutes to boot and then dropped
       # adb ("Broken pipe") on its first commands. Hardware acceleration makes boot fast and stable.
       - name: Enable KVM for the emulator
@@ -100,9 +129,9 @@ jobs:
             adb shell am start -W -n com.sonharf.game/.UiScreenshotActivity --ez walnut_ivory_board true
             sleep 8
             adb exec-out screencap -p > Ceviz-Fildisi-Android.png
-            for stage in home duel search versus throne atelier; do adb shell am force-stop com.sonharf.game; adb logcat -c; adb shell am start -W -n com.sonharf.game/.UiScreenshotActivity --es game_stage "$stage" || exit 1; sleep 3; adb exec-out screencap -p > "Game-${stage}-Android.png" || exit 1; adb logcat -d -s AndroidRuntime:E > "Game-${stage}-runtime.log"; if grep -q "FATAL EXCEPTION" "Game-${stage}-runtime.log"; then cat "Game-${stage}-runtime.log"; exit 1; fi; done
-            for stage in welcome-light welcome-dark store-light store-dark controls-light controls-dark home-light home-dark inbox-dark; do adb shell am force-stop com.sonharf.game; adb logcat -c; adb shell am start -W -n com.sonharf.game/.UiScreenshotActivity --es review_stage "$stage" || exit 1; sleep 4; adb exec-out screencap -p > "Review-${stage}-Android.png" || exit 1; adb logcat -d -s AndroidRuntime:E > "Review-${stage}-runtime.log"; if grep -q "FATAL EXCEPTION" "Review-${stage}-runtime.log"; then cat "Review-${stage}-runtime.log"; exit 1; fi; done
-            adb shell am force-stop com.sonharf.game
+            for stage in home duel search versus throne atelier; do adb shell input keyevent 3; sleep 3; adb shell am force-stop com.sonharf.game; adb logcat -c; adb shell am start -W -n com.sonharf.game/.UiScreenshotActivity --es game_stage "$stage" || exit 1; sleep 3; adb exec-out screencap -p > "Game-${stage}-Android.png" || exit 1; adb logcat -d -s AndroidRuntime:E > "Game-${stage}-runtime.log"; if grep -q "FATAL EXCEPTION" "Game-${stage}-runtime.log"; then cat "Game-${stage}-runtime.log"; exit 1; fi; done
+            for stage in welcome-light welcome-dark store-light store-dark controls-light controls-dark home-light home-dark inbox-dark; do adb shell input keyevent 3; sleep 3; adb shell am force-stop com.sonharf.game; adb logcat -c; adb shell am start -W -n com.sonharf.game/.UiScreenshotActivity --es review_stage "$stage" || exit 1; sleep 4; adb exec-out screencap -p > "Review-${stage}-Android.png" || exit 1; adb logcat -d -s AndroidRuntime:E > "Review-${stage}-runtime.log"; if grep -q "FATAL EXCEPTION" "Review-${stage}-runtime.log"; then cat "Review-${stage}-runtime.log"; exit 1; fi; done
+            adb shell input keyevent 3; sleep 3; adb shell am force-stop com.sonharf.game
             adb logcat -c
             adb shell am start -W -n com.sonharf.game/.UiScreenshotActivity --es game_stage fallback
             sleep 9
@@ -128,13 +157,13 @@ jobs:
             ! grep -q 'FATAL EXCEPTION' Fallback-runtime.log
             adb logcat -c; (adb logcat -v time > Mascot-drag-logcat.txt 2>&1 &)
             python3 scripts/verify_mascot_drag.py || { echo "---- device log before the failure ----"; tail -n 60 Mascot-drag-logcat.txt; echo "---- host memory ----"; free -m; echo "---- host kernel ----"; sudo dmesg | grep -iE "killed process|out of memory|oom|segfault|qemu" | tail -n 20; exit 1; }
-            adb shell am force-stop com.sonharf.game
+            adb shell input keyevent 3; sleep 3; adb shell am force-stop com.sonharf.game
             adb shell am start -W -n com.sonharf.game/.UiScreenshotActivity --es review_stage mascot-face
             sleep 6
             for i in 1 2 3; do timeout 60s adb exec-out screencap -p > Mascot-face-Android.png && break; echo "screencap retry $i"; timeout 120 adb wait-for-device || exit 1; sleep 5; done; test -s Mascot-face-Android.png
             sleep 2
             for i in 1 2 3; do timeout 60s adb exec-out screencap -p > Mascot-face-second-Android.png && break; echo "screencap retry $i"; timeout 120 adb wait-for-device || exit 1; sleep 5; done; test -s Mascot-face-second-Android.png
-            adb shell am force-stop com.sonharf.game
+            adb shell input keyevent 3; sleep 3; adb shell am force-stop com.sonharf.game
             adb shell am start -W -n com.sonharf.game/.UiScreenshotActivity --es review_stage gold-king
             sleep 6
             for i in 1 2 3; do timeout 60s adb exec-out screencap -p > Mascot-gold-king-Android.png && break; echo "screencap retry $i"; timeout 120 adb wait-for-device || exit 1; sleep 5; done; test -s Mascot-gold-king-Android.png
@@ -142,7 +171,7 @@ jobs:
             # Eve's live 3D view is on the lobby: background the app first so its GL surface is released
             # cleanly; killing it mid-frame stalls the software-GPU emulator.
             adb shell input keyevent 3; sleep 3
-            adb shell am force-stop com.sonharf.game
+            adb shell input keyevent 3; sleep 3; adb shell am force-stop com.sonharf.game
             adb shell am start -W -n com.sonharf.game/.UiScreenshotActivity --es review_stage controls-dark
             sleep 3
             # The dump can fail with "null root node" (exit 255) while the window settles; retry like the scripts do.
@@ -208,7 +237,7 @@ jobs:
           total=sum(int(r.get('tests','0')) for r in reports)
           failures=sum(int(r.get('failures','0'))+int(r.get('errors','0')) for r in reports)
           assert total>0 and failures==0,(total,failures)
-          Path('Arena-Android-Provenance.json').write_text(json.dumps({'source':os.environ['GITHUB_SHA'],'unit_tests':total,'failures':failures,'android_api':35,'screenshots_use_deterministic_debug_fixtures':True,'ui_status':os.environ['ARENA_UI_STATUS'],'live_sessions_have_separate_report':True},indent=2))
+          Path('Arena-Android-Provenance.json').write_text(json.dumps({'source':os.environ.get('ARENA_APK_SOURCE_SHA',os.environ['GITHUB_SHA']),'workflow_source':os.environ['GITHUB_SHA'],'unit_tests':total,'failures':failures,'android_api':35,'screenshots_use_deterministic_debug_fixtures':True,'ui_status':os.environ['ARENA_UI_STATUS'],'live_sessions_have_separate_report':True},indent=2))
           PY
           BRANCH="artifacts/arena-${GITHUB_SHA::8}"
           if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
@@ -222,6 +251,41 @@ jobs:
             git commit -m "Android arena screenshots for ${GITHUB_SHA::8} [no apk]"
             git push origin "HEAD:refs/heads/$BRANCH"
           fi
+
+      - name: Download the signed counterpart of the verified arena APK
+        if: success() && env.REUSE_VERIFIED_ARENA_APK == 'true' && github.ref == 'refs/heads/claude/mascot-animations-behavior-31rof9'
+        uses: actions/download-artifact@v4
+        with:
+          name: Kelime-Tahti-Imzali-Dogrulama
+          run-id: 51255030596
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: signed-arena
+      - name: Publish the signed arena APK after all Android acceptance checks
+        if: success() && env.REUSE_VERIFIED_ARENA_APK == 'true' && github.ref == 'refs/heads/claude/mascot-animations-behavior-31rof9'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          SIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          "$SIGNER" verify --verbose --print-certs signed-arena/Kelime-Tahti-Imzali-Dogrulama.apk
+          CERT=$("$SIGNER" verify --print-certs signed-arena/Kelime-Tahti-Imzali-Dogrulama.apk | awk '/certificate SHA-1 digest/{print $NF; exit}' | tr 'A-F' 'a-f')
+          test "$CERT" = "b4e723c882556b9518e9ae592cab02d493200f6a"
+          cp signed-arena/Kelime-Tahti-Imzali-Dogrulama.apk Kelime-Tahti-Imzali-Test.apk
+          cp Kelime-Tahti-Imzali-Test.apk Kelime-Tahti-Test.apk
+          sha256sum Kelime-Tahti-Imzali-Test.apk > Kelime-Tahti-Imzali-Test.sha256
+          python3 - <<'PY'
+          import hashlib,json,os,zipfile
+          from pathlib import Path
+          with zipfile.ZipFile('Kelime-Tahti-Guncel.apk') as debug,zipfile.ZipFile('Kelime-Tahti-Imzali-Test.apk') as signed:
+              paths=[p for p in debug.namelist() if p.startswith('assets/models/circuit/') and p.endswith('.glb')]
+              assert len(paths)==3
+              assert all(debug.read(p)==signed.read(p) for p in paths),'Signed/debug model assets differ'
+          p=Path('Kelime-Tahti-Imzali-Test.apk')
+          metadata={'source':os.environ['ARENA_APK_SOURCE_SHA'],'validation_workflow_source':os.environ['GITHUB_SHA'],'file':p.name,'bytes':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'certificate_sha1':'B4:E7:23:C8:82:55:6B:95:18:E9:AE:59:2C:AB:02:D4:93:20:0F:6A','test_ads':True}
+          Path('Kelime-Tahti-Test-Metadata.json').write_text(json.dumps(metadata,indent=2))
+          print(json.dumps(metadata))
+          PY
+          gh release edit branch-test --notes "Kelime Tahtı 1.0.23 (60). Sabit imzalı test APK. Kaynak: $ARENA_APK_SOURCE_SHA. Android doğrulama: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          gh release upload branch-test Kelime-Tahti-Imzali-Test.apk Kelime-Tahti-Test.apk Kelime-Tahti-Imzali-Test.sha256 Kelime-Tahti-Test-Metadata.json --clobber
 
   verify_existing:
     if: contains(github.event.head_commit.message, '[reuse-apk:e948d04]')
@@ -267,7 +331,7 @@ jobs:
             # Eve's live 3D view is on the lobby: background the app first so its GL surface is released
             # cleanly; killing it mid-frame stalls the software-GPU emulator.
             adb shell input keyevent 3; sleep 3
-            adb shell am force-stop com.sonharf.game
+            adb shell input keyevent 3; sleep 3; adb shell am force-stop com.sonharf.game
             adb shell am start -W -n com.sonharf.game/.UiScreenshotActivity --es review_stage controls-dark
             sleep 4
             # The dump can fail with "null root node" (exit 255) while the window settles; retry like the scripts do.
