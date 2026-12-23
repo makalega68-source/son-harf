@@ -185,6 +185,7 @@ jobs:
             for i in 1 2 3 4 5; do adb shell uiautomator dump /sdcard/preview-open.xml && adb pull /sdcard/preview-open.xml Preview-open.xml && break; echo "dump retry $i"; sleep 3; done; test -s Preview-open.xml
             grep -q 'SATIN AL' Preview-open.xml
             timeout 60s adb exec-out screencap -p > Review-preview-dark-Android.png
+            python3 scripts/verify_siege_sculpted.py
       - name: Report emulator crashes
         if: failure()
         run: |

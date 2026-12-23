@@ -51,7 +51,12 @@ class UiScreenshotActivity : ComponentActivity() {
             getSharedPreferences("word_siege_mascot_ownership", MODE_PRIVATE).edit().clear().commit()
         }
         WordSiegeMascotOwnership.restore(this)
-        TickerMotion.enabled = false
+        if (intent.getStringExtra("game_stage") == "sculpted-board") {
+            SonHarfCosmetics.gameThemeId = null
+            WordSiegeBoardSkins.select(this, null)
+            WordSiegeBoardCompanionPreference.setVisible(this, false)
+        }
+        TickerMotion.enabled = intent.getBooleanExtra("board_motion", false)
         MascotWelcomeTourGate.enabled = false
         if (intent.getStringExtra("review_stage") == "mascot-drag" && intent.getBooleanExtra("reset_mascot_position", false)) {
             getSharedPreferences("mascot_placement", MODE_PRIVATE).edit().remove("qa-drag:x").remove("qa-drag:y").commit()
@@ -123,6 +128,7 @@ private fun WalnutIvoryScreenshotFixture() {
   "circuit-mind", "circuit-castles", "circuit-final", "circuit-result", "circuit-obi" -> CircuitReview(stage)
   "workshop-ai" -> WorkshopAiScreen(onBack = {})
   "premium-board" -> PremiumSiegeReview()
+  "sculpted-board" -> SculptedSiegeReview()
   "fallback"->FallbackRuntimeFixture()
   "entry" -> EntryReview()
   "google-return" -> GoogleReturnReview()

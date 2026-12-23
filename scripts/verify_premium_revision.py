@@ -88,7 +88,7 @@ def board_frame(visible, name):
         for y in range(int(height * .28), int(height * .73), 4):
             for x in range(0, width, 4):
                 r, g, b = rows[y][x*bpp:x*bpp+3]
-                blue += b > 145 and g > 115 and b - r > 45 and g - r > 35
+                blue += r > 150 and b > 160 and g < 145 and r - g > 60 and b - g > 75
         last = blue
         if board_pref() == visible and (blue > 80 if visible else blue < 40):
             Path(f"Game-{name}-Android.png").write_bytes(data)

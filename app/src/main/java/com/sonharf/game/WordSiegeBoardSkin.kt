@@ -58,8 +58,8 @@ internal enum class WordSiegeBoardSkin(
 ) {
     STONE_KEEP(
         "board_stone_keep", R.drawable.board_plate_stone_keep, R.drawable.store_art_board_stone_keep,
-        listOf(Color(0xFFC9B48D), Color(0xFFA58C66), Color(0xFF76603F)), Color(0xFFD8B25E),
-        Color(0xFFC4B593), dark = false, ground = listOf(Color(0xFF5B5044), Color(0xFF2F2821)),
+        listOf(Color(0xFF579A8D), Color(0xFF205D5D), Color(0xFF061D25)), Color(0xFFEDCB7D),
+        Color(0xFF14383D), dark = false, ground = listOf(Color(0xFF183D49), Color(0xFF030B15)),
     ),
     RIVER_VALLEY(
         "board_river_valley", R.drawable.board_plate_river_valley, R.drawable.store_art_board_river_valley,
@@ -167,9 +167,12 @@ internal fun WordSiegeSkinnedBoard(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.(viewportModifier: Modifier) -> Unit,
 ) {
-    Column(modifier.background(WordSiegeGameUi.Surface)) {
-        WordSiegeBoardCompanionControl()
-        WordSiegeBoardSurface(skin, Modifier.fillMaxWidth().weight(1f), content)
+    val light = rememberSiegeBoardLight(skin)
+    CompositionLocalProvider(LocalSiegeBoardLight provides light) {
+        Column(modifier.background(WordSiegeGameUi.Surface)) {
+            WordSiegeBoardCompanionControl()
+            WordSiegeBoardSurface(skin, Modifier.fillMaxWidth().weight(1f), content)
+        }
     }
 }
 
@@ -181,7 +184,7 @@ internal fun WordSiegeSkinnedBoard(
         Box(modifier) { content(Modifier.fillMaxSize()) }
         return
     }
-    val plate = ImageBitmap.imageResource(skin.plateRes)
+    val plate = if (skin == WordSiegeBoardSkin.STONE_KEEP) null else ImageBitmap.imageResource(skin.plateRes)
     Box(modifier.background(Brush.radialGradient(skin.ground))) {
         CompositionLocalProvider(LocalWordSiegePlate provides plate) {
             content(Modifier.fillMaxSize())
@@ -196,6 +199,10 @@ internal fun WordSiegeSkinnedBoard(
  */
 internal fun Modifier.wordSiegeBoardFrame(skin: WordSiegeBoardSkin?, plate: ImageBitmap?): Modifier =
     if (skin == null) this else drawBehind {
+        if (skin == WordSiegeBoardSkin.STONE_KEEP) {
+            drawSiegeSculptedFrame(skin)
+            return@drawBehind
+        }
         val e = skin.extent(size.width)
         val band = e.left
         val origin = Offset(-e.left, -e.top)

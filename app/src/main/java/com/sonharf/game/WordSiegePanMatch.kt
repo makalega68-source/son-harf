@@ -985,7 +985,8 @@ private fun PanSiegeBoard(
                         compositingStrategy = if (boardMoving) CompositingStrategy.Offscreen else CompositingStrategy.Auto
                     }
                     // The skin's slab belongs to the board: it zooms and pans with the cells.
-                    .wordSiegeBoardFrame(boardSkin, LocalWordSiegePlate.current),
+                    .wordSiegeBoardFrame(boardSkin, LocalWordSiegePlate.current)
+                    .siegeBoardReflection(LocalSiegeBoardLight.current, boardSkin == WordSiegeBoardSkin.STONE_KEEP),
             ) {
                 repeat(WordSiegeBoardSpec.Size) { row ->
                     Row {
@@ -1198,7 +1199,9 @@ private fun PanSiegeBoardCell(
             .clip(RoundedCornerShape(7.dp))
             .then(
                 // On a board skin an empty cell is a stone plate of that skin, bonus tint on top.
-                if (skinPlate != null && letter == null) Modifier.wordSiegePlateTexture(skinPlate).background(wordSiegeSkinCellOverlay(bonusSurface)).wordSiegeCellBevel(WordSiegeBoardSkins.active?.dark == true)
+                if (letter != null && !WordSiegeWalnutIvory.enabled) Modifier
+                else if (letter == null && WordSiegeBoardSkins.presentation == WordSiegeBoardSkin.STONE_KEEP) Modifier.siegeSculptedSocket(activeBonus)
+                else if (skinPlate != null && letter == null) Modifier.wordSiegePlateTexture(skinPlate).background(wordSiegeSkinCellOverlay(bonusSurface)).wordSiegeCellBevel(WordSiegeBoardSkins.active?.dark == true)
                 else Modifier.background(wordSiegeCellBrush(displayBase, raised = letter != null, walnut = WordSiegeWalnutIvory.enabled))
                     // Classic board: empty and bonus squares are soft framed tiles.
                     .then(if (letter == null && !pending && !WordSiegeWalnutIvory.enabled) Modifier.wordSiegeClassicTileRim(displayBase) else Modifier)
@@ -1240,6 +1243,11 @@ private fun PanSiegeBoardCell(
                     },
                 contentAlignment = Alignment.Center,
             ) {
+                if (letter != null && !WordSiegeWalnutIvory.enabled) {
+                    SiegeSolidTile(letter, panSiegeLetterValue(letter), displayBase,
+                        if (!pending && owner != 0) Color.White else Color(0xFF4A3217),
+                        Modifier.matchParentSize(), sh("Taş $letter", "Tile $letter"))
+                }
                 if (WordSiegeWalnutIvory.enabled && owner != 0 && !pending) {
                     Box(
                         Modifier.align(if (owner == myOwner) Alignment.TopStart else Alignment.TopEnd)
@@ -1249,6 +1257,7 @@ private fun PanSiegeBoardCell(
                     )
                 }
                 if (letter != null) {
+                    if (WordSiegeWalnutIvory.enabled) {
                     Text(
                         letter,
                         color = if (WordSiegeWalnutIvory.enabled) WordSiegeWalnutIvory.ink else if (!pending && owner != 0) Color.White else Color(0xFF4A3217),
@@ -1264,6 +1273,7 @@ private fun PanSiegeBoardCell(
                         fontWeight = FontWeight.Black,
                         modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp),
                     )
+                    }
                     if (showDefinitionBadge) {
                         Box(
                             Modifier.align(Alignment.BottomEnd).size(20.dp)
@@ -1307,17 +1317,21 @@ private fun PanSiegeRackTile(
             cameraDistance = density * 14f
         }
             .combinedClickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick),
-        color = when {
+        color = if (!WordSiegeWalnutIvory.enabled) Color.Transparent else when {
             used -> WordSiegeGameUi.SurfaceSoft
             WordSiegeWalnutIvory.enabled -> WordSiegeWalnutIvory.ivory
             selected -> Color(0xFFD6C38D)
             else -> Color(0xFFE3D6B0)
         },
         shape = RoundedCornerShape(9.dp),
-        border = BorderStroke(if (selected) 2.dp else 1.dp, if (WordSiegeWalnutIvory.enabled) (if (selected) WordSiegeWalnutIvory.selection else WordSiegeWalnutIvory.bevel) else (if (selected) PanSiegeMineBorder else Color(0xFFC9A560))),
+        border = if (!WordSiegeWalnutIvory.enabled) null else BorderStroke(if (selected) 2.dp else 1.dp, if (WordSiegeWalnutIvory.enabled) (if (selected) WordSiegeWalnutIvory.selection else WordSiegeWalnutIvory.bevel) else (if (selected) PanSiegeMineBorder else Color(0xFFC9A560))),
         shadowElevation = if (WordSiegeWalnutIvory.enabled) (if (pressed) 0.dp else if (selected) 4.dp else 2.dp) else (if (pressed) 0.dp else if (selected) 3.dp else 1.5.dp),
     ) {
-        Box((if (WordSiegeWalnutIvory.enabled) Modifier.background(WordSiegeWalnutIvory.tile) else Modifier).arenaTileFinish().siegeEnamel(used), contentAlignment = Alignment.Center) {
+        if (!WordSiegeWalnutIvory.enabled) {
+            SiegeSolidTile(letter.toString(), panSiegeLetterValue(letter.toString()),
+                if (selected) Color(0xFFFFDA71) else Color(0xFFFFF2CB), Color(0xFF293B35),
+                Modifier.fillMaxSize(), if (used) sh("Tahtada $letter", "On board $letter") else sh("Raftaki $letter", "Rack $letter"), used)
+        } else Box((if (WordSiegeWalnutIvory.enabled) Modifier.background(WordSiegeWalnutIvory.tile) else Modifier).arenaTileFinish().siegeEnamel(used), contentAlignment = Alignment.Center) {
             Text(
                 letter.toString(),
                 color = if (WordSiegeWalnutIvory.enabled) (if (used) WordSiegeWalnutIvory.ink.copy(alpha = .35f) else WordSiegeWalnutIvory.ink) else (if (used) WordSiegeGameUi.Muted.copy(alpha = .45f) else Color(0xFF4A3217)),

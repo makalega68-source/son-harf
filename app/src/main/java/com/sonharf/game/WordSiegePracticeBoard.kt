@@ -283,7 +283,8 @@ internal fun WordSiegePracticeBoard(
                         compositingStrategy = if (boardMoving) CompositingStrategy.Offscreen else CompositingStrategy.Auto
                     }
                     // The skin's slab belongs to the board: it zooms and pans with the cells.
-                    .wordSiegeBoardFrame(boardSkin, LocalWordSiegePlate.current),
+                    .wordSiegeBoardFrame(boardSkin, LocalWordSiegePlate.current)
+                    .siegeBoardReflection(LocalSiegeBoardLight.current, boardSkin == WordSiegeBoardSkin.STONE_KEEP),
             ) {
                 // The mascot's answer tiles pulse gold while they sit on the board, so it is clear
                 // which letters the hint placed.
@@ -533,7 +534,9 @@ private fun WordSiegePracticeBoardCell(
             .clip(RoundedCornerShape(8.dp))
             .then(
                 // On a board skin an empty cell is a stone plate of that skin, bonus tint on top.
-                if (skinPlate != null && letter == null) Modifier.wordSiegePlateTexture(skinPlate).background(wordSiegeSkinCellOverlay(zoneSurface)).wordSiegeCellBevel(WordSiegeBoardSkins.active?.dark == true)
+                if (letter != null && !WordSiegeWalnutIvory.enabled) Modifier
+                else if (letter == null && WordSiegeBoardSkins.presentation == WordSiegeBoardSkin.STONE_KEEP) Modifier.siegeSculptedSocket(activeZone)
+                else if (skinPlate != null && letter == null) Modifier.wordSiegePlateTexture(skinPlate).background(wordSiegeSkinCellOverlay(zoneSurface)).wordSiegeCellBevel(WordSiegeBoardSkins.active?.dark == true)
                 else Modifier.background(wordSiegeCellBrush(displayCellColor, raised = letter != null, walnut = WordSiegeWalnutIvory.enabled))
                     // Classic board: empty and bonus squares are soft framed tiles.
                     .then(if (letter == null && !pending && !WordSiegeWalnutIvory.enabled) Modifier.wordSiegeClassicTileRim(displayCellColor) else Modifier)
@@ -558,6 +561,11 @@ private fun WordSiegePracticeBoardCell(
             ),
         contentAlignment = Alignment.Center,
     ) {
+        if (letter != null && !WordSiegeWalnutIvory.enabled) {
+            SiegeSolidTile(letter, practiceLetterValue(letter), displayCellColor,
+                if (!pending && owner != 0) Color.White else PracticeSiegeLightTileText,
+                Modifier.matchParentSize(), sh("Taş $letter", "Tile $letter"))
+        }
         if (WordSiegeWalnutIvory.enabled && letter != null) {
             Box(
                 Modifier.matchParentSize()
@@ -588,6 +596,7 @@ private fun WordSiegePracticeBoardCell(
         }
 
         if (letter != null) {
+            if (WordSiegeWalnutIvory.enabled) {
             Text(
                 letter,
                 color = if (WordSiegeWalnutIvory.enabled) WordSiegeWalnutIvory.ink else if (!pending && owner != 0) Color.White else PracticeSiegeLightTileText,
@@ -603,6 +612,7 @@ private fun WordSiegePracticeBoardCell(
                 fontWeight = FontWeight.Black,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp),
             )
+            }
             if (showDefinitionBadge && !pending) {
                 Box(
                     modifier = Modifier
@@ -649,17 +659,21 @@ internal fun WordSiegePracticeRackTile(
             cameraDistance = density * 14f
         }
             .combinedClickable(interactionSource = interaction, indication = null, onClick = onClick, enabled = enabled),
-        color = when {
+        color = if (!WordSiegeWalnutIvory.enabled) Color.Transparent else when {
             used -> WordSiegeGameUi.SurfaceSoft
             WordSiegeWalnutIvory.enabled -> WordSiegeWalnutIvory.ivory
             selected -> Color(0xFFD6C38D)
             else -> Color(0xFFE3D6B0)
         },
         shape = RoundedCornerShape(9.dp),
-        border = BorderStroke(if (selected) 2.dp else 1.dp, if (WordSiegeWalnutIvory.enabled) (if (selected) WordSiegeWalnutIvory.selection else WordSiegeWalnutIvory.bevel) else (if (selected) PracticeSiegeMineBorder else PracticeSiegeTileBorder.copy(alpha = .7f))),
+        border = if (!WordSiegeWalnutIvory.enabled) null else BorderStroke(if (selected) 2.dp else 1.dp, if (WordSiegeWalnutIvory.enabled) (if (selected) WordSiegeWalnutIvory.selection else WordSiegeWalnutIvory.bevel) else (if (selected) PracticeSiegeMineBorder else PracticeSiegeTileBorder.copy(alpha = .7f))),
         shadowElevation = if (pressed) 0.dp else if (selected) 3.dp else 1.5.dp,
     ) {
-        Box((if (WordSiegeWalnutIvory.enabled) Modifier.background(WordSiegeWalnutIvory.tile) else Modifier).siegeEnamel(used), contentAlignment = Alignment.Center) {
+        if (!WordSiegeWalnutIvory.enabled) {
+            SiegeSolidTile(letter.toString(), practiceLetterValue(letter.toString()),
+                if (selected) Color(0xFFFFDA71) else Color(0xFFFFF2CB), Color(0xFF293B35),
+                Modifier.fillMaxSize(), "", used)
+        } else Box((if (WordSiegeWalnutIvory.enabled) Modifier.background(WordSiegeWalnutIvory.tile) else Modifier).siegeEnamel(used), contentAlignment = Alignment.Center) {
             Text(
                 letter.toString(),
                 color = if (WordSiegeWalnutIvory.enabled) (if (used) WordSiegeWalnutIvory.ink.copy(alpha = .35f) else WordSiegeWalnutIvory.ink) else (if (used) WordSiegeGameUi.Muted.copy(alpha = .45f) else PracticeSiegeLightTileText),

@@ -4,6 +4,14 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
+/** Shared pose for a Kuşatma block, in tile units rather than screen pixels. */
+internal object SiegeTilePose {
+    const val Pitch = 24f
+    const val Yaw = -10f
+    const val Back = -.25f
+    const val Front = .18f
+}
+
 /** Geometry in tile units. Front and back have independent perspective transforms.
  * Positive z faces the player, x runs right, y down. No clock or network state lives here. */
 internal class DuelProjection {
