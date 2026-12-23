@@ -19,7 +19,7 @@ jobs:
         env:
           POSTGRES_PASSWORD: circuit-local-only
           POSTGRES_DB: circuit
-        options: --health-cmd 'pg_isready -U postgres' --health-interval 5s --health-timeout 5s --health-retries 12
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
       - uses: actions/checkout@v4
       - name: Run actual server rules and rollback every fixture
