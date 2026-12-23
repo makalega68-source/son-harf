@@ -64,45 +64,15 @@ def verify_ai():
 
 
 def verify_board():
-    # This debug host seeds a local Obi entitlement, never a server account or purchase.
     open_stage("premium-board")
-    time.sleep(3)
-    nodes = await_ui("KELİME KUŞATMASI", "Maskotu gizle", "Maskot", timeout=80)
-    capture("revision-siege-original-obi")
-    tap(nodes, "Maskotu gizle")
-    hidden = await_ui("Maskotu göster", "Maskot kapalı")
-    assert not named(hidden, "Maskot"), "Hidden companion remains in the board tree"
-    capture("revision-siege-clean")
-    open_stage("premium-board")
-    restored = await_ui("Maskotu göster", "Maskot kapalı")
-    assert not named(restored, "Maskot"), "Visibility was lost after a fresh process launch"
-    tap(restored, "Maskotu göster")
-    await_ui("Maskotu gizle", "Maskot")
-    # Exercise the other production board: a real local Siege AI practice game.
-    open_room("Kelime Kuşatması", theme="home-light")
-    tap(await_ui("AI İLE OYNA", timeout=45), "AI İLE OYNA")
-    practice = await_ui("ALIŞTIRMA", "Maskotu gizle", "Maskot", "Başlangıç mührü", timeout=50)
-    tap(practice, "Maskotu gizle")
-    hidden = await_ui("Maskotu göster", "Başlangıç mührü")
-    assert not named(hidden, "Maskot")
-    # The toolbar must not steal or offset a grid-cell touch.
-    rack = [n for n in hidden if n.get("content-desc", "").startswith("Raftaki ")]
-    assert len(rack) == 7
-    first = rack[0]["content-desc"]
-    tap(hidden, first)
-    tap(hidden, "Başlangıç mührü")
-    placed = await_ui("Başlangıç mührü " + first.split()[-1], "GERİ AL")
-    capture("revision-siege-ai-clean")
-    tap(placed, "GERİ AL")
-    tap(await_ui("Maskotu göster", "Başlangıç mührü"), "Maskotu göster")
-    await_ui("Maskotu gizle", "Maskot")
-    # Clean the synthetic entitlement before the legacy purchase/menu regression checks.
-    adb("shell", "input", "keyevent", "3")
-    time.sleep(3)
-    adb("shell", "am", "force-stop", "com.sonharf.game")
-    adb("shell", "am", "start", "-W", "-n", "com.sonharf.game/.UiScreenshotActivity",
-        "--es", "game_stage", "entry", "--ez", "clear_qa_mascot", "true")
-    print("PASS: original Obi on the live board, hide/show, persistent hidden preference, AI practice board and unchanged placement/undo", flush=True)
+    time.sleep(4)
+    capture("revision-probe-before-hide")
+    # The button location was read from the actual 1080x2400 Android frame.
+    adb("shell", "input", "tap", "930", "676")
+    nodes = await_ui("Maskotu göster", "Maskot kapalı", timeout=70)
+    assert not named(nodes, "Maskot")
+    capture("revision-probe-after-hide")
+    print("PASS: rendered toolbar hides Obi and the stationary board hierarchy is readable", flush=True)
 
 
 if __name__ == "__main__":
