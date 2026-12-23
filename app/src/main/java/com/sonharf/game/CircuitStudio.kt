@@ -44,15 +44,20 @@ internal fun CircuitStudio(
     castles: List<CircuitCastle> = emptyList(), modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val lowRam = remember { context.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true }
+    val lowRam = remember {
+        val manager = context.getSystemService(ActivityManager::class.java)
+        manager?.isLowRamDevice == true || (manager?.deviceConfigurationInfo?.reqGlEsVersion ?: 0) < 0x30000
+    }
+    val foreground = rememberAppForeground()
     Box(modifier.background(Brush.radialGradient(listOf(Color(0xFF18495A), CircuitInk)))
         .semantics { contentDescription = when(asset) {
             "castles" -> sh("Üç boyutlu üç kale savaş alanı", "Three-dimensional three-castle battlefield")
             "press" -> sh("Üç boyutlu mekanik harf presi", "Three-dimensional mechanical letter press")
             else -> sh("Obi üç boyutlu maskot", "Obi three-dimensional mascot")
         } }) {
+        if (!foreground) return@Box
         if (lowRam) {
-            if (asset == "obi") Image(painterResource(R.drawable.obi_royal_library), null, Modifier.fillMaxSize())
+            if (asset == "obi") Image(rememberArtPainter(R.drawable.obi_royal_library, ArtCache.HERO_MAX_WIDTH_PX), null, Modifier.fillMaxSize())
             else CircuitCompatibleStage(asset, castles)
         } else CircuitLiveModel(asset, emotion, event, castles)
     }
@@ -71,6 +76,7 @@ internal fun CircuitStudio(
     }
     val model = rememberModelInstance(loader, "models/circuit/$asset.glb") ?: return
     val rig = remember(model) { CircuitCastleRig(engine, model.asset) }
+    val face = remember(model) { CircuitObiRig(engine, model.asset) }
     val state = rememberUpdatedState(Triple(emotion, event, castles))
     var node by remember(model) { mutableStateOf<io.github.sceneview.node.ModelNode?>(null) }
     val clock = remember(model) { longArrayOf(Long.MIN_VALUE, 0L) }
@@ -87,12 +93,14 @@ internal fun CircuitStudio(
             val elapsed = ((frame - clock[1]) / 1_000_000_000.0).toFloat().coerceAtLeast(0f)
             val chosen = clips[mood]?.takeIf { mood == "Idle" || elapsed <= model.animator.getAnimationDuration(it) }
                 ?: clips["Idle"]
+            face.restore()
             chosen?.let { index ->
                 val duration = model.animator.getAnimationDuration(index).coerceAtLeast(.001f)
                 model.animator.applyAnimation(index, elapsed % duration)
                 model.animator.updateBoneMatrices()
             }
-            if (asset == "castles") rig.apply(forts)
+            if (asset == "castles") rig.apply(forts, frame)
+            if (asset == "obi") face.express(elapsed, mood)
             // Gentle parallax and a short impact response; never an endless screen shake.
             node?.rotation = Rotation(x = if (asset == "castles") 9f else 0f,
                 y = sin(elapsed * .45f) * (if (asset == "obi") 5f else 2f))
@@ -113,13 +121,26 @@ private class CircuitCastleRig(engine: Engine, asset: FilamentAsset) {
     }.toMap()
     private val rest = instances.mapValues { (_, id) -> tm.getTransform(id, FloatArray(16)) }
     private val matrix = FloatArray(16)
-    fun apply(castles: List<CircuitCastle>) {
+    private val owner = IntArray(3) { -2 }
+    private val changed = LongArray(3)
+    fun apply(castles: List<CircuitCastle>, frame: Long) {
         castles.forEach { castle ->
+            if (owner[castle.slot] != castle.owner) { owner[castle.slot] = castle.owner; changed[castle.slot] = frame }
             for (owner in -1..1) {
                 val name = "Flag${castle.slot}_$owner"
                 val id = instances[name] ?: continue
                 rest.getValue(name).copyInto(matrix)
                 if (owner != castle.owner) { matrix[0] = 0f; matrix[5] = 0f; matrix[10] = 0f }
+                else {
+                    val rise = ((frame - changed[castle.slot]) / 550_000_000f).coerceIn(0f, 1f)
+                    matrix[5] *= rise
+                    matrix[13] -= (1f-rise)*.22f
+                    val wave = sin((frame % 8_000_000_000L) / 1_000_000_000f * 3f) * .12f
+                    matrix[0] *= kotlin.math.cos(wave)
+                    matrix[2] = -rest.getValue(name)[0] * sin(wave)
+                    matrix[8] = rest.getValue(name)[10] * sin(wave)
+                    matrix[10] *= kotlin.math.cos(wave)
+                }
                 tm.setTransform(id, matrix)
             }
             val name = "Wall${castle.slot}"
@@ -148,6 +169,29 @@ private class CircuitCastleRig(engine: Engine, asset: FilamentAsset) {
                 androidx.compose.ui.geometry.Size(size.width*.68f,size.height*.15f), androidx.compose.ui.geometry.CornerRadius(8f))
             drawLine(CircuitBlue, androidx.compose.ui.geometry.Offset(size.width*.23f,size.height*.45f), androidx.compose.ui.geometry.Offset(size.width*.23f,size.height*.78f),9f)
             drawLine(CircuitBlue, androidx.compose.ui.geometry.Offset(size.width*.77f,size.height*.45f), androidx.compose.ui.geometry.Offset(size.width*.77f,size.height*.78f),9f)
+        }
+    }
+}
+
+/** Small rigid facial rig, layered after the authored clips without accumulating transforms. */
+private class CircuitObiRig(engine: Engine, asset: FilamentAsset) {
+    private val tm=engine.transformManager
+    private val nodes=listOf("Eye-1","Eye1","Brow-1","Brow1","Crown").mapNotNull { name ->
+        val entity=asset.getFirstEntityByName(name)
+        if(entity==0)null else name to tm.getInstance(entity)
+    }.toMap()
+    private val rest=nodes.mapValues { (_,id)->tm.getTransform(id,FloatArray(16)) }
+    private val matrix=FloatArray(16)
+    fun restore() { rest.forEach { (name,pose)->tm.setTransform(nodes.getValue(name),pose) } }
+    fun express(time:Float,mood:String) {
+        nodes.forEach { (name,id) ->
+            tm.getTransform(id,matrix)
+            when {
+                name.startsWith("Eye") -> { matrix[12] += sin(time*.9f)*.014f;matrix[13] += sin(time*1.3f)*.005f }
+                name.startsWith("Brow") && mood=="Surprise" -> matrix[13] += .045f
+                name=="Crown" && mood=="Win" -> matrix[13] += .65f*(1f-time/.85f).coerceIn(0f,1f)
+            }
+            tm.setTransform(id,matrix)
         }
     }
 }

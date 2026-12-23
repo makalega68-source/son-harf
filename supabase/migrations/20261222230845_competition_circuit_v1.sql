@@ -168,10 +168,16 @@ declare r tahti_competition.rooms; a integer; b integer; loser integer; t timest
 begin
  select * into strict r from tahti_competition.rooms where id=p_id for update;
  t:=clock_timestamp();
- if r.status='waiting' and t-r.created_at>interval '15 minutes' then
+ if r.status='waiting' and (t-r.created_at>interval '15 minutes' or not exists(select 1 from tahti_competition.players where room_id=p_id and side=0 and not withdrawn)) then
   update tahti_competition.rooms set status='cancelled' where id=p_id;return;
  end if;
  if r.status<>'playing' then return;end if;
+ -- A deleted account is detected on the next state request. Existing account tables need no trigger.
+ if not exists(select 1 from tahti_competition.players where room_id=p_id and side=0 and not withdrawn) then
+  perform tahti_competition.finish(p_id,1);return;
+ elsif not exists(select 1 from tahti_competition.players where room_id=p_id and side=1 and not withdrawn) then
+  perform tahti_competition.finish(p_id,0);return;
+ end if;
  if r.phase='deathmatch' and t>=r.turn_deadline and r.turn_deadline<=r.ends_at then
   select side into loser from tahti_competition.players where room_id=p_id and user_id=r.turn_user;
   perform tahti_competition.round_end(p_id,1-loser);return;
@@ -261,6 +267,7 @@ begin
  if p_public then
   select q.* into r from tahti_competition.rooms q where q.public_queue and q.format=p_format and q.language=lang and q.status='waiting'
    and q.created_at>clock_timestamp()-interval '15 minutes'
+   and exists(select 1 from tahti_competition.players where room_id=q.id and side=0 and not withdrawn)
    and (p_format<>'clubs' or ((q.host_club=club and (select count(*) from tahti_competition.players where room_id=q.id and side=0)<5)
       or (q.guest_club=club and (select count(*) from tahti_competition.players where room_id=q.id and side=1)<5)
       or (q.host_club<>club and q.guest_club is null)))
@@ -403,26 +410,6 @@ begin
 end $$;
 
 
-create function tahti_competition.profile_deleted() returns trigger
-language plpgsql security definer set search_path='' as $$
-declare r record;
-begin
- for r in select p.room_id,p.side,q.status,q.format from tahti_competition.players p
-  join tahti_competition.rooms q on q.id=p.room_id where p.user_id=old.id and q.status in ('waiting','playing')
-  order by p.room_id for update of q
- loop
-  if r.status='waiting' then update tahti_competition.rooms set status='cancelled' where id=r.room_id;
-  else
-   update tahti_competition.players set withdrawn=true where room_id=r.room_id and user_id=old.id;
-   if r.format<>'clubs' or not exists(select 1 from tahti_competition.players where room_id=r.room_id and side=r.side and not withdrawn) then
-    perform tahti_competition.finish(r.room_id,1-r.side);
-   end if;
-  end if;
- end loop;
- return old;
-end $$;
-create trigger circuit_profile_delete before delete on public.profiles
- for each row execute function tahti_competition.profile_deleted();
 revoke all on all functions in schema tahti_competition from public,anon,authenticated;
 revoke all on function public.tahti_arena_open_v1(text,text,boolean,integer),public.tahti_arena_join_v1(text),public.tahti_arena_state_v1(uuid),public.tahti_arena_submit_v1(uuid,text,uuid,integer,integer,boolean),public.tahti_arena_leave_v1(uuid),public.tahti_arena_rematch_v1(uuid),public.tahti_club_war_map_v1() from public,anon;
 grant execute on function public.tahti_arena_open_v1(text,text,boolean,integer),public.tahti_arena_join_v1(text),public.tahti_arena_state_v1(uuid),public.tahti_arena_submit_v1(uuid,text,uuid,integer,integer,boolean),public.tahti_arena_leave_v1(uuid),public.tahti_arena_rematch_v1(uuid),public.tahti_club_war_map_v1() to authenticated;

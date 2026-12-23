@@ -29,13 +29,15 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** The painting stays perfectly still. A touch casts a fresh arc of solid letter blocks out of the book. */
+/** The articulated royal mascot and its magic book. Low-RAM devices keep the authored artwork. */
 @Composable
 internal fun RoyalObi(height: Dp, english: Boolean) {
     var cast by remember { mutableIntStateOf(0) }
     val elapsed = remember { Animatable(0f) }
     val label = if (english) "Obi's magic book" else "Obi’nin sihirli kitabı"
     val shape = RoundedCornerShape(24.dp)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val useModel = remember { context.getSystemService(android.app.ActivityManager::class.java)?.isLowRamDevice != true }
     val glint = Color(0xFFFFD37F)
     val ink = Color(0xFF3D1C0D)
     val word = if (english) "OBI" else "OBİ"
@@ -48,7 +50,8 @@ internal fun RoyalObi(height: Dp, english: Boolean) {
         .semantics { contentDescription = label }
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,
             role = Role.Button, onClickLabel = if (english) "Cast letters" else "Harfleri uçur") { cast++ }) {
-        Image(rememberArtPainter(R.drawable.obi_royal_library, ArtCache.HERO_MAX_WIDTH_PX),
+        if (useModel) CircuitStudio(emotion=if(cast>0)"Excited"else"Idle",event=cast.toLong(),modifier=Modifier.matchParentSize())
+        else Image(rememberArtPainter(R.drawable.obi_royal_library, ArtCache.HERO_MAX_WIDTH_PX),
             null, modifier = Modifier.matchParentSize(), contentScale = ContentScale.Crop, alignment=Alignment.TopCenter)
         Canvas(Modifier.matchParentSize()) {
             val t = elapsed.value

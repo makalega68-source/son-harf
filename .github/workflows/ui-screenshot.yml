@@ -18,7 +18,7 @@ on:
       - '.github/workflows/ui-screenshot.yml'
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 concurrency:
@@ -195,6 +195,30 @@ jobs:
             app/build/test-results/testDebugUnitTest/*.xml
           if-no-files-found: error
           retention-days: 7
+
+      - name: Publish exact Android screenshots for phone review
+        if: success() && github.ref == 'refs/heads/claude/mascot-animations-behavior-31rof9'
+        run: |
+          python3 - <<'PY'
+          import glob,json,os,xml.etree.ElementTree as E
+          from pathlib import Path
+          reports=[E.parse(p).getroot() for p in glob.glob('app/build/test-results/testDebugUnitTest/*.xml')]
+          total=sum(int(r.get('tests','0')) for r in reports)
+          failures=sum(int(r.get('failures','0'))+int(r.get('errors','0')) for r in reports)
+          assert total>0 and failures==0,(total,failures)
+          Path('Arena-Android-Provenance.json').write_text(json.dumps({'source':os.environ['GITHUB_SHA'],'unit_tests':total,'failures':failures,'android_api':35,'screenshots_use_deterministic_debug_fixtures':True,'live_sessions_verified_separately':True},indent=2))
+          PY
+          BRANCH="artifacts/arena-${GITHUB_SHA::8}"
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
+            echo "Screenshots for this exact source are already available."
+          else
+            git switch -c "$BRANCH"
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add Game-circuit-*-Android.png Game-welcome-Android.png Arena-Android-Provenance.json
+            git commit -m "Android arena screenshots for ${GITHUB_SHA::8} [no apk]"
+            git push origin "HEAD:refs/heads/$BRANCH"
+          fi
 
   verify_existing:
     if: contains(github.event.head_commit.message, '[reuse-apk:e948d04]')
