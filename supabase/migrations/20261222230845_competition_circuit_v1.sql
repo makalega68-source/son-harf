@@ -378,7 +378,7 @@ begin
  if not exists(select 1 from tahti_competition.players where room_id=p_room_id and user_id=u) then raise exception 'circuit_not_participant';end if;
  select * into strict r from tahti_competition.rooms where id=p_room_id for update;
  if r.status<>'finished' then raise exception 'circuit_not_finished';end if;
- if (select count(*) from tahti_competition.players where room_id=p_room_id)<>case when r.format='clubs' then 10 else 2 end then raise exception 'circuit_rematch_unavailable';end if;
+ if (select count(*) from tahti_competition.players where room_id=p_room_id)<>(case when r.format='clubs' then 10 else 2 end) then raise exception 'circuit_rematch_unavailable';end if;
  if r.rematch_id is not null then return tahti_competition.snapshot(r.rematch_id,u);end if;
  update tahti_competition.players set rematch=true where room_id=p_room_id and user_id=u;
  if exists(select 1 from tahti_competition.players where room_id=p_room_id and not rematch) then return tahti_competition.snapshot(p_room_id,u);end if;
@@ -404,7 +404,7 @@ end $$;
 
 
 create function tahti_competition.profile_deleted() returns trigger
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $$
 declare r record;
 begin
  for r in select p.room_id,p.side,q.status,q.format from tahti_competition.players p
@@ -420,7 +420,7 @@ begin
   end if;
  end loop;
  return old;
-end $;
+end $$;
 create trigger circuit_profile_delete before delete on public.profiles
  for each row execute function tahti_competition.profile_deleted();
 revoke all on all functions in schema tahti_competition from public,anon,authenticated;

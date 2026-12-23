@@ -23,7 +23,7 @@ begin
  perform set_config('request.jwt.claim.sub',u[10]::text,true);v:=public.tahti_arena_join_v1(roomcode);
  if v->>'status'<>'playing' or jsonb_array_length(v->'players')<>10 then raise exception 'club_roster';end if;
  insert into tahti_competition.moves(room_id,user_id,round_no,phase_no,phase,word,points,request_id)
- select rid,u[i],1,1,'castles','kalem',50,gen_random_uuid()from generate_series(1,10)i;
+ select rid,u[g],1,1,'castles','kalem',50,gen_random_uuid()from generate_series(1,10)g;
  perform set_config('request.jwt.claim.sub',u[1]::text,true);perform public.tahti_arena_leave_v1(rid);
  v:=public.tahti_arena_state_v1(rid);
  if v->>'status'<>'playing' then raise exception 'single_departure_forfeits_team';end if;
@@ -37,7 +37,7 @@ begin
  for i in 1..10 loop perform set_config('request.jwt.claim.sub',u[i]::text,true);v:=public.tahti_arena_rematch_v1(rid);end loop;
  rid:=(v->>'id')::uuid;
  insert into tahti_competition.moves(room_id,user_id,round_no,phase_no,phase,word,points,request_id)
- select rid,u[i],1,1,'castles','elma',40,gen_random_uuid()from generate_series(1,10)i;
+ select rid,u[g],1,1,'castles','elma',40,gen_random_uuid()from generate_series(1,10)g;
  perform tahti_competition.finish(rid,1);v:=public.tahti_arena_state_v1(rid);
  select count(*)into n from tahti_competition.war_results where week_start=wk and club0=least(a,b)and club1=greatest(a,b);
  if n<>1 or v->>'reward_reason'<>'weekly_limit' then raise exception 'club_weekly_reward_replay';end if;
