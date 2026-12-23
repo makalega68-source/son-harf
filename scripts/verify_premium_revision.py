@@ -55,6 +55,7 @@ def verify_ai():
             break
         time.sleep(2)
     assert result is not None, "AI round did not finish after its real deadline"
+    assert not named(result, "Bu kelimeyi zaten kullandın."), "A typing error leaked into the final result"
     assert any(re.search(r"AI · Usta · [1-9]\d* kelime buldu", n.get("text", "")) for n in result), "AI never made a move"
     capture("revision-ai-result")
     tap(result, "AI İLE RÖVANŞ")
@@ -65,7 +66,7 @@ def verify_ai():
 def verify_board():
     # This debug host seeds a local Obi entitlement, never a server account or purchase.
     open_stage("premium-board")
-    nodes = await_ui("KELİME KUŞATMASI", "Maskotu gizle", "Maskot", timeout=45)
+    nodes = await_ui("KELİME KUŞATMASI", "Maskotu gizle", "Maskot", timeout=80)
     capture("revision-siege-original-obi")
     tap(nodes, "Maskotu gizle")
     hidden = await_ui("Maskotu göster", "Maskot kapalı")
@@ -106,7 +107,7 @@ def verify_board():
 if __name__ == "__main__":
     adb("logcat", "-c")
     failures = []
-    for check in (verify_ai, verify_board):
+    for check in (verify_board, verify_ai):
         try:
             check()
         except Exception as exc:

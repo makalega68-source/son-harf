@@ -27,7 +27,9 @@ def capture(name):
 def read_screen():
     path = "/sdcard/sonharf-ui.xml"
     adb("shell", "rm", "-f", path)
-    adb("shell", "uiautomator", "dump", "--compressed", path)
+    # Bound the process on the device too: an animated window can stall UiAutomator.
+    # Killing only the host adb command leaves its accessibility session attached.
+    subprocess.check_output(["adb", "shell", "timeout", "12", "uiautomator", "dump", "--compressed", path], timeout=18)
     root = ET.fromstring(adb("exec-out", "cat", path))
     Path("Mascot-arena-last.xml").write_bytes(ET.tostring(root))
     return [el.attrib for el in root.iter("node")]

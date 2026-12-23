@@ -73,12 +73,13 @@ private fun WorkshopAiLevel.label() = when (this) {
         val words = dictionary ?: return
         if (starting) return
         starting = true; notice = ""
+        val chosenLevel = level
         scope.launch {
             try {
                 val next = withContext(Dispatchers.Default) {
                     val source = KelimeAtolyesiEngine(words, language)
                     val rack = source.newRound(60).pool.joinToString("") { it.letter.toString() }
-                    WorkshopAiDuel(rack, language, words, level)
+                    WorkshopAiDuel(rack, language, words, chosenLevel)
                 }
                 startClock = SystemClock.elapsedRealtime() + 3_000L
                 startWall = System.currentTimeMillis() + 3_000L
@@ -98,7 +99,7 @@ private fun WorkshopAiLevel.label() = when (this) {
             wallNow = startWall + elapsed
             val next = current.advance(elapsed)
             view = next
-            if (next.finished) break
+            if (next.finished) { notice = ""; word = ""; break }
             delay(150)
         }
     }
@@ -111,7 +112,7 @@ private fun WorkshopAiLevel.label() = when (this) {
                     fontWeight = FontWeight.Black, fontSize = 15.sp)
                 val count = view?.rivalWordCount ?: 0
                 Text(if (duel == null) sh("Bilgisayara karşı Akıl Savaşı", "Battle of Wits against the computer")
-                    else sh("AI · ${level.label()} · $count kelime buldu", "AI · ${level.label()} · $count words found"),
+                    else sh("AI · ${duel?.level?.label()} · $count kelime buldu", "AI · ${duel?.level?.label()} · $count words found"),
                     color = Color(0xFFB8CFD5), fontSize = 11.sp)
             }
             Icon(Icons.Rounded.SmartToy, null, tint = CircuitBlue)
@@ -129,7 +130,7 @@ private fun WorkshopAiLevel.label() = when (this) {
                     color = Color(0xFFBED1D7), textAlign = TextAlign.Center, fontSize = 14.sp, lineHeight = 21.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     WorkshopAiLevel.entries.forEach { choice ->
-                        FilterChip(selected = level == choice, onClick = { level = choice },
+                        FilterChip(selected = level == choice, onClick = { level = choice }, enabled = !starting,
                             label = { Text(choice.label(), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
                             modifier = Modifier.weight(1f),
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CircuitGold,
@@ -162,7 +163,7 @@ private fun WorkshopAiLevel.label() = when (this) {
                             SonHarfSoundFx.wordAccepted()
                         } else notice = when (rejected) {
                             WorkshopAiReject.NOT_STARTED -> sh("Ortak başlangıcı bekle.", "Wait for the shared start.")
-                            WorkshopAiReject.ROUND_OVER -> sh("Süre doldu.", "Time is up.")
+                            WorkshopAiReject.ROUND_OVER -> ""
                             WorkshopAiReject.TOO_SHORT -> sh("En az 3 harfli kelime kur.", "Build a word of at least 3 letters.")
                             WorkshopAiReject.LETTERS -> sh("Yalnız raftaki harfleri verilen sayıda kullan.", "Use only the available rack letters and counts.")
                             WorkshopAiReject.DICTIONARY -> sh("Kelime oyun sözlüğünde bulunamadı.", "Word not found in the game dictionary.")
