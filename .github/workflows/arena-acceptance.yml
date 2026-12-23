@@ -1,8 +1,8 @@
 name: Arena Server Acceptance
 on:
   push:
-    branches: [claude/mascot-animations-behavior-31rof9]
-    paths: ['supabase/migrations/**', 'supabase/tests/circuit*', 'supabase/tests/competition_circuit*', '.github/workflows/arena-acceptance.yml', 'scripts/verify_circuit_live.py']
+    branches: [claude/mascot-animations-behavior-31rof9, work/arena-queue-7b3e0458]
+    paths: ['supabase/migrations/**', 'supabase/tests/circuit*', 'supabase/tests/competition_circuit*', '.github/workflows/arena-acceptance.yml', 'scripts/verify_circuit_live.py', 'supabase/tests/competition_circuit_concurrency.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,10 +28,14 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          files=['supabase/tests/circuit_ci_fixture.sql','supabase/migrations/20261223044921_competition_circuit_v1.sql','supabase/tests/competition_circuit_regression.sql','supabase/tests/competition_circuit_clubs_ci.sql']
+          files=['supabase/tests/circuit_ci_fixture.sql','supabase/migrations/20261223044921_competition_circuit_v1.sql','supabase/tests/competition_circuit_queue_proposal.sql','supabase/tests/competition_circuit_regression.sql','supabase/tests/competition_circuit_clubs_ci.sql']
           Path('/tmp/circuit.sql').write_text('\n'.join(Path(p).read_text() for p in files)+'\nrollback;\n')
           PY
           docker exec -i "$CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d circuit < /tmp/circuit.sql
+      - name: Test simultaneous public matchmaking in the isolated service
+        env:
+          CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: python3 -u supabase/tests/competition_circuit_concurrency.py
 
   live-sessions:
     needs: sql-check
