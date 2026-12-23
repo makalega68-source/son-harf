@@ -34,8 +34,9 @@ def verify_ai():
                       and not Counter(tr_lower(w.strip())) - available}, key=lambda w: (len(w), w))
     assert choices, rack
     word = tr_upper(choices[0])
-    # UiAutomator dumps may finish before the shared three-second countdown.
-    time.sleep(max(0, 4 - (time.monotonic() - started)))
+    # Rack generation happens before the countdown. Wait for the actual playable state,
+    # rather than timing from the setup-button tap (slow devices need longer to prepare).
+    nodes = await_ui("Kelimeler süre bitene kadar gizli.", "KELİMENİ KUR", "GÖNDER", timeout=25)
     typed = spell(nodes, word)
     tap(typed, "GÖNDER")
     accepted = await_ui("Kelime kabul edildi", "KELİMENİ KUR")
@@ -45,7 +46,7 @@ def verify_ai():
     tap(spell(accepted, word), "GÖNDER")
     await_ui("Bu kelimeyi zaten kullandın.")
     # Let the actual production 60-second timer finish; do not inject a final score.
-    deadline = started + 87
+    deadline = started + 100
     result = None
     while time.monotonic() < deadline:
         nodes = await_ui("ATÖLYE · AI RAKİP", timeout=15)
@@ -54,6 +55,7 @@ def verify_ai():
             break
         time.sleep(2)
     assert result is not None, "AI round did not finish after its real deadline"
+    assert not named(result, "Bu kelimeyi zaten kullandın."), "A typing error leaked into the final result"
     assert any(re.search(r"AI · Usta · [1-9]\d* kelime buldu", n.get("text", "")) for n in result), "AI never made a move"
     capture("revision-ai-result")
     tap(result, "AI İLE RÖVANŞ")
@@ -64,7 +66,8 @@ def verify_ai():
 def verify_board():
     # This debug host seeds a local Obi entitlement, never a server account or purchase.
     open_stage("premium-board")
-    nodes = await_ui("KELİME KUŞATMASI", "Maskotu gizle", "Maskot", timeout=45)
+    time.sleep(3)
+    nodes = await_ui("KELİME KUŞATMASI", "Maskotu gizle", "Maskot", timeout=80)
     capture("revision-siege-original-obi")
     tap(nodes, "Maskotu gizle")
     hidden = await_ui("Maskotu göster", "Maskot kapalı")
@@ -104,8 +107,15 @@ def verify_board():
 
 if __name__ == "__main__":
     adb("logcat", "-c")
-    verify_ai()
-    verify_board()
+    failures = []
+    for check in (verify_board, verify_ai):
+        try:
+            check()
+        except Exception as exc:
+            capture("revision-" + check.__name__ + "-failure")
+            failures.append((check.__name__, repr(exc)))
+            print("FAIL:", check.__name__, repr(exc), flush=True)
     runtime = adb("logcat", "-d", "-s", "AndroidRuntime:E", "ObiGlass:W")
     Path("Game-revision-runtime.log").write_bytes(runtime)
     assert b"FATAL EXCEPTION" not in runtime and b"compatible orb material" not in runtime, runtime
+    assert not failures, failures

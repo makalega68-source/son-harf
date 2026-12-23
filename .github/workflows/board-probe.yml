@@ -1,0 +1,52 @@
+name: Isolated board diagnostic
+on:
+  push:
+    branches: ['validation/board-880acc7']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  board:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: ceviz-fildisi-android-teslim
+          run-id: 51315677950
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: board-source
+      - name: Check exact board APK source
+        run: |
+          git diff --exit-code 57f9cd04d73edadff2c02d82f74358d194b5c1be HEAD -- app build.gradle.kts settings.gradle.kts gradle.properties gradle
+          (cd board-source && sha256sum -c Kelime-Tahti-Guncel.sha256)
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Exercise production board controls
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          cores: 2
+          ram-size: 3072M
+          disable-animations: false
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: |
+            adb wait-for-device
+            adb install -r -t board-source/Kelime-Tahti-Guncel.apk
+            adb shell settings put global hide_error_dialogs 1
+            PYTHONPATH=scripts python3 -c 'from verify_premium_revision import verify_board; verify_board()'
+      - name: Save Android diagnostic frames
+        if: always()
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for image in Game-revision-*-Android.png Game-failure-Android.png; do [ ! -f "$image" ] || git add -- "$image"; done
+          if ! git diff --cached --quiet; then git commit -m 'Board diagnostic frames [skip ci]'; git push origin HEAD:refs/heads/validation/board-880acc7; fi
