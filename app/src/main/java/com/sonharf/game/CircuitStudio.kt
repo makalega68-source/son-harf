@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.sonharf.game.data.CircuitCastle
@@ -21,13 +22,13 @@ import io.github.sceneview.SceneView
 import io.github.sceneview.SurfaceType
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
-import io.github.sceneview.math.Rotation
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberFillLightNode
 import io.github.sceneview.rememberMainLightNode
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
+import io.github.sceneview.rememberScene
 import io.github.sceneview.rememberView
 import kotlin.math.sin
 
@@ -50,7 +51,8 @@ internal fun CircuitStudio(
         manager?.isLowRamDevice == true || (manager?.deviceConfigurationInfo?.reqGlEsVersion ?: 0) < 0x30000
     }
     val foreground = rememberAppForeground()
-    Box(modifier.background(Brush.radialGradient(listOf(Color(0xFF18495A), CircuitInk)))
+    var aspect by remember { mutableFloatStateOf(1f) }
+    Box(modifier.onSizeChanged { aspect=it.width.toFloat()/it.height.coerceAtLeast(1) }.background(Brush.radialGradient(listOf(Color(0xFF18495A), CircuitInk)))
         .semantics { contentDescription = when(asset) {
             "castles" -> sh("Üç boyutlu üç kale savaş alanı", "Three-dimensional three-castle battlefield")
             "press" -> sh("Üç boyutlu mekanik harf presi", "Three-dimensional mechanical letter press")
@@ -60,16 +62,13 @@ internal fun CircuitStudio(
         if (lowRam) {
             if (asset == "obi") Image(rememberArtPainter(R.drawable.obi_royal_library, ArtCache.HERO_MAX_WIDTH_PX), null, Modifier.fillMaxSize())
             else CircuitCompatibleStage(asset, castles)
-        } else CircuitLiveModel(asset, emotion, event, castles)
+        } else CircuitLiveModel(asset, emotion, event, castles, aspect.coerceAtLeast(.2f))
     }
 }
 
-@Composable private fun CircuitLiveModel(asset: String, emotion: String, event: Long, castles: List<CircuitCastle>) {
+@Composable private fun CircuitLiveModel(asset: String, emotion: String, event: Long, castles: List<CircuitCastle>, aspect: Float) {
     val engine = rememberEngine()
     val loader = rememberModelLoader(engine)
-    // Fit the loaded geometry against the actual viewport and lens projection.
-    // SceneView 4.31 waits for non-empty bounds and adds a margin on both axes.
-    val camera = rememberCameraNode(engine)
     val view = rememberView(engine)
     remember(view) {
         view.ambientOcclusionOptions = view.ambientOcclusionOptions.apply { enabled = false }
@@ -79,18 +78,44 @@ internal fun CircuitStudio(
         view.setShadowingEnabled(false)
     }
     val model = rememberModelInstance(loader, "models/circuit/$asset.glb") ?: return
+    val scene = rememberScene(engine)
+    val entities = remember(model) { model.entities }
+    // Keep the authored glTF hierarchy and non-uniform mesh scales intact.
+    // The scene owns renderable membership; the loader owns the asset's buffers.
+    DisposableEffect(scene, model) {
+        scene.addEntities(entities)
+        onDispose { scene.removeEntities(entities) }
+    }
+    val camera = rememberCameraNode(engine) { focalLength=28.0 }
+    val framing = remember(model, aspect, emotion=="Win") {
+        val bounds=model.asset.boundingBox
+        val center=bounds.center
+        val half=bounds.halfExtent
+        val extraTop=if(asset=="obi" && emotion=="Win") .85f else .15f
+        // Filament's 28 mm lens uses a 24 mm vertical sensor. Include depth so even
+        // the nearest corner fits; the coronation has its own authored motion envelope.
+        val distance=(maxOf(half[1]+extraTop*.5f,half[0]/aspect)*(28f/12f)+half[2])*1.18f
+        floatArrayOf(center[0],center[1]+extraTop*.5f,center[2],distance.coerceAtLeast(1f))
+    }
+    LaunchedEffect(model, aspect) {
+        if(BuildConfig.DEBUG) {
+            val bounds=model.asset.boundingBox
+            android.util.Log.i("CircuitScene","asset="+asset+" center="+bounds.center.contentToString()+
+                " half="+bounds.halfExtent.contentToString()+" camera="+framing.contentToString())
+        }
+    }
     val rig = remember(model) { CircuitCastleRig(engine, model.asset) }
     val face = remember(model) { CircuitObiRig(engine, model.asset) }
     val state = rememberUpdatedState(Triple(emotion, event, castles))
-    var node by remember(model) { mutableStateOf<io.github.sceneview.node.ModelNode?>(null) }
     val clock = remember(model) { longArrayOf(Long.MIN_VALUE, 0L) }
     val clips = remember(model) { (0 until model.animator.animationCount).associateBy { model.animator.getAnimationName(it) } }
     val light = rememberMainLightNode(engine) { intensity = 22_000f; lightDirection = Direction(-.5f, -.8f, -.6f) }
     val fill = rememberFillLightNode(engine) { intensity = 10_000f; lightDirection = Direction(.7f, -.25f, .55f) }
     SceneView(
-        modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = loader, view = view,
+        modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = loader, view = view, scene = scene,
         isOpaque = false, surfaceType = SurfaceType.TextureSurface, cameraManipulator = null,
-        mainLightNode = light, fillLightNode = fill, cameraNode = camera, autoFitContent = true,
+        mainLightNode = light, fillLightNode = fill, cameraNode = camera,
+        autoCenterContent = false, autoFitContent = false,
         onFrame = { frame ->
             val (mood, key, forts) = state.value
             if (clock[0] != key) { clock[0] = key; clock[1] = frame }
@@ -105,15 +130,11 @@ internal fun CircuitStudio(
             }
             if (asset == "castles") rig.apply(forts, frame)
             if (asset == "obi") face.express(elapsed, mood)
-            // Gentle parallax and a short impact response; never an endless screen shake.
-            node?.rotation = Rotation(x = if (asset == "castles") 9f else 0f,
-                y = sin(elapsed * .45f) * (if (asset == "obi") 5f else 2f))
+            camera.position=Position(framing[0]+sin(elapsed*.45f)*framing[3]*.012f,
+                framing[1],framing[2]+framing[3])
+            camera.lookAt(Position(framing[0],framing[1],framing[2]))
         },
-    ) {
-        ModelNode(modelInstance = model, scaleToUnits = if (asset == "obi") 2.15f else 3.1f,
-            centerOrigin = Position(0f, 0f, 0f), position = Position(0f, 0f, 0f),
-            autoAnimate = false, animationName = null, apply = { node = this })
-    }
+    )
 }
 
 private class CircuitCastleRig(engine: Engine, asset: FilamentAsset) {

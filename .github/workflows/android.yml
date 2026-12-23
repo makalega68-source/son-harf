@@ -269,6 +269,28 @@ jobs:
           gh release view final-test >/dev/null 2>&1 || gh release create final-test --title "Son Harf Final Test" --notes "Son Harf Android final test build."
           gh release upload final-test SonHarf-Final-Test.apk --clobber
 
+      - name: Require Android UI acceptance before updating phone downloads
+        if: success() && env.NO_APK != 'true' && ((github.event_name == 'push' && github.ref == 'refs/heads/claude/mascot-animations-behavior-31rof9') || (github.event_name == 'pull_request' && github.head_ref == 'claude/mascot-animations-behavior-31rof9'))
+        timeout-minutes: 20
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ARENA_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          for attempt in $(seq 1 120); do
+            RESULT=$(gh run list --workflow ui-screenshot.yml --event push --commit "$ARENA_SOURCE_SHA" --limit 1 --json status,conclusion --jq '.[0] | .status + " " + (.conclusion // "")')
+            if [ "$RESULT" = "completed success" ]; then
+              echo "Android UI acceptance passed for $ARENA_SOURCE_SHA"
+              exit 0
+            fi
+            case "$RESULT" in
+              completed*) echo "::error::Android UI acceptance failed for $ARENA_SOURCE_SHA; phone downloads were not replaced."; exit 1 ;;
+            esac
+            echo "Waiting for Android UI acceptance ($attempt/120)."
+            sleep 10
+          done
+          echo "::error::Android UI acceptance did not finish; phone downloads were not replaced."
+          exit 1
+
       # Phones cannot always open GitHub's artifact ZIPs: the branch's test APK is also published
       # as a plain .apk download on a pre-release.
       - name: Publish branch test APK as a direct download

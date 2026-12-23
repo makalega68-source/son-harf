@@ -99,9 +99,11 @@ def main():
     capture("circuit-defense")
     open_stage("circuit-final")
     await_ui("SON 10 SANİYE", "HEDEF K", "GÖNDER")
+    wait_model("Obi üç boyutlu maskot", "final")
     capture("circuit-final")
     open_stage("circuit-result")
     await_ui("ZAFER!", "RÖVANŞ VER", "Arena merkezine dön")
+    wait_model("Obi üç boyutlu maskot", "result")
     capture("circuit-result")
     open_stage("circuit-obi")
     buttons=await_ui("Kutla", "Üzül", "Şaşır", "Heyecanlan", timeout=45)
@@ -111,7 +113,7 @@ def main():
         tap(buttons,label)
         time.sleep(.25)
         capture("circuit-obi-"+name)
-    log=adb("logcat", "-d", "-s", "AndroidRuntime:E", "Filament:E")
+    log=adb("logcat", "-d", "-s", "AndroidRuntime:E", "Filament:E", "CircuitScene:I")
     Path("Game-circuit-runtime.log").write_bytes(log)
     assert b"FATAL EXCEPTION" not in log, log
     assert not MODEL_ERRORS, MODEL_ERRORS
