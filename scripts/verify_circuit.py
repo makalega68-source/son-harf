@@ -10,7 +10,7 @@ from verify_son_harf import adb, await_ui, tap, spell, capture
 def open_stage(name):
     # Give Filament a lifecycle stop before releasing the GL surface.
     adb("shell", "input", "keyevent", "3")
-    time.sleep(.5)
+    time.sleep(3)
     adb("shell", "am", "force-stop", "com.sonharf.game")
     adb("shell", "am", "start", "-W", "-n", "com.sonharf.game/.UiScreenshotActivity",
         "--es", "game_stage", name)
@@ -66,11 +66,11 @@ def wait_model(label, scene):
                 if x<left+12 or x>right-12 or y<top+12 or y>bottom-12:
                     edge_total+=1;edge_bright+=visible
         if total and bright/total>.012 and edge_bright/max(1,edge_total)<.15:
-            print("PASS: visible, framed 3D geometry: "+label,flush=True)
+            print("PASS: visible, framed scene: "+label,flush=True)
             return
         time.sleep(.4)
     capture("circuit-"+scene+"-model-failure")
-    MODEL_ERRORS.append("3D model missing or clipped: "+label)
+    MODEL_ERRORS.append("Scene missing or clipped: "+label)
     print("FAIL: "+MODEL_ERRORS[-1],flush=True)
 
 
@@ -99,15 +99,15 @@ def main():
     capture("circuit-defense")
     open_stage("circuit-final")
     await_ui("SON 10 SANİYE", "HEDEF K", "GÖNDER")
-    wait_model("Obi üç boyutlu maskot", "final")
+    wait_model("Orijinal Obi", "final")
     capture("circuit-final")
     open_stage("circuit-result")
     await_ui("ZAFER!", "RÖVANŞ VER", "Arena merkezine dön")
-    wait_model("Obi üç boyutlu maskot", "result")
+    wait_model("Orijinal Obi", "result")
     capture("circuit-result")
     open_stage("circuit-obi")
     buttons=await_ui("Kutla", "Üzül", "Şaşır", "Heyecanlan", timeout=45)
-    wait_model("Obi üç boyutlu maskot", "obi")
+    wait_model("Orijinal Obi", "obi")
     capture("circuit-obi")
     for label,name in [("Kutla","win"),("Üzül","lose"),("Şaşır","surprise"),("Heyecanlan","excited")]:
         tap(buttons,label)
@@ -117,7 +117,7 @@ def main():
     Path("Game-circuit-runtime.log").write_bytes(log)
     assert b"FATAL EXCEPTION" not in log, log
     assert not MODEL_ERRORS, MODEL_ERRORS
-    print("PASS: production 3D rigs, seven letters, keyboard, press, castle selection, attack, repair, final and results")
+    print("PASS: original Obi, production 3D scenery, seven letters, keyboard, press, castle selection, attack, repair, final and results")
 
 
 if __name__=="__main__":

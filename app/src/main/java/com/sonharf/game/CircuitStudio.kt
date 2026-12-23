@@ -2,7 +2,6 @@ package com.sonharf.game
 
 import android.app.ActivityManager
 import android.content.Context
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,7 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -37,8 +35,8 @@ internal val CircuitGold = Color(0xFFF3CC80)
 internal val CircuitBlue = Color(0xFF67E2EB)
 internal val CircuitRed = Color(0xFFFF9A82)
 
-/** One lightweight real 3D scene at a time. Clips animate eyes, mouth, hands and body.
- * Low-RAM devices retain the established compatible mascot. No gameplay depends on a renderer.
+/** The original articulated Obi rig; lightweight 3D scenery for castles and the letter press.
+ * No gameplay depends on a renderer. Character identity comes from the authored mascot art.
  */
 @Composable
 internal fun CircuitStudio(
@@ -56,13 +54,12 @@ internal fun CircuitStudio(
         .semantics { contentDescription = when(asset) {
             "castles" -> sh("Üç boyutlu üç kale savaş alanı", "Three-dimensional three-castle battlefield")
             "press" -> sh("Üç boyutlu mekanik harf presi", "Three-dimensional mechanical letter press")
-            else -> sh("Obi üç boyutlu maskot", "Obi three-dimensional mascot")
+            else -> sh("Orijinal Obi", "Original Obi")
         } }) {
         if (!foreground) return@Box
-        if (lowRam) {
-            if (asset == "obi") Image(rememberArtPainter(R.drawable.obi_royal_library, ArtCache.HERO_MAX_WIDTH_PX), null, Modifier.fillMaxSize())
-            else CircuitCompatibleStage(asset, castles)
-        } else CircuitLiveModel(asset, emotion, event, castles, aspect.coerceAtLeast(.2f))
+        if (asset == "obi") OriginalObi(emotion, event, Modifier.fillMaxSize())
+        else if (lowRam) CircuitCompatibleStage(asset, castles)
+        else CircuitLiveModel(asset, emotion, event, castles, aspect.coerceAtLeast(.2f))
     }
 }
 
@@ -87,11 +84,11 @@ internal fun CircuitStudio(
         onDispose { scene.removeEntities(entities) }
     }
     val camera = rememberCameraNode(engine) { focalLength=28.0 }
-    val framing = remember(model, aspect, emotion=="Win") {
+    val framing = remember(model, aspect) {
         val bounds=model.asset.boundingBox
         val center=bounds.center
         val half=bounds.halfExtent
-        val extraTop=if(asset=="obi" && emotion=="Win") .85f else .15f
+        val extraTop=.15f
         // Filament's 28 mm lens uses a 24 mm vertical sensor. Include depth so even
         // the nearest corner fits; the coronation has its own authored motion envelope.
         val distance=(maxOf(half[1]+extraTop*.5f,half[0]/aspect)*(28f/12f)+half[2])*1.18f
@@ -105,7 +102,6 @@ internal fun CircuitStudio(
         }
     }
     val rig = remember(model) { CircuitCastleRig(engine, model.asset) }
-    val face = remember(model) { CircuitObiRig(engine, model.asset) }
     val state = rememberUpdatedState(Triple(emotion, event, castles))
     val clock = remember(model) { longArrayOf(Long.MIN_VALUE, 0L) }
     val clips = remember(model) { (0 until model.animator.animationCount).associateBy { model.animator.getAnimationName(it) } }
@@ -122,14 +118,12 @@ internal fun CircuitStudio(
             val elapsed = ((frame - clock[1]) / 1_000_000_000.0).toFloat().coerceAtLeast(0f)
             val chosen = clips[mood]?.takeIf { mood == "Idle" || elapsed <= model.animator.getAnimationDuration(it) }
                 ?: clips["Idle"]
-            face.restore()
             chosen?.let { index ->
                 val duration = model.animator.getAnimationDuration(index).coerceAtLeast(.001f)
                 model.animator.applyAnimation(index, elapsed % duration)
                 model.animator.updateBoneMatrices()
             }
             if (asset == "castles") rig.apply(forts, frame)
-            if (asset == "obi") face.express(elapsed, mood)
             camera.position=Position(framing[0]+sin(elapsed*.45f)*framing[3]*.012f,
                 framing[1],framing[2]+framing[3])
             camera.lookAt(Position(framing[0],framing[1],framing[2]))
@@ -196,30 +190,6 @@ private class CircuitCastleRig(engine: Engine, asset: FilamentAsset) {
                 androidx.compose.ui.geometry.Size(size.width*.68f,size.height*.15f), androidx.compose.ui.geometry.CornerRadius(8f))
             drawLine(CircuitBlue, androidx.compose.ui.geometry.Offset(size.width*.23f,size.height*.45f), androidx.compose.ui.geometry.Offset(size.width*.23f,size.height*.78f),9f)
             drawLine(CircuitBlue, androidx.compose.ui.geometry.Offset(size.width*.77f,size.height*.45f), androidx.compose.ui.geometry.Offset(size.width*.77f,size.height*.78f),9f)
-        }
-    }
-}
-
-/** Small rigid facial rig, layered after the authored clips without accumulating transforms. */
-private class CircuitObiRig(engine: Engine, asset: FilamentAsset) {
-    private val tm=engine.transformManager
-    private val nodes=listOf("Eye-1","Eye1","Brow-1","Brow1","Crown").mapNotNull { name ->
-        val entity=asset.getFirstEntityByName(name)
-        if(entity==0)null else name to entity
-    }.toMap()
-    private val rest=nodes.mapValues { (_,entity)->tm.getTransform(tm.getInstance(entity),FloatArray(16)) }
-    private val matrix=FloatArray(16)
-    fun restore() { rest.forEach { (name,pose)->tm.setTransform(tm.getInstance(nodes.getValue(name)),pose) } }
-    fun express(time:Float,mood:String) {
-        nodes.forEach { (name,entity) ->
-            val id=tm.getInstance(entity)
-            tm.getTransform(id,matrix)
-            when {
-                name.startsWith("Eye") -> { matrix[12] += sin(time*.9f)*.014f;matrix[13] += sin(time*1.3f)*.005f }
-                name.startsWith("Brow") && mood=="Surprise" -> matrix[13] += .045f
-                name=="Crown" && mood=="Win" -> matrix[13] += .65f*(1f-time/.85f).coerceIn(0f,1f)
-            }
-            tm.setTransform(id,matrix)
         }
     }
 }

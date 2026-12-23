@@ -13,6 +13,8 @@ def adb(*args):
 
 
 def stage(name):
+    adb("shell", "input", "keyevent", "3")
+    time.sleep(3)
     adb("shell", "am", "force-stop", PACKAGE)
     adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.UiScreenshotActivity", "--es", "game_stage", name)
     time.sleep(3)
@@ -130,9 +132,11 @@ def verify_entry():
     capture("google-check")
 
 
-def open_room(label):
+def open_room(label, theme="home-dark"):
+    adb("shell", "input", "keyevent", "3")
+    time.sleep(3)
     adb("shell", "am", "force-stop", PACKAGE)
-    adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.UiScreenshotActivity", "--es", "review_stage", "home-dark")
+    adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.UiScreenshotActivity", "--es", "review_stage", theme)
     time.sleep(3)
     home = await_ui("Yeni Oyun", "Oyunlarım")
     if label == "Kelime Kuşatması":

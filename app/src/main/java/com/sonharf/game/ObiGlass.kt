@@ -140,6 +140,10 @@ half4 main(float2 coord) {
     float3 pigment = mix(float3(0.24,0.10,0.68),float3(0.06,0.87,1.0),
                           smoothstep(-0.15,0.69,ip.y));
     float3 iris = float3(0.035,0.025,0.145) + pigment * bell(d-0.70,0.25);
+    // Fine radial iris fibres live below the clear cornea; retain Obi's original blue/violet ink.
+    float angle = atan(ip.y,ip.x);
+    float fibres = 0.5 + 0.5*sin(angle*67.0 + sin(angle*19.0)*1.7 + d*35.0);
+    iris += pigment*0.105*fibres*bell(d-0.73,0.18);
     iris += float3(0.71,0.32,0.99)*bell(d-0.79,0.085)*max(0.0,ip.y);
     iris = mix(iris,float3(0.018,0.014,0.087),1.0-smoothstep(0.49,0.58,d));
     iris = mix(iris,float3(0.037,0.021,0.20),smoothstep(0.87,0.99,d));

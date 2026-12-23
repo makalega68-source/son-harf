@@ -109,10 +109,23 @@ internal fun AtelierLobby(
     onDaily: () -> Unit,
     onPractice: () -> Unit,
     onClaim: () -> Unit,
+    onAi: () -> Unit = {},
     tournament: @Composable () -> Unit = {},
     leaderboard: @Composable () -> Unit = {},
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        DuelAction(onAi, color = CompUi.Night,
+            modifier = Modifier.fillMaxWidth().height(65.dp), enabled = !starting) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.SmartToy, null, Modifier.size(27.dp), tint = Color(0xFFF2D391))
+                Spacer(Modifier.width(10.dp))
+                Column {
+                    Text(sh("AI İLE OYNA", "PLAY AI"), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black)
+                    Text(sh("Akıl Savaşı · Aynı 7 harf · 60 saniye", "Battle of Wits · Same 7 letters · 60 seconds"),
+                        color = Color.White.copy(.86f), fontSize = 11.sp)
+                }
+            }
+        }
         // Last week's reward first: it is the one thing waiting for the player.
         if (reward != null && reward.reward > 0 && !reward.claimed) {
             Row(

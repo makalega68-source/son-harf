@@ -39,6 +39,18 @@ class UiScreenshotActivity : ComponentActivity() {
         }
         SonHarfUiState.language = "tr"
         SonHarfCosmetics.restore(this)
+        // Local synthetic entitlement only in this debug host. No purchase or server call.
+        if (intent.getStringExtra("game_stage") == "premium-board") {
+            getSharedPreferences("word_siege_mascot_ownership", MODE_PRIVATE).edit()
+                .putStringSet("owned", setOf(WordSiegeMascotSkin.ORB.productId)).commit()
+            WordSiegeMascotBond(this).skinChoice = WordSiegeMascotSkin.ORB
+            SonHarfCosmetics.gameThemeId = null
+            WordSiegeBoardSkins.select(this, null)
+        }
+        if (intent.getBooleanExtra("clear_qa_mascot", false)) {
+            getSharedPreferences("word_siege_mascot_ownership", MODE_PRIVATE).edit().clear().commit()
+        }
+        WordSiegeMascotOwnership.restore(this)
         TickerMotion.enabled = false
         MascotWelcomeTourGate.enabled = false
         if (intent.getStringExtra("review_stage") == "mascot-drag" && intent.getBooleanExtra("reset_mascot_position", false)) {
@@ -109,6 +121,8 @@ private fun WalnutIvoryScreenshotFixture() {
  val me=ProfileDto("preview-1","Ümit",gender="erkek",rating=617)
  when(stage) {
   "circuit-mind", "circuit-castles", "circuit-final", "circuit-result", "circuit-obi" -> CircuitReview(stage)
+  "workshop-ai" -> WorkshopAiScreen(onBack = {})
+  "premium-board" -> PremiumSiegeReview()
   "fallback"->FallbackRuntimeFixture()
   "entry" -> EntryReview()
   "google-return" -> GoogleReturnReview()
@@ -121,6 +135,7 @@ private fun WalnutIvoryScreenshotFixture() {
           DuelReview(expert=false, compact=true)
       }
   }
+
   "critical" -> DuelReview(expert=true, critical=true)
   "obi-materials" -> ObiMaterialsReview()
   "obi" -> androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Color(0xFF0C2737))) { ObiShowcase("tr") {} }
@@ -137,6 +152,21 @@ private fun WalnutIvoryScreenshotFixture() {
  }
 }
 
+
+/** Production live-board layout with synthetic profiles and no mutable backend connection. */
+@Composable private fun PremiumSiegeReview() {
+    val board = List(225) { WordSiegeCellDto(bonus = WordSiegeBoardSpec.bonusAt(it)) }.toMutableList().apply {
+        "KALEM".forEachIndexed { i, c -> this[110 + i] = WordSiegeCellDto(letter = c.toString(), owner = 1) }
+        "ARMA".forEachIndexed { i, c -> this[95 + i * 15] = WordSiegeCellDto(letter = c.toString(), owner = 2) }
+    }
+    val game = WordSiegeGameDto("00000000-0000-0000-0000-000000000321", "preview-1", "preview-2",
+        status = "playing", currentPlayerId = "preview-1", board = board, playerOneRack = "KALEMİR",
+        playerOneWordScore = 24, playerOneAreaScore = 5, playerTwoWordScore = 20, playerTwoAreaScore = 8,
+        bag = "A".repeat(78))
+    WordSiegePanMatch(game, "preview-1", mapOf("preview-1" to ProfileDto("preview-1", "Ümit"),
+        "preview-2" to ProfileDto("preview-2", "Selin")), emptyList(), emptyMap(), null, false, null,
+        {}, {}, {}, {}, {}, {}, {}, {}, {})
+}
 
 /** Real production fallback timer; only rival arrival is seeded at 32 seconds. No account writes. */
 @Composable private fun FallbackRuntimeFixture() {

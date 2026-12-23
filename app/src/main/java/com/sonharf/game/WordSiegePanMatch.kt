@@ -715,7 +715,7 @@ private fun PanSiegeBoard(
     // Two-finger pinch sets the zoom freely between "whole framed board" and the close view; there is
     // no double-tap toggle any more. FIT from the parent means "start zoomed out".
     // The classic light board is the default; a bought skin replaces it; Walnut/Black themes keep their own.
-    val boardSkin = WordSiegeBoardSkins.active
+    val boardSkin = WordSiegeBoardSkins.presentation
     var userScale by remember(gameId) { mutableStateOf<Float?>(null) }
     val fitScale = remember(viewport, boardPx, boardSkin) {
         wordSiegeSkinnedFitScale(viewport.width.toFloat(), viewport.height.toFloat(), boardPx, boardSkin)
@@ -1064,7 +1064,7 @@ private fun PanSiegeBoard(
             // visit changes, so it is not rebuilt on every frame of a zoom.
             Box(Modifier.matchParentSize()) {
                 // Tapping the mascot sends it flying to another perch.
-                WordSiegeMascotCompanion(
+                if (WordSiegeBoardCompanionPreference.visible) WordSiegeMascotCompanion(
                     anchors = WordSiegeBoardMascotPerches,
                     mascotSize = 76.dp,
                     moveId = lastMove?.id,

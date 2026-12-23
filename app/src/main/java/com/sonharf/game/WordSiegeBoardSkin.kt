@@ -7,6 +7,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -35,7 +37,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 
 /**
- * Word Siege board looks sold as cosmetic products. Without one the classic light board is used.
+ * Word Siege board looks; Stone Keep is free, the other slabs are cosmetic products.
  * A skin is a tabletop slab drawn in code (so it stays sharp at every zoom): a bevelled rim with a
  * metal inlay line and corner studs, a recessed field, and the stone grain of the skin on empty
  * cells. Letters, bonus marks, territory colours and tap targets stay on the same grid.
@@ -108,11 +110,14 @@ internal object WordSiegeBoardSkins {
     }
 
     /**
-     * The board look in play: a bought skin the player chose; otherwise null, the classic light
-     * board (or the Walnut & Ivory board when that theme is on).
+     * The explicit bought board selection. Null keeps the free presentation or active theme.
      */
     val active: WordSiegeBoardSkin?
         get() = WordSiegeBoardSkin.fromId(selectedId)
+
+    /** A refined free classic board; equipping a bought board or theme still takes precedence. */
+    val presentation: WordSiegeBoardSkin?
+        get() = active ?: if (WordSiegeWalnutIvory.enabled) null else WordSiegeBoardSkin.STONE_KEEP
 }
 
 /** Stone texture for empty cells, provided once per board so cells do not decode it 225 times. */
@@ -160,6 +165,16 @@ internal fun clampWordSiegeSkinnedPan(
 internal fun WordSiegeSkinnedBoard(
     skin: WordSiegeBoardSkin?,
     modifier: Modifier = Modifier,
+    content: @Composable BoxScope.(viewportModifier: Modifier) -> Unit,
+) {
+    Column(modifier.background(WordSiegeGameUi.Surface)) {
+        WordSiegeBoardCompanionControl()
+        WordSiegeBoardSurface(skin, Modifier.fillMaxWidth().weight(1f), content)
+    }
+}
+
+@Composable private fun WordSiegeBoardSurface(
+    skin: WordSiegeBoardSkin?, modifier: Modifier,
     content: @Composable BoxScope.(viewportModifier: Modifier) -> Unit,
 ) {
     if (skin == null) {

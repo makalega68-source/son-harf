@@ -143,6 +143,11 @@ private fun atelierTaskText(task: AtelierTask, language: String): String = when 
 
 @Composable
 internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
+    var aiPractice by remember { mutableStateOf(false) }
+    if (aiPractice) {
+        WorkshopAiScreen(onBack = { aiPractice = false })
+        return
+    }
     val context = LocalContext.current
     val language = SharedDictionaryService.canonicalLanguage(SonHarfUiState.language)
     val scope = rememberCoroutineScope()
@@ -644,6 +649,7 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
                     onWeekly = { weeklyBoard = it },
                     onDaily = { startDaily() },
                     onPractice = { if (engine != null) startPractice() },
+                    onAi = { aiPractice = true },
                     onClaim = { claimReward() },
                     tournament = {
                         if (tournament == null) {

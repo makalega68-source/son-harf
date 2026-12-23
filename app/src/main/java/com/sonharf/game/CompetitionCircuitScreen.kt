@@ -110,6 +110,11 @@ private fun circuitError(error: Throwable): String {
 }
 
 @Composable internal fun CompetitionCircuitScreen(onBack: () -> Unit, initialMode: String = "mind") {
+    var aiPractice by remember { mutableStateOf(false) }
+    if (aiPractice) {
+        WorkshopAiScreen(onBack = { aiPractice = false })
+        return
+    }
     val context=LocalContext.current
     val backend=remember { OnlineGameBackend() }
     val user=backend.currentUserId()
@@ -218,6 +223,13 @@ private fun circuitError(error: Throwable): String {
                 if(mode==CircuitMode.CLUBS) {
                     item { CircuitWarMapCard(map,region){region=it} }
                     item { OutlinedButton(onClick={clubs=true},modifier=Modifier.fillMaxWidth()) { Text(sh("Kulübümü yönet / Kulübe katıl","Manage / join a club"),color=CircuitBlue) } }
+                }
+                if (mode == CircuitMode.MIND) item {
+                    OutlinedButton(onClick = { aiPractice = true }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Rounded.SmartToy, null, tint = CircuitBlue)
+                        Spacer(Modifier.width(8.dp))
+                        Text(sh("AI İLE OYNA · 60 SANİYE", "PLAY AI · 60 SECONDS"), color = CircuitGold, fontWeight = FontWeight.Bold)
+                    }
                 }
                 item { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     Button(onClick={request{CompetitionCircuit.open(mode.key,SonHarfUiState.language,true,region)}},enabled=!busy,
@@ -413,7 +425,8 @@ private fun circuitUpper(value:String,language:String)=value.uppercase(if(langua
     }
 }
 
-@Composable internal fun CircuitResult(room:CircuitRoom,user:String,busy:Boolean,notice:String,onRematch:()->Unit,onExit:()->Unit) {
+@Composable internal fun CircuitResult(room:CircuitRoom,user:String,busy:Boolean,notice:String,onRematch:()->Unit,onExit:()->Unit,
+    exitLabel:String? = null, rematchLabel:String? = null) {
     val won=room.winner==room.mySide
     val draw=room.winner==-1
     val voted=room.players.firstOrNull{it.id==user}?.rematch==true
@@ -439,9 +452,9 @@ private fun circuitUpper(value:String,language:String)=value.uppercase(if(langua
         },color=CircuitBlue,fontSize=12.sp)}
         items(room.history){r->Text("${r.round}. ${when(r.phase){"mind"->sh("Akıl Savaşı","Battle of Wits");"castles"->sh("Üç Kale","Three Castles");"final"->sh("Eşzamanlı final","Simultaneous final");else->sh("Ölüm Kalım","Sudden Death")}}  ·  ${r.score0} – ${r.score1}",color=Color(0xFFBDCFD6),fontSize=13.sp)}
         item{Button(onClick=onRematch,enabled=!busy&&!voted,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=CircuitGold,contentColor=CircuitInk)){
-            Text(if(voted)sh("RAKİBİN ONAYI BEKLENİYOR","WAITING FOR YOUR RIVAL")else if(won)sh("RÖVANŞ VER","OFFER REMATCH")else sh("İNTİKAM MAÇI","REVENGE MATCH"),fontWeight=FontWeight.Black)
+            Text(if(voted)sh("RAKİBİN ONAYI BEKLENİYOR","WAITING FOR YOUR RIVAL")else rematchLabel ?: if(won)sh("RÖVANŞ VER","OFFER REMATCH")else sh("İNTİKAM MAÇI","REVENGE MATCH"),fontWeight=FontWeight.Black)
         }}
-        item{OutlinedButton(onClick=onExit,modifier=Modifier.fillMaxWidth()){Text(sh("Arena merkezine dön","Back to arena"),color=CircuitBlue)}}
+        item{OutlinedButton(onClick=onExit,modifier=Modifier.fillMaxWidth()){Text(exitLabel ?: sh("Arena merkezine dön","Back to arena"),color=CircuitBlue)}}
         if(notice.isNotBlank())item{CircuitNotice(notice)}
         if(room.words.isNotEmpty())item{Text(sh("SON KELİMELER","RECENT WORDS"),color=CircuitGold,fontWeight=FontWeight.Bold,fontSize=13.sp)}
         items(room.words.take(80)){w->

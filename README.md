@@ -2,7 +2,7 @@
 
 Android için Son Harf, Kelime Kuşatması ve Kelime Atölyesi oyunları.
 
-## Güncel test sürümü: v1.0.23 (60)
+## Güncel test sürümü: v1.0.24 (61)
 
 [Sabit imzalı test APK’sını indir](https://github.com/makalega68-source/son-harf/releases/download/branch-test/Kelime-Tahti-Imzali-Test.apk)
 
@@ -29,6 +29,12 @@ CI her `main` değişikliğinde QA APK üretir. İmzalı release APK/AAB üretim
 
 ## Taht Arenası
 
-Klasik modlara ek olarak Ölüm Kalım, Akıl Savaşı, Üç Kale, Taht Savaşı ve 5’e 5 Kulüp Savaşları bulunur. Eşzamanlı final, ortak kelime puanlaması, kale ele geçirme ve karşılıklı rövanş sunucuda doğrulanır. Obi, kaleler ve harf presi gerçek 3B sahneler kullanır; düşük donanım için uyumlu çizim korunur.
+Klasik modlara ek olarak Ölüm Kalım, Akıl Savaşı, Üç Kale, Taht Savaşı ve 5’e 5 Kulüp Savaşları bulunur. Eşzamanlı final, ortak kelime puanlaması, kale ele geçirme ve karşılıklı rövanş sunucuda doğrulanır. Obi kendi özgün cam gövdesi, mavi elleri ve hareketli gözleriyle görünür. Kaleler ve harf presi 3B sahneler kullanır; düşük donanım için uyumlu çizim korunur.
 
 Ayrıntılı [kurallar ve test kapsamı](docs/TAHT_ARENA_RULES_AND_ACCEPTANCE.md). Yeni arena verileri ayrı tutulur; mevcut puan, coin ve satın alma haklarına ödül yazılmaz.
+
+## Obi, Atölye AI ve Kuşatma sunumu
+
+Atölye lobisindeki **AI İLE OYNA** düğmesi, üç zorlukta yerel Akıl Savaşı açar. İki tarafa aynı yedi harf verilir; 60 saniye sonunda ortak kelimeler sıfır, farklı kelimeler harf başına 10 puan getirir. AI seçimlerini oyuncu yazmadan önce yapar. Bu antrenman sıralamaya veya ekonomiye yazılmaz.
+
+Kuşatma tahtasının üzerindeki **Maskot açık / kapalı** düğmesi Obi veya Eve’yi tahtadan kaldırır; tercih cihazda saklanır. Ücretsiz varsayılan tahta taş dokulu, metal çerçeveli Taş Kale görünümünü kullanır. Seçilmiş kozmetik tahtalar ve Ceviz & Fildişi görünümü önceliğini korur. [Revizyon ve Android test kapsamı](docs/OBI_ATOLYE_KUSATMA_REVISION.md).

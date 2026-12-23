@@ -116,7 +116,7 @@ internal fun WordSiegePracticeBoard(
     // The board always pans and pinches freely; "FIT" is simply the most zoomed-out scale.
     var mode by remember { mutableStateOf(WordSiegeBoardViewportMode.FIT) }
     // The classic light board is the default; a bought skin replaces it; Walnut/Black themes keep their own.
-    val boardSkin = WordSiegeBoardSkins.active
+    val boardSkin = WordSiegeBoardSkins.presentation
     val fitScale = remember(viewport, boardPx, boardSkin) {
         wordSiegeSkinnedFitScale(viewport.width.toFloat(), viewport.height.toFloat(), boardPx, boardSkin)
     }
@@ -367,7 +367,7 @@ internal fun WordSiegePracticeBoard(
                     anchorOriginInWindow = viewportOriginInWindow,
                 )
             }
-            WordSiegeMascotCompanion(
+            if (WordSiegeBoardCompanionPreference.visible) WordSiegeMascotCompanion(
                 anchors = WordSiegeBoardMascotPerches,
                 mascotSize = 76.dp,
                 moveId = moveEventKey?.toLong(),
