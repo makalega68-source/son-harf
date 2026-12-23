@@ -98,9 +98,27 @@ def board_frame(visible, name):
 
 
 def pan_toggle():
-    # Centre of the toolbar button in the real Pixel 6 frame inspected in the diagnostic.
-    # Keep the screen-size assertion above so this never taps an unrelated device layout.
-    adb("shell", "input", "tap", "930", "676")
+    # Find the actual gold eye icon. The toolbar moves when the board's presentation
+    # changes, while traversing the animated native companion can stall UiAutomator.
+    width, height, bpp, rows = rgb_rows(adb("exec-out", "screencap", "-p"))
+    assert (width, height) == (1080, 2400), (width, height)
+    bands = []
+    start = None
+    for y in range(int(height * .23), int(height * .42)):
+        gold = 0
+        for x in range(int(width * .73), int(width * .78), 2):
+            r, g, b = rows[y][x*bpp:x*bpp+3]
+            gold += r > 180 and g > 105 and b < 110 and r - g > 25
+        if gold >= 3:
+            if start is None:
+                start = y
+        elif start is not None:
+            if 12 <= y - start <= 60:
+                bands.append((start, y))
+            start = None
+    assert len(bands) == 1, ("Expected one real mascot toolbar icon", bands)
+    top, bottom = bands[0]
+    adb("shell", "input", "tap", str(int(width * .75)), str((top + bottom) // 2))
     time.sleep(.6)
 
 

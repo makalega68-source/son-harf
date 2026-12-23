@@ -36,10 +36,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      REUSE_VERIFIED_ARENA_APK: ${{ contains(github.event.head_commit.message, '[verify-apk:7b3e0458]') || contains(github.event.head_commit.message, '[verify-apk:57f9cd04]') || contains(github.event.head_commit.message, '[verify-apk:880acc7f]') }}
-      ARENA_REUSE_SHA: ${{ contains(github.event.head_commit.message, '[verify-apk:880acc7f]') && '880acc7f49dcdcdc4c8b0df2ddbdc74e5c6aba58' || contains(github.event.head_commit.message, '[verify-apk:57f9cd04]') && '57f9cd04d73edadff2c02d82f74358d194b5c1be' || '7b3e04581244c1c41145135c8312369b77be09fe' }}
-      ARENA_REUSE_UI_RUN_ID: ${{ contains(github.event.head_commit.message, '[verify-apk:880acc7f]') && '51319869596' || contains(github.event.head_commit.message, '[verify-apk:57f9cd04]') && '51315677950' || '51255030543' }}
-      ARENA_REUSE_SIGNED_RUN_ID: ${{ contains(github.event.head_commit.message, '[verify-apk:880acc7f]') && '51319869487' || contains(github.event.head_commit.message, '[verify-apk:57f9cd04]') && '51315677951' || '51255030596' }}
+      REUSE_VERIFIED_ARENA_APK: ${{ contains(github.event.head_commit.message, '[verify-apk:a2fb0d28]') || contains(github.event.head_commit.message, '[verify-apk:7b3e0458]') || contains(github.event.head_commit.message, '[verify-apk:57f9cd04]') || contains(github.event.head_commit.message, '[verify-apk:880acc7f]') }}
+      ARENA_REUSE_SHA: ${{ contains(github.event.head_commit.message, '[verify-apk:a2fb0d28]') && 'a2fb0d2895a3b7181ba988dd1c17eb2a5b4b7de1' || contains(github.event.head_commit.message, '[verify-apk:880acc7f]') && '880acc7f49dcdcdc4c8b0df2ddbdc74e5c6aba58' || contains(github.event.head_commit.message, '[verify-apk:57f9cd04]') && '57f9cd04d73edadff2c02d82f74358d194b5c1be' || '7b3e04581244c1c41145135c8312369b77be09fe' }}
+      ARENA_REUSE_UI_RUN_ID: ${{ contains(github.event.head_commit.message, '[verify-apk:a2fb0d28]') && '51420791791' || contains(github.event.head_commit.message, '[verify-apk:880acc7f]') && '51319869596' || contains(github.event.head_commit.message, '[verify-apk:57f9cd04]') && '51315677950' || '51255030543' }}
+      ARENA_REUSE_SIGNED_RUN_ID: ${{ contains(github.event.head_commit.message, '[verify-apk:a2fb0d28]') && '51420791785' || contains(github.event.head_commit.message, '[verify-apk:880acc7f]') && '51319869487' || contains(github.event.head_commit.message, '[verify-apk:57f9cd04]') && '51315677951' || '51255030596' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v5
@@ -85,7 +85,11 @@ jobs:
           path: reused-arena
       - name: Verify the reused APK source and checksum
         if: env.REUSE_VERIFIED_ARENA_APK == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ARENA_REUSE_UI_RUN_ID" --jq .head_sha)" = "$ARENA_REUSE_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ARENA_REUSE_SIGNED_RUN_ID" --jq .head_sha)" = "$ARENA_REUSE_SHA"
           git fetch --no-tags origin "$ARENA_REUSE_SHA"
           git diff --exit-code "$ARENA_REUSE_SHA" HEAD -- app build.gradle.kts settings.gradle.kts gradle.properties gradle gradlew gradlew.bat
           (cd reused-arena && sha256sum -c Kelime-Tahti-Guncel.sha256)
@@ -291,7 +295,10 @@ jobs:
           Path('Kelime-Tahti-Test-Metadata.json').write_text(json.dumps(metadata,indent=2))
           print(json.dumps(metadata))
           PY
-          gh release edit branch-test --notes "Kelime Tahtı 1.0.23 (60). Sabit imzalı test APK. Kaynak: $ARENA_APK_SOURCE_SHA. Android doğrulama: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          VERSION_NAME=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -1)
+          VERSION_CODE=$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' app/build.gradle.kts | head -1)
+          test -n "$VERSION_NAME" && test -n "$VERSION_CODE"
+          gh release edit branch-test --notes "Kelime Tahtı $VERSION_NAME ($VERSION_CODE). Sabit imzalı test APK. Kaynak: $ARENA_APK_SOURCE_SHA. Android doğrulama: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           gh release upload branch-test Kelime-Tahti-Imzali-Test.apk Kelime-Tahti-Test.apk Kelime-Tahti-Imzali-Test.sha256 Kelime-Tahti-Test-Metadata.json --clobber
 
   verify_existing:
