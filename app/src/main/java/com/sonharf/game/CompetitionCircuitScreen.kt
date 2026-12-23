@@ -92,6 +92,7 @@ private fun circuitError(error: Throwable): String {
         "circuit_wrong_club" in raw -> sh("Bu savaş iki farklı kulübün oyuncularına açık.","This war is reserved for its two clubs.")
         "circuit_team_full" in raw -> sh("Takımın beş kişilik kadrosu doldu.","Your team's five-player roster is full.")
         "circuit_room_missing" in raw || "circuit_room_closed" in raw -> sh("Oda bulunamadı veya maç başladı. Kodu kontrol et.","Room not found or the match has started. Check the code.")
+        "circuit_rematch_unavailable" in raw -> sh("Bu kadroyla rövanş açılamıyor. Yeni bir oda kur.","This roster cannot rematch. Open a new room.")
         "circuit_already_playing" in raw -> sh("Önce devam eden arena maçını tamamla.","Finish your current arena match first.")
         "circuit_duplicate_word" in raw -> sh("Bu kelime zaten kullanıldı.","This word has already been used.")
         "circuit_letters_mismatch" in raw -> sh("Yalnızca raftaki harfleri, verildiği sayıda kullan.","Use only the rack letters, with their available counts.")
@@ -114,6 +115,8 @@ private fun circuitError(error: Throwable): String {
     val user=backend.currentUserId()
     val prefs=remember { context.getSharedPreferences("competition_circuit",ContextMode) }
     val scope=rememberCoroutineScope()
+    val keyboard=androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val focus=androidx.compose.ui.platform.LocalFocusManager.current
     val lock=remember { Mutex() }
     val foreground=rememberAppForeground()
     var room by remember { mutableStateOf<CircuitRoom?>(null) }
@@ -134,7 +137,7 @@ private fun circuitError(error: Throwable): String {
     var requestKey by remember { mutableStateOf("") }
     var requestId by remember { mutableStateOf("") }
     fun accept(next: CircuitRoom) {
-        if(room?.id!=next.id || room?.phaseNo!=next.phaseNo) { word=""; target=1; defense=false; requestKey="" }
+        if(room?.id!=next.id || room?.phaseNo!=next.phaseNo) { word=""; target=1; defense=false; requestKey=""; lastAccepted=""; burst=0L; keyboard?.hide();focus.clearFocus() }
         room=next
         if(user!=null) prefs.edit().putString("room:$user",next.id).apply()
     }
@@ -253,7 +256,7 @@ private fun circuitError(error: Throwable): String {
                         val result=CompetitionCircuit.submit(current,typed,requestId,target,defense)
                         if(result.accepted==true) {
                             lastAccepted=typed;burst++;word="";requestKey=""
-                            SonHarfSoundFx.wordAccepted()
+                            if(result.lastAction in listOf("capture","critical"))SonHarfSoundFx.bonus()else SonHarfSoundFx.wordAccepted()
                         } else notice=sh("Süre doldu. Sonraki aşama bekleniyor.","Time is up. Waiting for the next stage.")
                         result
                     }
@@ -323,7 +326,7 @@ private fun circuitUpper(value:String,language:String)=value.uppercase(if(langua
                     Row(Modifier.padding(11.dp),verticalAlignment=Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(name,color=Color.White,fontWeight=FontWeight.Bold,fontSize=14.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
-                            Text(if(room.format in listOf("throne","deathmatch"))sh("Raund ","Rounds ")+if(side==0)room.wins0 else room.wins1 else sh("Sancak ","Flags ")+if(side==0)room.flags0 else room.flags1,color=CircuitGold,fontSize=10.sp)
+                            Text(if(room.phase in listOf("mind","final"))sh("Geçici puan","Provisional score")else if(room.format in listOf("throne","deathmatch"))sh("Raund ","Rounds ")+(if(side==0)room.wins0 else room.wins1)else sh("Sancak ","Flags ")+(if(side==0)room.flags0 else room.flags1),color=CircuitGold,fontSize=10.sp)
                         }
                         Text(CircuitRules.displayScore(score),color=if(side==room.mySide)CircuitBlue else CircuitRed,fontWeight=FontWeight.Black,fontSize=26.sp)
                     }
@@ -334,7 +337,7 @@ private fun circuitUpper(value:String,language:String)=value.uppercase(if(langua
             Box(Modifier.fillMaxWidth().height(if(room.phase=="castles")170.dp else 145.dp).clip(RoundedCornerShape(18.dp))) {
                 CircuitStudio(asset=when(room.phase){"castles"->"castles";"mind"->"press";else->"obi"},
                     emotion=if(room.phase=="mind"&&burst>0)"Press"else if(room.lastAction=="critical")"Surprise"else"Idle",
-                    event=if(room.phase=="mind")burst else room.eventSeq,castles=room.castles,modifier=Modifier.fillMaxSize())
+                    event=if(room.phase=="mind")burst else room.eventSeq,castles=room.castles.map{if(it.owner<0)it else it.copy(owner=if(it.owner==room.mySide)0 else 1)},modifier=Modifier.fillMaxSize())
                 CircuitWordBurst(acceptedWord,burst)
             }
             if(room.format=="throne")Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
@@ -356,7 +359,7 @@ private fun circuitUpper(value:String,language:String)=value.uppercase(if(langua
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected=!defense,onClick={onDefense(false)},label={Text(sh("SALDIR","ATTACK"))},leadingIcon={Icon(Icons.Rounded.Bolt,null,modifier=Modifier.size(16.dp))})
                     FilterChip(selected=defense,onClick={onDefense(true)},label={Text(sh("SAVUN","DEFEND"))},leadingIcon={Icon(Icons.Rounded.Shield,null,modifier=Modifier.size(16.dp))})
-                    Text(if(defense)"+${CircuitRules.defenseRepair(word.length)}"else "−${CircuitRules.attackDamage(word.length)}",color=CircuitGold,fontSize=17.sp,modifier=Modifier.align(Alignment.CenterVertically))
+                    Text(if(word.length<3)"—"else if(defense)"+${CircuitRules.defenseRepair(word.length)}"else "−${CircuitRules.attackDamage(word.length)}",color=CircuitGold,fontSize=17.sp,modifier=Modifier.align(Alignment.CenterVertically))
                 }
             }
             if(rack) {
@@ -372,6 +375,7 @@ private fun circuitUpper(value:String,language:String)=value.uppercase(if(langua
                 }
             } else {
                 Text(sh("HEDEF ","TARGET ")+circuitUpper(room.target,room.language),color=CircuitBlue,fontWeight=FontWeight.Black,fontSize=20.sp)
+                if(room.lastAction=="critical")Text(sh("KRİTİK SALDIRI · 12 saniyelik hamle","CRITICAL ATTACK · 12-second turn"),color=CircuitRed,fontWeight=FontWeight.Black,fontSize=12.sp)
                 if(room.lastWord.isNotBlank())Text(circuitUpper(room.lastWord,room.language),color=Color.White.copy(.7f),fontSize=15.sp)
             }
             val prompt=when {
@@ -428,16 +432,21 @@ private fun circuitUpper(value:String,language:String)=value.uppercase(if(langua
             }
         }}
         if(room.streak>1)item{Text(sh("${room.streak} GALİBİYETLİK SERİ","${room.streak}-WIN STREAK"),color=CircuitBlue,fontWeight=FontWeight.Black,modifier=Modifier.fillMaxWidth(),textAlign=TextAlign.Center)}
+        if(room.format=="clubs")item{Text(when(room.rewardReason){
+            "awarded"->if(won)sh("Kulübüne +3 kupa!","+3 trophies for your club!")else sh("Kulübüne +1 kupa.","+1 trophy for your club.")
+            "weekly_limit"->sh("Bu rakiple haftalık savaş ödülü daha önce alındı.","The weekly war reward for this rival has already been earned.")
+            else->sh("Kupa için iki takım da en az 5 geçerli kelime üretmeli.","Both teams must submit at least 5 valid words to earn trophies.")
+        },color=CircuitBlue,fontSize=12.sp)}
         items(room.history){r->Text("${r.round}. ${when(r.phase){"mind"->sh("Akıl Savaşı","Battle of Wits");"castles"->sh("Üç Kale","Three Castles");"final"->sh("Eşzamanlı final","Simultaneous final");else->sh("Ölüm Kalım","Sudden Death")}}  ·  ${r.score0} – ${r.score1}",color=Color(0xFFBDCFD6),fontSize=13.sp)}
         item{Button(onClick=onRematch,enabled=!busy&&!voted,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=CircuitGold,contentColor=CircuitInk)){
             Text(if(voted)sh("RAKİBİN ONAYI BEKLENİYOR","WAITING FOR YOUR RIVAL")else if(won)sh("RÖVANŞ VER","OFFER REMATCH")else sh("İNTİKAM MAÇI","REVENGE MATCH"),fontWeight=FontWeight.Black)
         }}
         item{OutlinedButton(onClick=onExit,modifier=Modifier.fillMaxWidth()){Text(sh("Arena merkezine dön","Back to arena"),color=CircuitBlue)}}
         if(notice.isNotBlank())item{CircuitNotice(notice)}
-        if(room.words.isNotEmpty())item{Text(sh("KELİME DÖKÜMÜ","WORD BREAKDOWN"),color=CircuitGold,fontWeight=FontWeight.Bold,fontSize=13.sp)}
+        if(room.words.isNotEmpty())item{Text(sh("SON KELİMELER","RECENT WORDS"),color=CircuitGold,fontWeight=FontWeight.Bold,fontSize=13.sp)}
         items(room.words.take(80)){w->
             val side=room.players.firstOrNull{it.id==w.userId}?.side
-            val common=w.phase in listOf("mind","final")&&room.words.any{it.word==w.word&&it.phaseNo==w.phaseNo&&room.players.firstOrNull{p->p.id==it.userId}?.side!=side}
+            val common=w.shared || (w.phase in listOf("mind","final")&&room.words.any{it.word==w.word&&it.phaseNo==w.phaseNo&&room.players.firstOrNull{p->p.id==it.userId}?.side!=side})
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFF103044)).padding(10.dp),horizontalArrangement=Arrangement.SpaceBetween) {
                 Text(circuitUpper(w.word,room.language),color=if(side==room.mySide)CircuitBlue else CircuitRed,fontWeight=FontWeight.Bold)
                 Text(if(common)sh("ORTAK · 0","SHARED · 0")else "+${w.points}",color=if(common)Color(0xFF96AEBB)else CircuitGold,fontWeight=FontWeight.Bold)
@@ -479,6 +488,6 @@ private fun circuitUpper(value:String,language:String)=value.uppercase(if(langua
             }
         }
         map?.standings?.take(3)?.forEachIndexed{i,c->Text("${i+1}. ${c.name}  ·  ${c.trophies} 🏆",color=Color.White,fontSize=12.sp)}
-        Text(sh("Galibiyet 3 kupa · Diğer sonuçlar 1 kupa. Aynı rakiple haftada bir ödüllü savaş.","Win: 3 trophies · Other results: 1. One rewarded war per rival each week."),color=Color(0xFF9DB9C5),fontSize=10.sp,lineHeight=15.sp)
+        Text(sh("Galibiyet 3 kupa · Diğer sonuçlar 1 kupa. Aynı rakiple haftada bir ödüllü savaş. Kupa için iki takım da en az 5 kelime üretmeli.","Win: 3 trophies · Other results: 1. One rewarded war per rival each week. Both teams need at least 5 words."),color=Color(0xFF9DB9C5),fontSize=10.sp,lineHeight=15.sp)
     }
 }

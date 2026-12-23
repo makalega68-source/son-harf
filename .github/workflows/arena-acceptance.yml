@@ -1,0 +1,34 @@
+name: Arena Server Acceptance
+on:
+  push:
+    branches: [claude/mascot-animations-behavior-31rof9]
+    paths: ['supabase/migrations/**', 'supabase/tests/circuit*', 'supabase/tests/competition_circuit*', '.github/workflows/arena-acceptance.yml', 'scripts/verify_circuit_live.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: arena-server-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  sql-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_PASSWORD: circuit-local-only
+          POSTGRES_DB: circuit
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run actual server rules and rollback every fixture
+        env:
+          CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          files=['supabase/tests/circuit_ci_fixture.sql','supabase/migrations/20261222230845_competition_circuit_v1.sql','supabase/tests/competition_circuit_regression.sql','supabase/tests/competition_circuit_clubs_ci.sql']
+          Path('/tmp/circuit.sql').write_text('\n'.join(Path(p).read_text() for p in files)+'\nrollback;\n')
+          PY
+          docker exec -i "$CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d circuit < /tmp/circuit.sql

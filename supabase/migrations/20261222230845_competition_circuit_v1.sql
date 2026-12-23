@@ -11,7 +11,7 @@ create table tahti_competition.rooms (
  public_queue boolean not null default false,
  status text not null default 'waiting' check(status in ('waiting','playing','finished','cancelled')),
  phase text not null default 'deathmatch', round_no integer not null default 1, phase_no integer not null default 0, overtime integer not null default 0,
- host_id uuid not null references public.profiles(id) on delete cascade,
+ host_id uuid references public.profiles(id) on delete set null,
  host_club uuid references public.clubs(id) on delete set null,
  guest_club uuid references public.clubs(id) on delete set null,
  region integer not null default 4 check(region between 0 and 8),
@@ -25,7 +25,7 @@ create table tahti_competition.rooms (
  winner integer check(winner in (-1,0,1)), last_word text not null default '',
  last_action text not null default '', event_seq bigint not null default 0,
  history jsonb not null default '[]', created_at timestamptz not null default now(),
- finished_at timestamptz, rematch_id uuid references tahti_competition.rooms(id) on delete set null
+ finished_at timestamptz, reward_reason text not null default '', rematch_id uuid references tahti_competition.rooms(id) on delete set null
 );
 create table tahti_competition.players (
  room_id uuid not null references tahti_competition.rooms(id) on delete cascade,
@@ -70,7 +70,7 @@ create table tahti_competition.war_map (
 );
 create index circuit_players_user_idx on tahti_competition.players(user_id,joined_at desc);
 create index circuit_queue_idx on tahti_competition.rooms(format,language,created_at) where status='waiting' and public_queue;
-create index circuit_moves_round_idx on tahti_competition.moves(room_id,round_no,phase);
+create index circuit_moves_round_idx on tahti_competition.moves(room_id,phase_no,word);
 alter table tahti_competition.rooms enable row level security;
 alter table tahti_competition.players enable row level security;
 alter table tahti_competition.moves enable row level security;
@@ -92,6 +92,7 @@ language plpgsql set search_path='' as $$
 declare r tahti_competition.rooms; t timestamptz:=clock_timestamp()+interval '3 seconds';
 begin
  select * into strict r from tahti_competition.rooms where id=p_id for update;
+ if r.format='clubs' and exists(select 1 from tahti_competition.players p where p.room_id=p_id and not exists(select 1 from public.club_members m where m.user_id=p.user_id and m.club_id=case p.side when 0 then r.host_club else r.guest_club end)) then raise exception 'circuit_wrong_club';end if;
  delete from tahti_competition.castles where room_id=p_id;
  insert into tahti_competition.castles values(p_id,0,0,80,0),(p_id,1,-1,60,0),(p_id,2,1,80,0);
  update tahti_competition.rooms set status='playing',phase=p_phase,phase_no=phase_no+1,overtime=case when p_phase='final' then overtime+1 else 0 end,
@@ -121,11 +122,15 @@ begin
     best_streak=greatest(tahti_competition.records.best_streak,case when won then tahti_competition.records.streak+1 else 0 end);
  end loop;
  if r.format='clubs' and r.host_club is not null and r.guest_club is not null then
+  if exists(select 1 from generate_series(0,1) teams(side) where (select count(*) from tahti_competition.moves m join tahti_competition.players mp on mp.user_id=m.user_id and mp.room_id=m.room_id where m.room_id=p_id and mp.side=teams.side)<5) then
+   update tahti_competition.rooms set reward_reason='participation' where id=p_id;return;
+  end if;
   wk:=date_trunc('week',clock_timestamp() at time zone 'Europe/Istanbul')::date;
   insert into tahti_competition.war_results(room_id,week_start,club0,club1,winner)
    values(p_id,wk,least(r.host_club,r.guest_club),greatest(r.host_club,r.guest_club),case p_winner when 0 then r.host_club when 1 then r.guest_club end)
    on conflict(week_start,club0,club1) do nothing;
   get diagnostics inserted=row_count;
+  update tahti_competition.rooms set reward_reason=case when inserted>0 then 'awarded' else 'weekly_limit' end where id=p_id;
   if inserted>0 and p_winner>=0 then
    insert into tahti_competition.war_map values(wk,r.region,case p_winner when 0 then r.host_club else r.guest_club end,p_id)
     on conflict(week_start,region) do update set owner=excluded.owner,room_id=excluded.room_id;
@@ -162,6 +167,7 @@ language plpgsql set search_path='' as $$
 declare r tahti_competition.rooms; a integer; b integer; loser integer; t timestamptz:=clock_timestamp();
 begin
  select * into strict r from tahti_competition.rooms where id=p_id for update;
+ t:=clock_timestamp();
  if r.status='waiting' and t-r.created_at>interval '15 minutes' then
   update tahti_competition.rooms set status='cancelled' where id=p_id;return;
  end if;
@@ -205,7 +211,7 @@ begin
   'score1',case when hidden and s<>1 then -1 else r.score1 end,
   'players',(select coalesce(jsonb_agg(jsonb_build_object('id',p.user_id,'name',f.display_name,'side',p.side,'rematch',p.rematch,'withdrawn',p.withdrawn) order by p.side,p.joined_at),'[]') from tahti_competition.players p join public.profiles f on f.id=p.user_id where p.room_id=p_id),
   'castles',(select coalesce(jsonb_agg(to_jsonb(c)-'room_id' order by c.slot),'[]') from tahti_competition.castles c where room_id=p_id),
-  'words',(select coalesce(jsonb_agg(jsonb_build_object('user_id',m.user_id,'word',m.word,'round',m.round_no,'phase_no',m.phase_no,'phase',m.phase,'points',m.points) order by m.id desc),'[]') from tahti_competition.moves m where m.room_id=p_id and (not hidden or m.user_id=p_user or m.phase_no<>r.phase_no)),
+  'words',(select coalesce(jsonb_agg(jsonb_build_object('user_id',m.user_id,'word',m.word,'round',m.round_no,'phase_no',m.phase_no,'phase',m.phase,'points',m.points,'shared',m.phase in ('mind','final') and exists(select 1 from tahti_competition.moves o join tahti_competition.players op on op.room_id=o.room_id and op.user_id=o.user_id join tahti_competition.players mp on mp.room_id=m.room_id and mp.user_id=m.user_id where o.room_id=m.room_id and o.phase_no=m.phase_no and o.word=m.word and op.side<>mp.side)) order by m.id desc),'[]') from (select * from tahti_competition.moves where room_id=p_id and (not hidden or user_id=p_user or phase_no<>r.phase_no) order by id desc limit 160)m),
   'streak',(select coalesce(max(streak),0) from tahti_competition.records where user_id=p_user and format=r.format));
  return v;
 end $$;
@@ -372,6 +378,7 @@ begin
  if not exists(select 1 from tahti_competition.players where room_id=p_room_id and user_id=u) then raise exception 'circuit_not_participant';end if;
  select * into strict r from tahti_competition.rooms where id=p_room_id for update;
  if r.status<>'finished' then raise exception 'circuit_not_finished';end if;
+ if (select count(*) from tahti_competition.players where room_id=p_room_id)<>case when r.format='clubs' then 10 else 2 end then raise exception 'circuit_rematch_unavailable';end if;
  if r.rematch_id is not null then return tahti_competition.snapshot(r.rematch_id,u);end if;
  update tahti_competition.players set rematch=true where room_id=p_room_id and user_id=u;
  if exists(select 1 from tahti_competition.players where room_id=p_room_id and not rematch) then return tahti_competition.snapshot(p_room_id,u);end if;
@@ -395,6 +402,27 @@ begin
   'standings',(select coalesce(jsonb_agg(to_jsonb(v)),'[]') from (select c.id,c.name,sum(case when c.id=w.winner then 3 else 1 end)::integer trophies from tahti_competition.war_results w join public.clubs c on c.id in(w.club0,w.club1) where w.week_start=wk group by c.id,c.name order by trophies desc,c.name limit 20)v));
 end $$;
 
+
+create function tahti_competition.profile_deleted() returns trigger
+language plpgsql security definer set search_path='' as $
+declare r record;
+begin
+ for r in select p.room_id,p.side,q.status,q.format from tahti_competition.players p
+  join tahti_competition.rooms q on q.id=p.room_id where p.user_id=old.id and q.status in ('waiting','playing')
+  order by p.room_id for update of q
+ loop
+  if r.status='waiting' then update tahti_competition.rooms set status='cancelled' where id=r.room_id;
+  else
+   update tahti_competition.players set withdrawn=true where room_id=r.room_id and user_id=old.id;
+   if r.format<>'clubs' or not exists(select 1 from tahti_competition.players where room_id=r.room_id and side=r.side and not withdrawn) then
+    perform tahti_competition.finish(r.room_id,1-r.side);
+   end if;
+  end if;
+ end loop;
+ return old;
+end $;
+create trigger circuit_profile_delete before delete on public.profiles
+ for each row execute function tahti_competition.profile_deleted();
 revoke all on all functions in schema tahti_competition from public,anon,authenticated;
 revoke all on function public.tahti_arena_open_v1(text,text,boolean,integer),public.tahti_arena_join_v1(text),public.tahti_arena_state_v1(uuid),public.tahti_arena_submit_v1(uuid,text,uuid,integer,integer,boolean),public.tahti_arena_leave_v1(uuid),public.tahti_arena_rematch_v1(uuid),public.tahti_club_war_map_v1() from public,anon;
 grant execute on function public.tahti_arena_open_v1(text,text,boolean,integer),public.tahti_arena_join_v1(text),public.tahti_arena_state_v1(uuid),public.tahti_arena_submit_v1(uuid,text,uuid,integer,integer,boolean),public.tahti_arena_leave_v1(uuid),public.tahti_arena_rematch_v1(uuid),public.tahti_club_war_map_v1() to authenticated;

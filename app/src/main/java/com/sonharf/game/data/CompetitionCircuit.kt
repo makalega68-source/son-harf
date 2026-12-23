@@ -13,7 +13,7 @@ import kotlinx.serialization.json.put
 @Serializable internal data class CircuitCastle(val slot: Int, val owner: Int, val health: Int, val captures: Int = 0)
 @Serializable internal data class CircuitWord(
     @SerialName("user_id") val userId: String, val word: String, val round: Int,
-    @SerialName("phase_no") val phaseNo: Int = 0, val phase: String, val points: Int,
+    @SerialName("phase_no") val phaseNo: Int = 0, val phase: String, val points: Int, val shared: Boolean = false,
 )
 @Serializable internal data class CircuitRound(val round: Int, val phase: String, val winner: Int, val score0: Int, val score1: Int)
 @Serializable internal data class CircuitRoom(
@@ -33,6 +33,7 @@ import kotlinx.serialization.json.put
     @SerialName("last_action") val lastAction: String = "",
     @SerialName("event_seq") val eventSeq: Long = 0,
     @SerialName("rematch_id") val rematchId: String? = null,
+    @SerialName("reward_reason") val rewardReason: String = "",
     @SerialName("host_name") val hostName: String = "",
     @SerialName("guest_name") val guestName: String = "",
     val players: List<CircuitPlayer> = emptyList(), val castles: List<CircuitCastle> = emptyList(),
