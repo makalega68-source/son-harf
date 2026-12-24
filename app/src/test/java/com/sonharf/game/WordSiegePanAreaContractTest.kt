@@ -40,8 +40,8 @@ class WordSiegePanAreaContractTest {
         assertFalse(pan.contains("Çift dokun:"))
         assertFalse(pan.contains("LazyColumn("))
         // The live board never scrolls vertically; only the post-match summary may scroll.
-        assertFalse(pan.substringAfter("WordSiegeGameTheme {").contains("verticalScroll("))
-        assertTrue(pan.substringBefore("WordSiegeGameTheme {").contains("verticalScroll("))
+        assertFalse(pan.substringAfter("SiegeGameTheme {").contains("verticalScroll("))
+        assertTrue(pan.substringBefore("SiegeGameTheme {").contains("verticalScroll("))
     }
 
     @Test fun boardKeepsReadableOwnershipAndTapPlacementContract() {
