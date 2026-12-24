@@ -1584,7 +1584,7 @@ internal fun PanSiegeCompactScoreStrip(
     onRivalScoreCenter: (Offset) -> Unit = {},
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth().height(46.dp).then(if (onDetails != null) Modifier.clickable(onClick = onDetails) else Modifier),
+        modifier = Modifier.fillMaxWidth().height(46.dp).then(if (onDetails != null) Modifier.clickable(onClick = onDetails).semantics { contentDescription = sh("Skor ayrıntıları", "Score details") } else Modifier),
         shape = RoundedCornerShape(16.dp),
         color = WordSiegeGameUi.Surface,
         border = BorderStroke(1.dp, WordSiegeGameUi.Gold.copy(alpha = .4f)),

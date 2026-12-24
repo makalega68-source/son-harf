@@ -233,6 +233,7 @@ jobs:
             Kelime-Tahti-Guncel.sha256
             Ceviz-Fildisi-Android.png
             Game-*-Android.png
+            Game-*-Android.mp4
             Game-*-runtime.log
             Review-*-Android.png
             Review-*-runtime.log
@@ -270,6 +271,7 @@ jobs:
             git add -- Arena-Android-Provenance.json
             if [ -f Siege-Render-Profile.json ]; then git add -- Siege-Render-Profile.json; fi
             for image in Game-circuit-*-Android.png Game-revision-*-Android.png Game-failure-Android.png; do [ ! -f "$image" ] || git add -- "$image"; done
+            if [ -f Game-revision-wood-actions-Android.mp4 ]; then git add -- Game-revision-wood-actions-Android.mp4; fi
             if [ -f Game-welcome-Android.png ]; then git add -- Game-welcome-Android.png; fi
             git commit -m "Android arena screenshots for ${GITHUB_SHA::8} [no apk]"
             git push origin "HEAD:refs/heads/$BRANCH"

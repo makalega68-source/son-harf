@@ -71,6 +71,46 @@ def verify_ai():
     print("PASS: real Atelier menu, three AI levels, seven-letter rack, accepted/duplicate words, hidden scores, full timed result and rematch", flush=True)
 
 
+def verify_wood_actions():
+    open_room("Kelime Kuşatması", theme="home-light")
+    tap(await_ui("AI İLE OYNA"), "AI İLE OYNA")
+    nodes = await_ui("Başlangıç mührü", "HAMLEYİ ONAYLA", timeout=50)
+    if named(nodes, "Maskotu gizle"):
+        tap(nodes, "Maskotu gizle")
+        nodes = await_ui("Maskotu göster", "Başlangıç mührü")
+    if named(nodes, "Skor ayrıntıları"):
+        tap(nodes, "Skor ayrıntıları")
+        tap(await_ui("TOPLAM", "KELİME", "KÜP", "Küçült"), "Küçült")
+        nodes = await_ui("Başlangıç mührü", "HAMLEYİ ONAYLA")
+    seal = named(nodes, "Başlangıç mührü")[0]
+    x1,y1,x2,y2=map(int,re.findall(r"-?\d+",seal['bounds']))
+    assert (x2-x1)*15/1080 >= .86, ('Board still letterboxed',seal['bounds'])
+    rack=[n for n in nodes if n.get('content-desc','').startswith('Raftaki ')]
+    letters=[n['content-desc'].split()[-1] for n in rack]
+    available=Counter(tr_lower(''.join(letters)))
+    choices=sorted({tr_lower(w.strip()) for w in Path('app/src/main/assets/dictionary/tr.txt').read_text().splitlines()
+                    if 2<=len(w.strip())<=5 and not Counter(tr_lower(w.strip()))-available},key=lambda w:(len(w),w))
+    assert choices, ('No opening word in test rack',letters)
+    word=tr_upper(choices[0]);used=set()
+    for offset,ch in enumerate(word):
+        index=next(i for i,c in enumerate(letters) if c==ch and i not in used);used.add(index)
+        a,b,c,d=map(int,re.findall(r"-?\d+",rack[index]['bounds']))
+        adb('shell','input','tap',str((a+c)//2),str((b+d)//2));time.sleep(.25)
+        adb('shell','input','tap',str((x1+x2)//2+offset*(x2-x1)),str((y1+y2)//2));time.sleep(.25)
+    controls=await_ui('HAMLEYİ ONAYLA')
+    recording=subprocess.Popen(['adb','shell','screenrecord','--size','540x1200','--bit-rate','2500000','--time-limit','12','/sdcard/wood-actions.mp4'])
+    try:
+        time.sleep(.7);tap(controls,'HAMLEYİ ONAYLA')
+        recording.wait(timeout=20)
+        adb('pull','/sdcard/wood-actions.mp4','Game-revision-wood-actions-Android.mp4')
+    finally:
+        if recording.poll() is None: recording.terminate()
+    nodes=await_ui('HAMLEYİ ONAYLA', timeout=45)
+    assert named(nodes,'Başlangıç mührü '+word[0]), ('Opening was not committed',word)
+    capture('revision-wood-actual-match')
+    print('PASS: full-width wood board, score details, real dictionary word submitted and native action recording',word,flush=True)
+
+
 def board_pref():
     result = subprocess.run(["adb", "shell", "run-as", "com.sonharf.game", "cat",
         "shared_prefs/word_siege_board_presentation.xml"], capture_output=True, timeout=20)
@@ -178,7 +218,7 @@ def verify_board():
 if __name__ == "__main__":
     adb("logcat", "-c")
     failures = []
-    for check in (verify_board, verify_ai):
+    for check in (verify_board, verify_ai, verify_wood_actions):
         try:
             check()
         except Exception as exc:

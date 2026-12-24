@@ -28,7 +28,7 @@ import com.sonharf.game.data.WordSiegeCellDto
             Text("SIRA SENDE", color = WordSiegeGameUi.Text, fontWeight = FontWeight.Bold, fontSize = 12.sp)
         }
         WordSiegePracticeBoard(board, "KALEMİR", emptyMap(), 1, true,
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f), onCell = {})
+            modifier = Modifier.fillMaxWidth().height(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp + 16.dp), onCell = {})
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             "KALEMİR".forEach { letter -> WordSiegePracticeRackTile(letter, false, false, true, Modifier.weight(1f), {}) }
         }
