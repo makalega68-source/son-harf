@@ -183,8 +183,20 @@ def verify_realms():
 
     open_room("Kelime Atölyesi")
     lobby = await_ui("1 dk", "2 dk", "3 dk", "5 dk", "Serbest Antrenman", timeout=45)
-    tap(lobby, "2 dk")
-    practice = await_ui("2 Dakika · 15 görev", "Serbest Antrenman")
+    # The lobby restores its saved duration after entering. Re-read settled bounds
+    # before tapping; a hierarchy captured during that layout change can be stale.
+    practice = None
+    for attempt in range(3):
+        time.sleep(1)
+        lobby = await_ui("1 dk", "2 dk", "3 dk", "5 dk", "Serbest Antrenman")
+        tap(lobby, "2 dk")
+        time.sleep(.6)
+        selected = read_screen()
+        if named(selected, "2 Dakika · 15 görev"):
+            practice = selected
+            break
+        print("Retrying actual two-minute control after lobby layout settled", attempt + 1, flush=True)
+    assert practice is not None, ("Two-minute control did not select its real duration", selected)
     capture("workshop")
     tap(practice, "Serbest Antrenman")
     pool = await_ui("Atölye", "Gönder", "Temizle", timeout=45)
