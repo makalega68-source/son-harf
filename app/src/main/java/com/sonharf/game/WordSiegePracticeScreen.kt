@@ -63,7 +63,7 @@ internal fun WordSiegePracticeScreen(
     onExit: () -> Unit,
     matchmakingFallback: Boolean = false,
 ) {
-    WordSiegeGameTheme {
+    SiegeGameTheme {
         WordSiegePracticeContent(onExit, matchmakingFallback)
     }
 }

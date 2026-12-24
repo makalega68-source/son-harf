@@ -280,7 +280,7 @@ internal fun WordSiegePracticeBoard(
                         scaleY = transform.scale
                         transformOrigin = TransformOrigin(0f, 0f)
                         // Cached as one picture while a finger moves it (see the online board).
-                        compositingStrategy = if (boardMoving) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                        compositingStrategy = CompositingStrategy.Auto
                     }
                     // The skin's slab belongs to the board: it zooms and pans with the cells.
                     .wordSiegeBoardFrame(boardSkin, LocalWordSiegePlate.current),

@@ -83,57 +83,57 @@ internal fun siegeCaptureGroups(indices: List<Int>): List<List<Int>> {
 }
 
 @Composable
-internal fun WordSiegeCaptureFlightOverlay(
-    effect: WordSiegeCaptureEffect,
-    sourcePositionsInWindow: Map<Int, Offset>,
-    anchorOriginInWindow: Offset,
-) {
-    val view = androidx.compose.ui.platform.LocalView.current
-    val density = LocalDensity.current
+internal fun WordSiegeCaptureFlightOverlay(effect: WordSiegeCaptureEffect,
+    sourcePositionsInWindow: Map<Int, Offset>, anchorOriginInWindow: Offset) {
+    val portal = LocalSiegeEffects.current
     val ready = effect.batch.indices.all { sourcePositionsInWindow[it]?.let(::wordSiegeCapturePositionReady) == true } &&
-        wordSiegeCapturePositionReady(effect.targetInWindow) && wordSiegeCapturePositionReady(anchorOriginInWindow)
-    var frozen by remember(effect.batch.updateKey) { mutableStateOf<Pair<Map<Int, Offset>, Offset>?>(null) }
+        wordSiegeCapturePositionReady(effect.targetInWindow)
     LaunchedEffect(effect.batch.updateKey, ready) {
-        if (ready && frozen == null) frozen = sourcePositionsInWindow.toMap() to effect.targetInWindow
+        if (portal == null) {
+            androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
+                effect.batch.indices.distinct().forEach(effect.onCubeArrived)
+                effect.onFinished()
+            }
+        } else if (ready && portal.flight?.key != effect.batch.updateKey) {
+            portal.flight = SiegeFlightRequest(effect.batch.updateKey, sourcePositionsInWindow.toMap(),
+                effect.targetInWindow, effect.accent, effect.batch.indices, effect.onCubeArrived, effect.onFinished)
+        }
     }
-    val flight = frozen ?: return
-    val groups = remember(effect.batch.updateKey) { siegeCaptureGroups(effect.batch.indices) }
-    val time = remember(effect.batch.updateKey) { Animatable(0f) }
-    val done = rememberUpdatedState(effect.onFinished)
-    val arrival = rememberUpdatedState(effect.onCubeArrived)
-    LaunchedEffect(effect.batch.updateKey) {
+    DisposableEffect(effect.batch.updateKey) {
+        onDispose { if (portal?.flight?.key == effect.batch.updateKey) portal?.let { it.flight = null } }
+    }
+}
+
+@Composable internal fun SiegeCaptureCanvas(flight: SiegeFlightRequest, origin: Offset) {
+    val groups = remember(flight.key) { siegeCaptureGroups(flight.indices) }
+    val time = remember(flight.key) { Animatable(0f) }
+    LaunchedEffect(flight.key) {
         time.animateTo(1f, tween(760, easing = androidx.compose.animation.core.LinearEasing))
         androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
-            effect.batch.indices.distinct().forEach { arrival.value(it) }
-            done.value()
+            flight.indices.distinct().forEach(flight.arrived)
+            flight.finished()
         }
     }
     val ink = remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = android.graphics.Paint.Align.CENTER
         typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
     } }
-    // One fixed window, one timeline, draw-only progress: never one window per cube.
-    Popup(alignment = Alignment.TopStart,
-        offset = IntOffset(-anchorOriginInWindow.x.roundToInt(), -anchorOriginInWindow.y.roundToInt()),
-        properties = PopupProperties(focusable = false, clippingEnabled = false)) {
-        Canvas(androidx.compose.ui.Modifier.requiredSize(
-            with(density) { view.rootView.width.toDp() }, with(density) { view.rootView.height.toDp() })) {
+    Canvas(Modifier.fillMaxSize()) {
             val t = time.value
             groups.forEachIndexed { ordinal, cells ->
                 val local = ((t - ordinal * .035f) / .80f).coerceIn(0f, 1f)
                 if (local <= 0f || local >= 1f) return@forEachIndexed
                 val eased = FastOutSlowInEasing.transform(local)
-                val start = flight.first.getValue(cells[cells.size / 2])
-                val point = wordSiegeCaptureArcPoint(start, flight.second, eased)
+                val start = flight.sources.getValue(cells[cells.size / 2]) - origin
+                val point = wordSiegeCaptureArcPoint(start, flight.target - origin, eased)
                 val alpha = minOf(1f, local * 8f, (1f - local) * 9f)
-                drawCircle(effect.accent.copy(alpha = .12f * alpha), 20.dp.toPx(), point)
+                drawCircle(flight.accent.copy(alpha = .12f * alpha), 20.dp.toPx(), point)
                 drawCircle(Color(0xFFFFF4DC).copy(alpha = alpha), 14.dp.toPx(), point)
-                drawCircle(effect.accent.copy(alpha = .65f * alpha), 14.dp.toPx(), point,
+                drawCircle(flight.accent.copy(alpha = .65f * alpha), 14.dp.toPx(), point,
                     style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
                 ink.color = Color(0xFF4C4436).copy(alpha = alpha).toArgb()
                 ink.textSize = 11.dp.toPx()
                 drawContext.canvas.nativeCanvas.drawText("+${cells.size * WORD_SIEGE_CAPTURE_POINTS_PER_CUBE}", point.x, point.y + ink.textSize * .35f, ink)
             }
-        }
     }
 }

@@ -378,7 +378,7 @@ internal fun WordSiegePanMatch(
     }
 
     var scoreDetails by remember { mutableStateOf(false) }
-    WordSiegeGameTheme {
+    SiegeGameTheme {
     Box(Modifier.fillMaxSize()) {
     Column(
         Modifier
@@ -987,7 +987,7 @@ private fun PanSiegeBoard(
                         // While a finger moves the board it is drawn once into a cached layer and only
                         // that picture is moved: redrawing 225 rounded, shadowed cells every frame is
                         // what made panning and zooming stutter. It redraws sharp when the fingers lift.
-                        compositingStrategy = if (boardMoving) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                        compositingStrategy = CompositingStrategy.Auto
                     }
                     // The skin's slab belongs to the board: it zooms and pans with the cells.
                     .wordSiegeBoardFrame(boardSkin, LocalWordSiegePlate.current),
