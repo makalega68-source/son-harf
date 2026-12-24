@@ -1,0 +1,12 @@
+{
+  "previous": {
+    "frames_in_six_idle_seconds": 25,
+    "android_api": 35
+  },
+  "current": {
+    "frames_in_six_idle_seconds": 0,
+    "android_api": 35
+  },
+  "comparison_valid": true,
+  "scope": "Same synthetic Pan game, mascot hidden, six idle seconds; emulator measurement, not a physical-device FPS claim."
+}
