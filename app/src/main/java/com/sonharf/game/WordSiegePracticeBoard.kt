@@ -283,8 +283,7 @@ internal fun WordSiegePracticeBoard(
                         compositingStrategy = if (boardMoving) CompositingStrategy.Offscreen else CompositingStrategy.Auto
                     }
                     // The skin's slab belongs to the board: it zooms and pans with the cells.
-                    .wordSiegeBoardFrame(boardSkin, LocalWordSiegePlate.current)
-                    .siegeBoardReflection(LocalSiegeBoardLight.current, boardSkin == WordSiegeBoardSkin.STONE_KEEP),
+                    .wordSiegeBoardFrame(boardSkin, LocalWordSiegePlate.current),
             ) {
                 // The mascot's answer tiles pulse gold while they sit on the board, so it is clear
                 // which letters the hint placed.
@@ -313,7 +312,7 @@ internal fun WordSiegePracticeBoard(
                                 enabled = enabled,
                                 overview = closeScale <= fitScale * 1.3f,
                                 threatened = false,
-                                lastMoveHighlight = if (index in highlightedIndices) highlightAlpha.value else 0f,
+                                lastMoveHighlight = { if (index in highlightedIndices) highlightAlpha.value else 0f },
                                 showDefinitionBadge = resolvedWord?.badgeIndex == index,
                                 onDefinitionClick = { resolvedWord?.word?.let { definitionWord = it } },
                                 onClick = { onCell(index) },
@@ -448,7 +447,7 @@ private fun WordSiegePracticeBoardCell(
     enabled: Boolean,
     overview: Boolean,
     threatened: Boolean,
-    lastMoveHighlight: Float,
+    lastMoveHighlight: () -> Float,
     showDefinitionBadge: Boolean,
     onDefinitionClick: () -> Unit,
     onClick: () -> Unit,
@@ -456,6 +455,7 @@ private fun WordSiegePracticeBoardCell(
     dropTarget: Boolean = false,
     dragSource: Modifier = Modifier,
 ) {
+    val glow = lastMoveHighlight()
     val owner = if (pending) myOwner else cell.owner
     val territory = when {
         owner == 0 -> PracticeSiegeNeutral
@@ -543,13 +543,13 @@ private fun WordSiegePracticeBoardCell(
                     .then(if (letter != null && !pending && !WordSiegeWalnutIvory.enabled) Modifier.wordSiegeCellBevel(dark = false) else Modifier),
             )
             .border(
-                width = if (dropTarget) 3.dp else if (hintGlow != null) 2.2.dp else if (lastMoveHighlight > 0f) 2.5.dp + 1.dp * lastMoveHighlight else .45.dp,
+                width = if (dropTarget) 3.dp else if (hintGlow != null) 2.2.dp else if (glow > 0f) 2.5.dp + 1.dp * glow else .45.dp,
                 color = if (dropTarget) {
                     Color(0xFF2FB36A)
                 } else if (hintGlow != null) {
                     Color(0xFFFFE082)
-                } else if (lastMoveHighlight > 0f) {
-                    PracticeLastMove.copy(alpha = .6f + .4f * lastMoveHighlight)
+                } else if (glow > 0f) {
+                    PracticeLastMove.copy(alpha = .6f + .4f * glow)
                 } else if (letter == null) {
                     // Empty cells have no outline: the recess shading separates them without a grid of lines.
                     Color.Transparent
@@ -580,8 +580,8 @@ private fun WordSiegePracticeBoardCell(
                     ),
             )
         }
-        if (lastMoveHighlight > 0f) {
-            Box(Modifier.matchParentSize().background(PracticeLastMove.copy(alpha = .045f * lastMoveHighlight)))
+        if (glow > 0f) {
+            Box(Modifier.matchParentSize().background(PracticeLastMove.copy(alpha = .045f * glow)))
         }
 
         if (owner != 0 && !pending) {

@@ -43,9 +43,9 @@ live_a = frame("siege-3d-light-first")
 time.sleep(2)
 live_b = frame("siege-3d-light-second")
 live_delta = changed(live_a, live_b)
-assert live_delta > 300, ("Studio light did not move", live_delta)
+assert live_delta < 80, ("Idle wooden board is still redrawing", live_delta)
 runtime = adb("logcat", "-d", "-s", "AndroidRuntime:E")
 Path("Game-revision-sculpted-runtime.log").write_bytes(runtime)
 assert b"FATAL EXCEPTION" not in runtime, runtime
-print("PASS: projected solid stones, sculpted board, stable reduced-motion frame and live studio reflection",
+print("PASS: projected solid stones, sculpted board, stable reduced-motion and quiet idle wood surface",
       static_delta, live_delta, flush=True)

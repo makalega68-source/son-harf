@@ -77,14 +77,14 @@ internal fun RealmBanner(siege: Boolean, title: String, detail: String, compact:
 internal fun Modifier.siegeLanding(pending: Boolean, letter: String?): Modifier {
     if (!pending || letter.isNullOrEmpty()) return this
     val drop = remember(letter) { Animatable(0f) }
-    LaunchedEffect(drop) { drop.animateTo(1f, spring(dampingRatio = .65f, stiffness = 450f)) }
+    LaunchedEffect(drop) { drop.animateTo(1f, spring(dampingRatio = .82f, stiffness = 650f)) }
     return graphicsLayer {
         val lift = 1f - drop.value
-        scaleX = 1f + .18f * lift
+        scaleX = 1f + .08f * lift
         scaleY = scaleX
-        translationY = -size.height * .65f * lift
-        rotationX = -36f * lift
-        rotationZ = -8f * lift
+        translationY = -size.height * .18f * lift
+        rotationX = -12f * lift
+        rotationZ = -3f * lift
         cameraDistance = 15f * density
     }
 }

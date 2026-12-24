@@ -58,8 +58,8 @@ internal enum class WordSiegeBoardSkin(
 ) {
     STONE_KEEP(
         "board_stone_keep", R.drawable.board_plate_stone_keep, R.drawable.store_art_board_stone_keep,
-        listOf(Color(0xFF579A8D), Color(0xFF205D5D), Color(0xFF061D25)), Color(0xFFEDCB7D),
-        Color(0xFF14383D), dark = false, ground = listOf(Color(0xFF183D49), Color(0xFF030B15)),
+        listOf(Color(0xFFF5E8D4), Color(0xFFE7CEAB), Color(0xFFC6A57C)), Color(0xFFD7BE9A),
+        Color(0xFFD8C8AD), dark = false, ground = listOf(Color(0xFFF1E5D2), Color(0xFFE6D7BD)),
     ),
     RIVER_VALLEY(
         "board_river_valley", R.drawable.board_plate_river_valley, R.drawable.store_art_board_river_valley,
@@ -79,10 +79,11 @@ internal enum class WordSiegeBoardSkin(
     ;
 
     /** Rim band on each side as a share of the whole slab (left, top, right, bottom). */
-    val inset: List<Float> get() = RimShare
+    val inset: List<Float> get() = if (this == STONE_KEEP) MapleRimShare else RimShare
 
     companion object {
         private val RimShare = listOf(.055f, .055f, .055f, .055f)
+        private val MapleRimShare = listOf(.025f, .025f, .025f, .025f)
         /** Skins sold in the store. */
         val productIds: Set<String> = setOf(RIVER_VALLEY.id, FROST_CITADEL.id, OBSIDIAN.id)
         fun fromId(id: String?): WordSiegeBoardSkin? = entries.firstOrNull { it.id == id }
@@ -167,13 +168,10 @@ internal fun WordSiegeSkinnedBoard(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.(viewportModifier: Modifier) -> Unit,
 ) {
-    val light = rememberSiegeBoardLight(skin)
-    CompositionLocalProvider(LocalSiegeBoardLight provides light) {
         Column(modifier.background(WordSiegeGameUi.Surface)) {
             WordSiegeBoardCompanionControl()
             WordSiegeBoardSurface(skin, Modifier.fillMaxWidth().weight(1f), content)
         }
-    }
 }
 
 @Composable private fun WordSiegeBoardSurface(
@@ -184,7 +182,7 @@ internal fun WordSiegeSkinnedBoard(
         Box(modifier) { content(Modifier.fillMaxSize()) }
         return
     }
-    val plate = if (skin == WordSiegeBoardSkin.STONE_KEEP) null else ImageBitmap.imageResource(skin.plateRes)
+    val plate = ImageBitmap.imageResource(if (skin == WordSiegeBoardSkin.STONE_KEEP) R.drawable.siege_maple_grain else skin.plateRes)
     Box(modifier.background(Brush.radialGradient(skin.ground))) {
         CompositionLocalProvider(LocalWordSiegePlate provides plate) {
             content(Modifier.fillMaxSize())
@@ -200,7 +198,7 @@ internal fun WordSiegeSkinnedBoard(
 internal fun Modifier.wordSiegeBoardFrame(skin: WordSiegeBoardSkin?, plate: ImageBitmap?): Modifier =
     if (skin == null) this else drawBehind {
         if (skin == WordSiegeBoardSkin.STONE_KEEP) {
-            drawSiegeSculptedFrame(skin)
+            drawSiegeSculptedFrame(skin, plate)
             return@drawBehind
         }
         val e = skin.extent(size.width)

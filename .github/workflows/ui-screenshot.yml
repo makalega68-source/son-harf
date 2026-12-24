@@ -106,6 +106,13 @@ jobs:
           echo "ARENA_APK_SOURCE_SHA=$GITHUB_SHA" >> "$GITHUB_ENV"
       # Without KVM the emulator is software-emulated: it took ~7 minutes to boot and then dropped
       # adb ("Broken pipe") on its first commands. Hardware acceleration makes boot fast and stable.
+      - name: Download previous renderer for isolated emulator comparison
+        uses: actions/download-artifact@v4
+        with:
+          name: ceviz-fildisi-android-teslim
+          run-id: 51427758978
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: renderer-baseline
       - name: Enable KVM for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -127,6 +134,7 @@ jobs:
           script: |
             adb wait-for-device
             for i in 1 2 3 4 5; do adb shell getprop sys.boot_completed | grep -q 1 && adb shell pm list packages >/dev/null 2>&1 && break; echo "package service not ready ($i)"; sleep 15; done
+            python3 scripts/profile_siege.py --baseline renderer-baseline/Kelime-Tahti-Guncel.apk
             for i in 1 2 3; do adb install -r -t Kelime-Tahti-Guncel.apk && break; echo "install retry $i"; sleep 20; adb wait-for-device; done
             adb shell pm list packages | grep -q com.sonharf.game
             # A slow emulator can raise "isn't responding" dialogs for system apps (Quickstep); they
@@ -134,6 +142,7 @@ jobs:
             adb shell settings put global hide_error_dialogs 1 || true
             python3 scripts/verify_siege_sculpted.py
             python3 scripts/publish_siege_preview.py
+            python3 scripts/profile_siege.py
             python3 scripts/verify_premium_revision.py
             python3 scripts/verify_circuit.py
             adb shell am start -W -n com.sonharf.game/.UiScreenshotActivity --ez walnut_ivory_board true
@@ -232,6 +241,8 @@ jobs:
             Mascot-*
             Home-*
             app/build/test-results/testDebugUnitTest/*.xml
+            Siege-*-Profile.json
+            Siege-*-gfx.txt
           if-no-files-found: error
           retention-days: 7
 
@@ -257,6 +268,7 @@ jobs:
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
             git add -- Arena-Android-Provenance.json
+            if [ -f Siege-Render-Profile.json ]; then git add -- Siege-Render-Profile.json; fi
             for image in Game-circuit-*-Android.png Game-revision-*-Android.png Game-failure-Android.png; do [ ! -f "$image" ] || git add -- "$image"; done
             if [ -f Game-welcome-Android.png ]; then git add -- Game-welcome-Android.png; fi
             git commit -m "Android arena screenshots for ${GITHUB_SHA::8} [no apk]"

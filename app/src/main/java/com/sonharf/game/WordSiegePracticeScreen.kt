@@ -123,6 +123,7 @@ private fun WordSiegePracticeContent(
     var siegeHintCells by remember { mutableStateOf<List<Int>>(emptyList()) }
     var hintSearching by remember { mutableStateOf(false) }
     val hintScope = androidx.compose.runtime.rememberCoroutineScope()
+    var scoreDetails by remember { mutableStateOf(false) }
     var boardViewportMode by remember { mutableStateOf(WordSiegeBoardViewportMode.FIT) }
     var actionVfxEvent by remember { mutableIntStateOf(0) }
     // The result dialog waits a moment so the mascot's celebration on the board is seen first.
@@ -167,7 +168,9 @@ private fun WordSiegePracticeContent(
     val displayedOwner = state.currentOwner
     // Tile selection and board placement must stay responsive even while the dictionary snapshot is warming up.
     // Dictionary readiness is enforced only when the player submits the move.
-    val canPlayerAct = state.status == "playing" && state.currentOwner == 1 && !botThinking
+    var submitting by remember { mutableStateOf(false) }
+    val moveScope = rememberCoroutineScope()
+    val canPlayerAct = state.status == "playing" && state.currentOwner == 1 && !botThinking && !submitting
     val rackOrder = remember(state.playerRack, shuffleSeed) {
         if (shuffleSeed == 0) state.playerRack.indices.toList()
         else wordSiegeShuffledRackIndices(state.playerRack.length, shuffleSeed)
@@ -328,7 +331,17 @@ private fun WordSiegePracticeContent(
             )
             return
         }
-        runCatching { WordSiegePracticeEngine.applyMove(state, 1, placements) }
+        if (!canPlayerAct || placements.isEmpty()) return
+        val before = state
+        val tiles = placements.toMap()
+        submitting = true
+        moveScope.launch {
+        try {
+        val result = withContext(Dispatchers.Default) {
+            runCatching { WordSiegePracticeEngine.applyMove(before, 1, tiles) }
+        }
+        if (state !== before) return@launch
+        result
             .onSuccess { (next, move) ->
                 enqueueCapture(state, next, 1)
                 state = next
@@ -347,6 +360,8 @@ private fun WordSiegePracticeContent(
                 notice = wordSiegeFriendlyError(it.message.orEmpty())
                 SonHarfSoundFx.warning()
             }
+        } finally { submitting = false }
+        }
     }
 
     val activeCapture = captureQueue.firstOrNull()
@@ -421,7 +436,9 @@ private fun WordSiegePracticeContent(
                 }
             } else {
                 // The plan was made on a snapshot; if the board moved on meanwhile, pass instead of crashing.
-                val applied = runCatching { WordSiegePracticeEngine.applyMove(state, 2, planned.placements) }.getOrNull()
+                val botSnapshot = state
+                val applied = withContext(Dispatchers.Default) { runCatching { WordSiegePracticeEngine.applyMove(botSnapshot, 2, planned.placements) }.getOrNull() }
+                if (state !== botSnapshot) return@LaunchedEffect
                 if (applied == null) {
                     state = WordSiegePracticeEngine.pass(state, 2)
                     return@LaunchedEffect
@@ -486,6 +503,7 @@ private fun WordSiegePracticeContent(
                             maxLines = 1,
                         )
                     }
+                    if (scoreDetails) TextButton(onClick = { scoreDetails = false }) { Text(sh("Küçült", "Collapse"), fontSize = 10.sp) }
                     if (!matchmakingFallback) {
                         IconButton(
                             onClick = { tutorialStep = 0 },
@@ -509,7 +527,7 @@ private fun WordSiegePracticeContent(
                 }
                 }
 
-                if (boardViewportMode == WordSiegeBoardViewportMode.CLOSE) {
+                if (!scoreDetails || boardViewportMode == WordSiegeBoardViewportMode.CLOSE) {
                     PanSiegeCompactScoreStrip(
                         mine = playerProfile,
                         myName = playerProfile?.displayName ?: sh("Sen", "You"),
@@ -520,6 +538,9 @@ private fun WordSiegePracticeContent(
                         rivalScore = displayedBotScore,
                         rivalActive = displayedOwner == 2,
                         bagCount = state.bag.length,
+                        onDetails = if (boardViewportMode == WordSiegeBoardViewportMode.FIT) ({ scoreDetails = true }) else null,
+                        onMyScoreCenter = { playerScoreTargetInWindow = it },
+                        onRivalScoreCenter = { botScoreTargetInWindow = it },
                     )
                 } else
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -634,7 +655,7 @@ private fun WordSiegePracticeContent(
                             }
                         },
                     )
-                    ArenaMoveImpact(eventKey = if (actionVfxEvent > 0) actionVfxEvent.toString() else null,
+                    SiegeMoveAccent(eventKey = if (actionVfxEvent > 0) actionVfxEvent.toString() else null,
                         label = lastMove?.let { move ->
                             if (move.opponentCaptured > 0) sh("KÜP ELE GEÇİRİLDİ · ${move.opponentCaptured}", "CUBES CAPTURED · ${move.opponentCaptured}")
                             else "${move.primaryWord} · +${move.wordScore}"

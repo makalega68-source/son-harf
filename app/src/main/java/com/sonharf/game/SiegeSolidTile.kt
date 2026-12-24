@@ -4,9 +4,12 @@ import android.graphics.Canvas as NativeCanvas
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Picture
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.util.LruCache
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -97,19 +100,41 @@ private class SiegeSolidPainter(word: String, value: String, face: Int, ink: Int
     }
 }
 
-/** Static, allocation-free drawing after setup; no renderer thread or per-cell animation. */
+/** Shared, resolution-independent display lists. Repeated letters never rebuild their 3D planes. */
+internal object SiegeTilePictures {
+    private data class Key(val text: String, val value: String, val face: Int, val ink: Int)
+    private val cache = LruCache<Key, Picture>(96)
+    var builds: Int = 0
+        private set
+
+    fun get(text: String, value: String, face: Int, ink: Int): Picture {
+        val key = Key(text, value, face, ink)
+        cache.get(key)?.let { return it }
+        val picture = Picture()
+        val canvas = picture.beginRecording(512, 512)
+        try { SiegeSolidPainter(text, value, face, ink).draw(canvas, 512f) }
+        finally { picture.endRecording() }
+        builds++
+        cache.put(key, picture)
+        return picture
+    }
+}
+
+/** Replay one cached display list; no projection, shader creation or renderer thread per frame. */
 @Composable internal fun SiegeSolidTile(text: String, value: String, face: Color, ink: Color,
     modifier: Modifier, description: String, used: Boolean = false) {
-    val painter = remember(text, value, face, ink) { SiegeSolidPainter(text, value, face.toArgb(), ink.toArgb()) }
+    val picture = remember(text, value, face, ink) { SiegeTilePictures.get(text, value, face.toArgb(), ink.toArgb()) }
+    val target = remember { RectF() }
     val accessible = if (description.isBlank()) modifier else modifier.semantics { contentDescription = description }
     Canvas(accessible) {
         val side = size.minDimension
         val canvas = drawContext.canvas.nativeCanvas
         val token = canvas.save()
         try {
-            canvas.scale(size.width / side.coerceAtLeast(1f), size.height / side.coerceAtLeast(1f))
-            if (used) canvas.saveLayerAlpha(0f, 0f, side, side, 75)
-            painter.draw(canvas, side)
+            if (side < 2f) return@Canvas
+            if (used) canvas.saveLayerAlpha(0f, 0f, size.width, size.height, 75)
+            target.set(0f, 0f, size.width, size.height)
+            canvas.drawPicture(picture, target)
         } finally { canvas.restoreToCount(token) }
     }
 }

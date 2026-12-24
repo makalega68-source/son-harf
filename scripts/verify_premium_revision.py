@@ -91,7 +91,7 @@ def board_frame(visible, name):
         width, height, bpp, rows = rgb_rows(data)
         assert (width, height) == (1080, 2400), (width, height)
         blue = 0
-        for y in range(int(height * .28), int(height * .73), 4):
+        for y in range(int(height * .12), int(height * .85), 4):
             for x in range(0, width, 4):
                 r, g, b = rows[y][x*bpp:x*bpp+3]
                 blue += r > 150 and b > 160 and g < 145 and r - g > 60 and b - g > 75
@@ -110,7 +110,7 @@ def pan_toggle():
     assert (width, height) == (1080, 2400), (width, height)
     bands = []
     start = None
-    for y in range(int(height * .23), int(height * .42)):
+    for y in range(int(height * .08), int(height * .45)):
         gold = 0
         for x in range(int(width * .73), int(width * .78), 2):
             r, g, b = rows[y][x*bpp:x*bpp+3]

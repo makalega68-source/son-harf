@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -13,6 +14,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -72,136 +75,64 @@ internal fun wordSiegeCaptureStaggerDelayMs(ordinal: Int): Long =
 internal fun wordSiegeCapturePositionReady(position: Offset): Boolean =
     position.x.isFinite() && position.y.isFinite()
 
+/** At most six visible couriers, regardless of the number of captured cells. */
+internal fun siegeCaptureGroups(indices: List<Int>): List<List<Int>> {
+    val cells = indices.distinct()
+    if (cells.isEmpty()) return emptyList()
+    return cells.chunked((cells.size + 5) / 6)
+}
+
 @Composable
 internal fun WordSiegeCaptureFlightOverlay(
     effect: WordSiegeCaptureEffect,
     sourcePositionsInWindow: Map<Int, Offset>,
     anchorOriginInWindow: Offset,
 ) {
-    val allSourcesReady = effect.batch.indices.all { index ->
-        sourcePositionsInWindow[index]?.let(::wordSiegeCapturePositionReady) == true
-    }
-    val ready = allSourcesReady &&
-        wordSiegeCapturePositionReady(effect.targetInWindow) &&
-        wordSiegeCapturePositionReady(anchorOriginInWindow)
-
-    val frozenSources = remember(effect.batch.updateKey, ready) {
-        if (ready) sourcePositionsInWindow.toMap() else emptyMap()
-    }
-    val frozenTarget = remember(effect.batch.updateKey, ready) {
-        if (ready) effect.targetInWindow else Offset.Unspecified
-    }
-    val progresses = remember(effect.batch.updateKey) {
-        effect.batch.indices.map { Animatable(0f) }
-    }
-    var started by remember(effect.batch.updateKey) { mutableStateOf(false) }
-    val onCubeArrived by rememberUpdatedState(effect.onCubeArrived)
-    val onFinished by rememberUpdatedState(effect.onFinished)
-
+    val view = androidx.compose.ui.platform.LocalView.current
+    val density = LocalDensity.current
+    val ready = effect.batch.indices.all { sourcePositionsInWindow[it]?.let(::wordSiegeCapturePositionReady) == true } &&
+        wordSiegeCapturePositionReady(effect.targetInWindow) && wordSiegeCapturePositionReady(anchorOriginInWindow)
+    var frozen by remember(effect.batch.updateKey) { mutableStateOf<Pair<Map<Int, Offset>, Offset>?>(null) }
     LaunchedEffect(effect.batch.updateKey, ready) {
-        if (!ready || started) return@LaunchedEffect
-        started = true
-        coroutineScope {
-            progresses.forEachIndexed { ordinal, animation ->
-                launch {
-                    delay(wordSiegeCaptureStaggerDelayMs(ordinal))
-                    animation.snapTo(0f)
-                    animation.animateTo(
-                        targetValue = 1f,
-                        animationSpec = tween(
-                            durationMillis = WORD_SIEGE_CAPTURE_FLIGHT_MS,
-                            easing = FastOutSlowInEasing,
-                        ),
-                    )
-                    onCubeArrived(effect.batch.indices[ordinal])
-                }
-            }
-        }
-        onFinished()
+        if (ready && frozen == null) frozen = sourcePositionsInWindow.toMap() to effect.targetInWindow
     }
-
-    if (!ready || frozenSources.isEmpty()) return
-
-    val popupHalfPx = with(LocalDensity.current) { 36.dp.toPx() }
-
-    effect.batch.indices.forEachIndexed { ordinal, index ->
-        val progress = progresses[ordinal].value
-        if (progress <= 0.001f || progress >= 0.9999f) return@forEachIndexed
-
-        val start = frozenSources.getValue(index)
-        val point = wordSiegeCaptureArcPoint(start, frozenTarget, progress)
-        val earlier = wordSiegeCaptureArcPoint(start, frozenTarget, (progress - .055f).coerceAtLeast(0f))
-        val velocity = point - earlier
-        val localPoint = point - anchorOriginInWindow
-
-        Popup(
-            alignment = Alignment.TopStart,
-            offset = IntOffset(
-                x = (localPoint.x - popupHalfPx).roundToInt(),
-                y = (localPoint.y - popupHalfPx).roundToInt(),
-            ),
-            properties = PopupProperties(focusable = false),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(72.dp)
-                    .graphicsLayer {
-                        alpha = when {
-                            progress < .10f -> (progress / .10f).coerceIn(0f, 1f)
-                            progress > .86f -> ((1f - progress) / .14f).coerceIn(0f, 1f)
-                            else -> 1f
-                        }
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val center = Offset(size.width / 2f, size.height / 2f)
-                    if (progress < .26f) {
-                        val flash = (1f - progress / .20f).coerceIn(0f, 1f)
-                        drawCircle(
-                            color = effect.accent.copy(alpha = .18f * flash),
-                            radius = 18.dp.toPx() + 8.dp.toPx() * (1f - flash),
-                            center = center,
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()),
-                        )
-                    }
-
-                    val length = sqrt(velocity.x * velocity.x + velocity.y * velocity.y)
-                    val unit = if (length > .001f) {
-                        Offset(velocity.x / length, velocity.y / length)
-                    } else {
-                        Offset.Zero
-                    }
-                    repeat(3) { particle ->
-                        val distance = (particle + 1) * 5.5f
-                        drawCircle(
-                            color = effect.accent.copy(alpha = .22f * (1f - particle / 3f)),
-                            radius = (2.2f - particle * .38f).dp.toPx(),
-                            center = center - unit * distance,
-                        )
-                    }
-                    drawCircle(
-                        color = effect.accent.copy(alpha = .16f),
-                        radius = 15.dp.toPx(),
-                        center = center,
-                    )
-                }
-                // A crisp score medallion replaces the oversized bitmap flash.
-                Canvas(Modifier.size(32.dp)) {
-                    drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(
-                        listOf(Color(0xFFFFFCF1), Color(0xFFE8D4A1)), center = center,
-                        radius = size.minDimension / 2f,
-                    ))
-                    drawCircle(Color(0xFFB18B47).copy(alpha = .75f),
-                        radius = size.minDimension / 2f - .5.dp.toPx(),
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(.8.dp.toPx()))
-                }
-                Text(
-                    text = "+$WORD_SIEGE_CAPTURE_POINTS_PER_CUBE",
-                    color = Color(0xFF45484C),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
+    val flight = frozen ?: return
+    val groups = remember(effect.batch.updateKey) { siegeCaptureGroups(effect.batch.indices) }
+    val time = remember(effect.batch.updateKey) { Animatable(0f) }
+    val done = rememberUpdatedState(effect.onFinished)
+    val arrival = rememberUpdatedState(effect.onCubeArrived)
+    LaunchedEffect(effect.batch.updateKey) {
+        time.animateTo(1f, tween(760, easing = androidx.compose.animation.core.LinearEasing))
+        androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
+            effect.batch.indices.distinct().forEach { arrival.value(it) }
+            done.value()
+        }
+    }
+    val ink = remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = android.graphics.Paint.Align.CENTER
+        typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+    } }
+    // One fixed window, one timeline, draw-only progress: never one window per cube.
+    Popup(alignment = Alignment.TopStart,
+        offset = IntOffset(-anchorOriginInWindow.x.roundToInt(), -anchorOriginInWindow.y.roundToInt()),
+        properties = PopupProperties(focusable = false, clippingEnabled = false)) {
+        Canvas(androidx.compose.ui.Modifier.requiredSize(
+            with(density) { view.rootView.width.toDp() }, with(density) { view.rootView.height.toDp() })) {
+            val t = time.value
+            groups.forEachIndexed { ordinal, cells ->
+                val local = ((t - ordinal * .035f) / .80f).coerceIn(0f, 1f)
+                if (local <= 0f || local >= 1f) return@forEachIndexed
+                val eased = FastOutSlowInEasing.transform(local)
+                val start = flight.first.getValue(cells[cells.size / 2])
+                val point = wordSiegeCaptureArcPoint(start, flight.second, eased)
+                val alpha = minOf(1f, local * 8f, (1f - local) * 9f)
+                drawCircle(effect.accent.copy(alpha = .12f * alpha), 20.dp.toPx(), point)
+                drawCircle(Color(0xFFFFF4DC).copy(alpha = alpha), 14.dp.toPx(), point)
+                drawCircle(effect.accent.copy(alpha = .65f * alpha), 14.dp.toPx(), point,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                ink.color = Color(0xFF4C4436).copy(alpha = alpha).toArgb()
+                ink.textSize = 11.dp.toPx()
+                drawContext.canvas.nativeCanvas.drawText("+${cells.size * WORD_SIEGE_CAPTURE_POINTS_PER_CUBE}", point.x, point.y + ink.textSize * .35f, ink)
             }
         }
     }

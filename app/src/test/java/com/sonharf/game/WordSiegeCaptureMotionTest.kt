@@ -39,6 +39,19 @@ class WordSiegeCaptureMotionTest {
         assertEquals(150L, wordSiegeCaptureStaggerDelayMs(3))
     }
 
+    @Test fun aFullBoardUsesAtMostSixCouriersWithoutDroppingPoints() {
+        val cells = (0 until 225).toList()
+        val groups = siegeCaptureGroups(cells)
+        org.junit.Assert.assertTrue(groups.size <= 6)
+        assertEquals(cells, groups.flatten())
+        assertEquals(450, groups.sumOf { it.size * WORD_SIEGE_CAPTURE_POINTS_PER_CUBE })
+    }
+
+    @Test fun duplicateCaptureIndicesAreSettledOnlyOnce() {
+        assertEquals(listOf(1, 2, 3), siegeCaptureGroups(listOf(1, 1, 2, 3, 2)).flatten())
+        assertEquals(emptyList<List<Int>>(), siegeCaptureGroups(emptyList()))
+    }
+
     private fun assertOffsetEquals(expected: Offset, actual: Offset) {
         assertEquals(expected.x, actual.x, .001f)
         assertEquals(expected.y, actual.y, .001f)

@@ -377,6 +377,7 @@ internal fun WordSiegePanMatch(
         return
     }
 
+    var scoreDetails by remember { mutableStateOf(false) }
     WordSiegeGameTheme {
     Box(Modifier.fillMaxSize()) {
     Column(
@@ -404,6 +405,7 @@ internal fun WordSiegePanMatch(
                     fontWeight = FontWeight.Black,
                 )
             }
+            if (scoreDetails) TextButton(onClick = { scoreDetails = false }) { Text(sh("Küçült", "Collapse"), fontSize = 10.sp) }
             IconButton(onClick = onForfeit, enabled = game.status == "playing" && !busy, modifier = Modifier.size(40.dp)) {
                 Icon(Icons.Rounded.Flag, sh("Pes et", "Forfeit"), tint = WordSiegeGameUi.Red)
             }
@@ -411,7 +413,7 @@ internal fun WordSiegePanMatch(
 
         }
 
-        if (boardViewportMode != WordSiegeBoardViewportMode.FIT && game.status == "playing") {
+        if ((!scoreDetails || boardViewportMode != WordSiegeBoardViewportMode.FIT) && game.status == "playing") {
             PanSiegeCompactScoreStrip(
                 mine = mine,
                 myName = mine?.displayName ?: sh("Sen", "You"),
@@ -422,6 +424,9 @@ internal fun WordSiegePanMatch(
                 rivalScore = displayedRivalScore,
                 rivalActive = displayedCurrentPlayerId == opponentId,
                 bagCount = game.bag.length,
+                onDetails = if (boardViewportMode == WordSiegeBoardViewportMode.FIT) ({ scoreDetails = true }) else null,
+                onMyScoreCenter = { myScoreTargetInWindow = it },
+                onRivalScoreCenter = { rivalScoreTargetInWindow = it },
             )
         } else
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -546,7 +551,7 @@ internal fun WordSiegePanMatch(
             hint = hintRequest,
             hintCells = hintCells,
         )
-        ArenaMoveImpact(
+        SiegeMoveAccent(
             eventKey = lastMove?.id?.toString(),
             label = lastMove?.let { move ->
                 when {
@@ -985,8 +990,7 @@ private fun PanSiegeBoard(
                         compositingStrategy = if (boardMoving) CompositingStrategy.Offscreen else CompositingStrategy.Auto
                     }
                     // The skin's slab belongs to the board: it zooms and pans with the cells.
-                    .wordSiegeBoardFrame(boardSkin, LocalWordSiegePlate.current)
-                    .siegeBoardReflection(LocalSiegeBoardLight.current, boardSkin == WordSiegeBoardSkin.STONE_KEEP),
+                    .wordSiegeBoardFrame(boardSkin, LocalWordSiegePlate.current),
             ) {
                 repeat(WordSiegeBoardSpec.Size) { row ->
                     Row {
@@ -1575,21 +1579,24 @@ internal fun PanSiegeCompactScoreStrip(
     rivalScore: Int,
     rivalActive: Boolean,
     bagCount: Int,
+    onDetails: (() -> Unit)? = null,
+    onMyScoreCenter: (Offset) -> Unit = {},
+    onRivalScoreCenter: (Offset) -> Unit = {},
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth().height(46.dp),
+        modifier = Modifier.fillMaxWidth().height(46.dp).then(if (onDetails != null) Modifier.clickable(onClick = onDetails) else Modifier),
         shape = RoundedCornerShape(16.dp),
         color = WordSiegeGameUi.Surface,
         border = BorderStroke(1.dp, WordSiegeGameUi.Gold.copy(alpha = .4f)),
         shadowElevation = 3.dp,
     ) {
         Row(Modifier.fillMaxSize().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            PanSiegeStripSide(mine, myName, myScore, myActive, PanSiegeMineBorder, mirrored = false, Modifier.weight(1f))
+            PanSiegeStripSide(mine, myName, myScore, myActive, PanSiegeMineBorder, mirrored = false, Modifier.weight(1f), onMyScoreCenter)
             Column(Modifier.padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(sh("TORBA", "BAG"), color = WordSiegeGameUi.Muted, fontSize = 7.sp, fontWeight = FontWeight.Black)
+                Text(if (onDetails != null) sh("SKORLAR ⌄", "SCORES ⌄") else sh("TORBA", "BAG"), color = WordSiegeGameUi.Muted, fontSize = 7.sp, fontWeight = FontWeight.Black)
                 Text("$bagCount", color = WordSiegeGameUi.Text, fontSize = 13.sp, fontWeight = FontWeight.Black)
             }
-            PanSiegeStripSide(rival, rivalName, rivalScore, rivalActive, PanSiegeRivalBorder, mirrored = true, Modifier.weight(1f))
+            PanSiegeStripSide(rival, rivalName, rivalScore, rivalActive, PanSiegeRivalBorder, mirrored = true, Modifier.weight(1f), onRivalScoreCenter)
         }
     }
 }
@@ -1603,6 +1610,7 @@ private fun PanSiegeStripSide(
     accent: Color,
     mirrored: Boolean,
     modifier: Modifier,
+    onScoreCenter: (Offset) -> Unit = {},
 ) {
     Row(
         modifier
@@ -1624,7 +1632,7 @@ private fun PanSiegeStripSide(
         }
         val points: @Composable () -> Unit = {
             Text("$score", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black,
-                modifier = Modifier.background(accent, RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 1.dp))
+                modifier = Modifier.onGloballyPositioned { onScoreCenter(it.localToWindow(Offset(it.size.width / 2f, it.size.height / 2f))) }.background(accent, RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 1.dp))
         }
         if (mirrored) { points(); label(Modifier.weight(1f)); avatar() } else { avatar(); label(Modifier.weight(1f)); points() }
     }

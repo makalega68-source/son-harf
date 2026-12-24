@@ -1,0 +1,35 @@
+"""Compare real Android idle rendering of the previous and current Siege screen."""
+import argparse,json,re,subprocess,time
+from pathlib import Path
+p=argparse.ArgumentParser();p.add_argument('--baseline');args=p.parse_args()
+def adb(*a,check=True):
+    return subprocess.run(['adb',*a],capture_output=True,check=check,timeout=45).stdout
+assert adb('shell','getprop','ro.kernel.qemu').strip()==b'1','Profiling installer is emulator-only'
+if args.baseline:
+    adb('uninstall','com.sonharf.game',check=False)
+    adb('install','-t',args.baseline)
+    adb('shell','am','start','-W','-n','com.sonharf.game/.UiScreenshotActivity','--es','game_stage','sculpted-board')
+    time.sleep(2)
+adb('shell','input','keyevent','3');time.sleep(2)
+adb('shell','am','force-stop','com.sonharf.game')
+adb('shell','am','start','-W','-n','com.sonharf.game/.UiScreenshotActivity','--es','game_stage','premium-board','--ez','board_motion','true')
+time.sleep(4)
+adb('shell','dumpsys','gfxinfo','com.sonharf.game','reset')
+time.sleep(6)
+raw=adb('shell','dumpsys','gfxinfo','com.sonharf.game').decode(errors='replace')
+m=re.search(r'Total frames rendered:\s*(\d+)',raw)
+assert m,'Missing Android frame statistics'
+result={'frames_in_six_idle_seconds':int(m.group(1)),'android_api':35}
+if args.baseline:
+    Path('Siege-Baseline-Profile.json').write_text(json.dumps(result))
+    Path('Siege-Baseline-gfx.txt').write_text(raw)
+    adb('uninstall','com.sonharf.game')
+else:
+    previous=json.loads(Path('Siege-Baseline-Profile.json').read_text())
+    comparable=previous['frames_in_six_idle_seconds']>=20
+    if comparable:
+        assert result['frames_in_six_idle_seconds']<=max(8,previous['frames_in_six_idle_seconds']*.30),(previous,result)
+    report={'previous':previous,'current':result,'comparison_valid':comparable,'scope':'Same synthetic Pan game, mascot hidden, six idle seconds; emulator measurement, not a physical-device FPS claim.'}
+    Path('Siege-Render-Profile.json').write_text(json.dumps(report,indent=2))
+    Path('Siege-Current-gfx.txt').write_text(raw)
+    print('PASS Android idle renderer profile:',json.dumps(report),flush=True)
