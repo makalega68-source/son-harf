@@ -1,0 +1,10 @@
+{
+  "source": "dd94a73b8ed43c7775897c521417d44a1ca29a81",
+  "workflow_source": "a4d02b01ad668d9708445e43cfdea0e0c3d124a2",
+  "unit_tests": 506,
+  "failures": 0,
+  "android_api": 35,
+  "screenshots_use_deterministic_debug_fixtures": true,
+  "ui_status": "success",
+  "live_sessions_have_separate_report": true
+}
