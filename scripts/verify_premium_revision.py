@@ -237,7 +237,7 @@ def verify_board():
 if __name__ == "__main__":
     adb("logcat", "-c")
     failures = []
-    for check in (verify_board, verify_ai, verify_wood_actions):
+    for check in (verify_board, verify_ai, verify_wood_actions, verify_club_and_collection):
         try:
             check()
         except Exception as exc:

@@ -20,6 +20,20 @@ raw=adb('shell','dumpsys','gfxinfo','com.sonharf.game').decode(errors='replace')
 m=re.search(r'Total frames rendered:\s*(\d+)',raw)
 assert m,'Missing Android frame statistics'
 result={'frames_in_six_idle_seconds':int(m.group(1)),'android_api':35}
+# Exercise the same zoom/pan gestures on both renderers, rather than inferring motion
+# performance from idle counts. Percentiles are recorded, not compared as physical FPS.
+adb('shell','input','tap','540','1000');time.sleep(.09)
+adb('shell','input','tap','540','1000');time.sleep(1)
+adb('shell','dumpsys','gfxinfo','com.sonharf.game','reset')
+for _ in range(3):
+    adb('shell','input','swipe','540','1000','760','1190','260')
+    adb('shell','input','swipe','760','1190','540','1000','260')
+moving=adb('shell','dumpsys','gfxinfo','com.sonharf.game').decode(errors='replace')
+result['pan_frame_percentiles_ms']={k:int(v) for k,v in re.findall(r'(50th|90th|95th|99th) percentile:\s*(\d+)ms',moving)}
+result['pan_frames_rendered']=int(re.search(r'Total frames rendered:\s*(\d+)',moving).group(1))
+result['scope']='Android emulator, identical synthetic scene and six pan gestures; not physical-device FPS'
+raw += '\nPAN GESTURES\n' + moving
+
 if args.baseline:
     Path('Siege-Baseline-Profile.json').write_text(json.dumps(result))
     Path('Siege-Baseline-gfx.txt').write_text(raw)
