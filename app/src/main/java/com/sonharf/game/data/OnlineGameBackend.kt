@@ -271,7 +271,7 @@ class OnlineGameBackend(private val supabase: SupabaseClient = SupabaseProvider.
         supabase.postgrest.rpc(
             "get_premier_reconnect_clock_v1",
             buildJsonObject { put("p_room_id", roomId) },
-        ).decodeSingle()
+        ).decodeObjectRpc()
 
     suspend fun botTakeTurn(roomId: String): GameRoomDto =
         supabase.postgrest.rpc("bot_take_turn", buildJsonObject { put("p_room_id", roomId) }).decodeSingle()

@@ -49,7 +49,7 @@ import kotlinx.serialization.json.put
 )
 
 /** Arena RPCs return a JSON object (jsonb), not a table-row array. */
-internal inline fun <reified T> PostgrestResult.decodeCircuitRpc(): T = decodeAs()
+internal inline fun <reified T> PostgrestResult.decodeCircuitRpc(): T = decodeObjectRpc()
 
 internal object CompetitionCircuit {
     suspend fun open(format: String, language: String, publicQueue: Boolean, region: Int): CircuitRoom =

@@ -30,4 +30,21 @@ class CircuitRpcDecodingTest {
         assertNull(map.regions.single().owner)
         assertEquals(12, map.standings.single().trophies)
     }
+
+    @Test fun turnAndReconnectClockObjectsKeepTheirServerMilliseconds() {
+        val turn = PostgrestResult("""{"remaining_ms":12345,"server_now":"2026-12-26T10:00:00Z","turn_deadline":"2026-12-26T10:00:12.345Z"}""", Headers.Empty, client.postgrest).decodeObjectRpc<PremierTurnClockDto>()
+        val reconnect = PostgrestResult("""{"remaining_ms":6500,"reconnect_deadline":"2026-12-26T10:00:06.500Z"}""", Headers.Empty, client.postgrest).decodeObjectRpc<PremierReconnectClockDto>()
+        assertEquals(12345L, turn.remainingMs)
+        assertEquals(6500L, reconnect.remainingMs)
+    }
+    @Test fun existingBoosterEntitlementsAndRemainingCountsSurviveObjectDecoding() {
+        val status = PostgrestResult("""{"hint_count":2,"swap_count":1,"multiplier_count":3,"multiplier_armed":true,"my_turn":true}""", Headers.Empty, client.postgrest).decodeObjectRpc<PremierBoosterStatusDto>()
+        val hint = PostgrestResult("""{"success":true,"whisper":"K…M","word_length":5,"remaining":1}""", Headers.Empty, client.postgrest).decodeObjectRpc<PremierHintResultDto>()
+        val swap = PostgrestResult("""{"success":true,"required_override":"K","remaining":0}""", Headers.Empty, client.postgrest).decodeObjectRpc<PremierSwapResultDto>()
+        val multiplier = PostgrestResult("""{"success":true,"multiplier_armed":true,"remaining":2}""", Headers.Empty, client.postgrest).decodeObjectRpc<PremierMultiplierResultDto>()
+        assertEquals(2, status.hintCount); assertEquals(3, status.multiplierCount)
+        assertTrue(status.multiplierArmed); assertTrue(status.myTurn)
+        assertEquals(1, hint.remaining); assertEquals(5, hint.wordLength)
+        assertEquals("K", swap.requiredOverride); assertTrue(multiplier.multiplierArmed)
+    }
 }
