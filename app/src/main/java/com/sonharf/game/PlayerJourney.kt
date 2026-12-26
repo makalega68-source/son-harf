@@ -23,11 +23,16 @@ internal fun nextJourneyMission(all: List<UnifiedMissionDto>) =
     onCosmetics: () -> Unit, onPro: () -> Unit, isPro: Boolean) {
     val user = backend.currentUserId()
     var next by remember(user) { mutableStateOf<UnifiedMissionDto?>(null) }
+    var shared by remember(user) { mutableStateOf<ClubWeeklyMissionDto?>(null) }
     var club by remember(user) { mutableStateOf<MyClubDto?>(null) }
     LaunchedEffect(user) {
         if (user != null) {
             launch { next = runCatching { nextJourneyMission(backend.getUnifiedMissions()) }.getOrNull() }
-            launch { club = runCatching { backend.getMyClub() }.getOrNull() }
+            launch {
+                club = runCatching { backend.getMyClub() }.getOrNull()
+                if (club != null) shared = runCatching { backend.getClubWeeklyMissions()
+                    .filterNot { it.claimed }.minByOrNull { it.targetPoints } }.getOrNull()
+            }
         }
     }
     Surface(onClick=onProgress, shape=RoundedCornerShape(18.dp), color=Color(0xFF11394A),
@@ -43,8 +48,15 @@ internal fun nextJourneyMission(all: List<UnifiedMissionDto>) =
             } ?: Text(sh("Hızlı eğitim  ·  Günlük hedefler  ·  Sezon","Quick training  ·  Daily goals  ·  Season"),color=Color.White,fontSize=13.sp)
         }
     }
-    HomeDiscoveryCard(sh("Kulüp Merkezi","Club Centre"), club?.let {
-        it.name+"   ·   "+sh("${it.memberCount} üye  ·  ${it.weeklyPoints} haftalık puan","${it.memberCount} members  ·  ${it.weeklyPoints} weekly points")
+    HomeDiscoveryCard(if (club == null) sh("Kulüp bul","Find a club") else sh("Kulübüm","My club"), club?.let {
+        it.name+"   ·   "+sh("${it.memberCount} üye  ·  ${it.weeklyPoints} haftalık puan","${it.memberCount} members  ·  ${it.weeklyPoints} weekly points")+
+            shared?.let { mission -> "\n"+when {
+                mission.eligible -> sh("Kulüp ödülün hazır","Club reward available")
+                mission.clubPoints<mission.targetPoints -> sh("Takım hedefine ${mission.targetPoints-mission.clubPoints} puan kaldı",
+                    "${mission.targetPoints-mission.clubPoints} points to the team goal")
+                else -> sh("Kişisel katkın ${mission.myPoints} / ${mission.minContribution}",
+                    "Your contribution ${mission.myPoints} / ${mission.minContribution}")
+            }}.orEmpty()
     } ?: sh("Kulübünü kur · Takımını bul · 5’e 5 savaş","Start a club · Find your team · Battle 5v5"),onClubs)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
         Box(Modifier.weight(1f)) { HomeDiscoveryCard(sh("İmzanı oluştur","Make it yours"),sh("Stil koleksiyonları","Style collections"),onCosmetics) }

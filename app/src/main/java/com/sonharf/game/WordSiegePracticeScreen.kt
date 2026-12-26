@@ -252,6 +252,7 @@ private fun WordSiegePracticeContent(
         val next = wordSiegeDropTile(placements, state.board, rackIndex, fromCell, target)
         if (rackIndex in next.values && (tutorialStep == 1 || tutorialStep == 2)) tutorialStep = 3
         placements = next
+        SonHarfSoundFx.tileLand()
     }
 
     fun clearSelection() {
@@ -354,7 +355,7 @@ private fun WordSiegePracticeContent(
                 )
                 if (tutorialStep == 3) tutorialStep = 4
                 clearSelection()
-                SonHarfSoundFx.wordAccepted()
+                if (move.opponentCaptured > 0) SonHarfSoundFx.castleCapture() else SonHarfSoundFx.wordAccepted()
             }
             .onFailure {
                 notice = wordSiegeFriendlyError(it.message.orEmpty())
@@ -453,7 +454,7 @@ private fun WordSiegePracticeContent(
                     "${botProfile.name}: ${move.primaryWord} • Kelime +${move.wordScore} • Küp +$areaPoints",
                     "${botProfile.name}: ${move.primaryWord} • Word +${move.wordScore} • Cubes +$areaPoints",
                 )
-                SonHarfSoundFx.scoreTick()
+                SonHarfSoundFx.rivalMove()
             }
         } finally {
             botThinking = false
@@ -649,6 +650,7 @@ private fun WordSiegePracticeContent(
                                 val rackIndex = selectedRackIndex ?: return@WordSiegePracticeBoard
                                 if (rackIndex !in placements.values) {
                                     placements = placements + (boardIndex to rackIndex)
+                                    SonHarfSoundFx.tileLand()
                                     selectedRackIndex = null
                                     if (tutorialStep == 2) tutorialStep = 3
                                 }

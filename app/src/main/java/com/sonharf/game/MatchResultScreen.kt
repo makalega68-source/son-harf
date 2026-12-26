@@ -230,6 +230,9 @@ internal fun MatchResultScreen(
                         }
                     }
                     details()
+                    ShareScoreButton(
+                        if(lastLetter) sh("Son Harf","Last Letter") else sh("Kelime Kuşatması","Word Siege"),
+                        "${mine.score}  –  ${rival.score}", title)
                 }
             }
             if (landscape) {

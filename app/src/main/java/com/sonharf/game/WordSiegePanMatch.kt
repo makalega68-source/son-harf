@@ -264,6 +264,7 @@ internal fun WordSiegePanMatch(
         captureTracker.consume(batch, boardOwners)
         if (captureQueue.none { it.updateKey == batch.updateKey }) {
             captureQueue = captureQueue + batch
+            SonHarfSoundFx.castleCapture()
             if (batch.owner == myOwner) {
                 pendingMyCapturePoints += batch.points
                 pendingRivalLossPoints += batch.opponentLossPoints

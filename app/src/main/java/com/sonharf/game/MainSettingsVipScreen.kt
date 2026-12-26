@@ -37,6 +37,8 @@ internal fun MainSettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var profile by remember { mutableStateOf<ProfileDto?>(OwnProfile.snapshot()) }
+    val displayPrefs = remember(context) { context.getSharedPreferences("arena_visuals",0) }
+    var measure by remember { mutableStateOf(displayPrefs.getBoolean("measure",false)) }
     var light by remember { mutableStateOf(lightEffectsPreference(context)) }
     var music by remember { mutableStateOf(SonHarfPreferences.musicEnabled(context)) }
     var sound by remember { mutableStateOf(SonHarfPreferences.soundEnabled(context)) }
@@ -75,7 +77,25 @@ internal fun MainSettingsScreen(
                     subtitle = sh("Arenada daha az hareket ve grafik yükü", "Less motion and graphics work in the arena"),
                     checked = light) {
                     light = it
-                    context.getSharedPreferences("arena_visuals",0).edit().putBoolean("light",it).apply()
+                    displayPrefs.edit().putBoolean("light",it).apply()
+                }
+                val games = mapOf("LAST_LETTER" to sh("Son Harf","Last Letter"),"SIEGE" to sh("Kuşatma","Siege"),
+                    "WORD_WORKSHOP" to sh("Atölye","Workshop"),"CIRCUIT" to sh("Arena","Arena"))
+                MainToggleSetting(icon=Icons.Rounded.Speed, title=sh("Akıcılığı ölç","Measure rendering"),
+                    subtitle=sh("Son oyunun kare sürelerini bu telefonda tutar. Kapatınca silinir.",
+                        "Frame times stay on this device. Turn off to clear."), checked=measure) { enabled ->
+                    measure = enabled
+                    val edit = displayPrefs.edit().putBoolean("measure",enabled)
+                    if (!enabled) games.keys.forEach { edit.remove("frames_$it") }
+                    edit.apply()
+                }
+                if(measure) {
+                    Text(sh("Bir maçtan sonra buraya dön. p95, karelerin %95’inin tamamlandığı süre. Δ alınamayan rapor sayısı.",
+                        "Return after playing. p95 is the time within which 95% of frames finished. Δ counts missed reports."),
+                        color=LobbyPalette.Muted,fontSize=12.sp)
+                    games.forEach { (key,label) ->
+                        displayPrefs.getString("frames_$key",null)?.let { Text("$label  ·  $it",color=LobbyPalette.Ink,fontSize=12.sp) }
+                    }
                 }
             }
         }

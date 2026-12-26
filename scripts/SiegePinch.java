@@ -31,10 +31,12 @@ public final class SiegePinch {
             coords[i].x = 490 + i * 100; coords[i].y = 1050;
         }
         down = SystemClock.uptimeMillis(); send(MotionEvent.ACTION_DOWN, 1);
+        SystemClock.sleep(90);
         send(MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), 2);
+        SystemClock.sleep(90);
         for (int i = 1; i <= 24; i++) {
             coords[0].x = 490 - i * 10; coords[1].x = 590 + i * 10;
-            send(MotionEvent.ACTION_MOVE, 2); SystemClock.sleep(16);
+            send(MotionEvent.ACTION_MOVE, 2); SystemClock.sleep(45);
         }
         send(MotionEvent.ACTION_POINTER_UP | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), 2);
         send(MotionEvent.ACTION_UP, 1); System.out.println("PINCH_OK");

@@ -128,6 +128,7 @@ private fun circuitError(error: Throwable): String {
     var mode by remember { mutableStateOf(CircuitMode.entries.firstOrNull { it.key==initialMode } ?: CircuitMode.MIND) }
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
+    var syncError by remember { mutableStateOf("") }
     var code by remember(initialCode) { mutableStateOf(initialCode) }
     var word by remember { mutableStateOf("") }
     var target by remember { mutableIntStateOf(1) }
@@ -143,6 +144,7 @@ private fun circuitError(error: Throwable): String {
     var requestId by remember { mutableStateOf("") }
     fun accept(next: CircuitRoom) {
         if(room?.id!=next.id || room?.phaseNo!=next.phaseNo) { word=""; target=1; defense=false; requestKey=""; lastAccepted=""; burst=0L; keyboard?.hide();focus.clearFocus() }
+        syncError=""
         room=next
         if(user!=null) prefs.edit().putString("room:$user",next.id).apply()
     }
@@ -158,7 +160,7 @@ private fun circuitError(error: Throwable): String {
     }
     fun forget() {
         if(user!=null) prefs.edit().remove("room:$user").apply()
-        room=null;word="";notice=""
+        room=null;word="";notice="";syncError=""
     }
     LaunchedEffect(user) {
         val saved=user?.let { prefs.getString("room:$it",null) } ?: return@LaunchedEffect
@@ -182,7 +184,7 @@ private fun circuitError(error: Throwable): String {
                 if (room?.id == id) accept(fresh)
             } }
             catch(e:CancellationException){throw e}
-            catch(e:Exception){notice=circuitError(e);delay(1800)}
+            catch(e:Exception){if(room?.id==id)syncError=circuitError(e);delay(1800)}
         }
     }
     LaunchedEffect(mode,foreground,room?.id) {
@@ -259,7 +261,7 @@ private fun circuitError(error: Throwable): String {
                 }
             }
         } else if(current.status=="waiting") {
-            CircuitWaiting(current,notice,busy,{exit=true})
+            CircuitWaiting(current,syncError.ifBlank { notice },busy,{exit=true})
         } else if(current.status=="finished") {
             CircuitResult(current,user.orEmpty(),busy,notice,onRematch={request{CompetitionCircuit.rematch(current.id)}},onExit={forget()})
         } else if(current.status=="cancelled") {
@@ -269,7 +271,7 @@ private fun circuitError(error: Throwable): String {
             }
         } else {
             val now=serverNow(current.serverTime,current.id)
-            CircuitMatch(current,user.orEmpty(),now,word,target,defense,busy||!foreground,notice,lastAccepted,burst,
+            CircuitMatch(current,user.orEmpty(),now,word,target,defense,busy||!foreground,syncError.ifBlank { notice },lastAccepted,burst,
                 onWord={word=it;notice=""},onTarget={target=it},onDefense={defense=it},onSubmit={
                     val typed=word
                     val key="${current.id}:${current.phaseNo}:${CircuitRules.normalize(typed,current.language)}:$target:$defense"
@@ -278,7 +280,12 @@ private fun circuitError(error: Throwable): String {
                         val result=CompetitionCircuit.submit(current,typed,requestId,target,defense)
                         if(result.accepted==true) {
                             lastAccepted=typed;burst++;word="";requestKey=""
-                            if(result.lastAction in listOf("capture","critical"))SonHarfSoundFx.bonus()else SonHarfSoundFx.wordAccepted()
+                            when {
+                                result.lastAction == "capture" -> SonHarfSoundFx.castleCapture()
+                                result.lastAction == "critical" -> SonHarfSoundFx.streak()
+                                current.phase == "mind" -> SonHarfSoundFx.pressStrike()
+                                else -> SonHarfSoundFx.wordAccepted()
+                            }
                         } else notice=sh("Süre doldu. Sonraki aşama bekleniyor.","Time is up. Waiting for the next stage.")
                         result
                     }
@@ -293,7 +300,7 @@ private fun circuitError(error: Throwable): String {
 }
 
 private const val ContextMode=android.content.Context.MODE_PRIVATE
-private fun circuitTime(value:String?):Long=runCatching{Instant.parse(value).toEpochMilli()}.getOrDefault(0)
+private fun circuitTime(value:String?):Long=com.sonharf.game.data.parseServerInstant(value)?.toEpochMilli() ?: 0L
 internal fun circuitUpper(value:String,language:String)=value.uppercase(if(language=="en")Locale.ENGLISH else Locale.forLanguageTag("tr"))
 
 @Composable private fun CircuitNotice(text:String) {
@@ -420,6 +427,7 @@ internal fun circuitUpper(value:String,language:String)=value.uppercase(if(langu
             }
             Text(prompt,color=if(myTurn)CircuitGold else CircuitRed,fontSize=12.sp,fontWeight=FontWeight.Bold)
             if(notice.isNotBlank())CircuitNotice(notice)
+            if (word.length>=3 && notice.contains(sh("sözlüğ","dictionary"),ignoreCase=true)) WordReviewButton(word,room.language)
             Text(word.ifBlank{sh("KELİMENİ KUR","BUILD YOUR WORD")},color=if(word.isBlank())Color(0xFF7896A5)else Color.White,
                 fontSize=24.sp,fontWeight=FontWeight.Black,modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF113347)).padding(12.dp),maxLines=2,overflow=TextOverflow.Ellipsis)
         }
@@ -455,7 +463,21 @@ internal fun circuitUpper(value:String,language:String)=value.uppercase(if(langu
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
         item{Box(Modifier.fillMaxWidth().height(176.dp).clip(RoundedCornerShape(24.dp))) {
             CircuitStudio(emotion=if(won)"Win"else if(draw)"Surprise"else"Lose",event=room.eventSeq,modifier=Modifier.fillMaxSize())
-            if(won)CircuitChampionRays()
+            if(won && !arenaLightEffects()) CircuitChampionRays()
+            if(won && room.format=="throne") {
+                val reduced = arenaLightEffects()
+                val seal = remember(room.id) { Animatable(if(reduced) 1f else 0f) }
+                LaunchedEffect(room.id) { if (!reduced) seal.animateTo(1f,tween(880)) }
+                Box(Modifier.align(Alignment.CenterEnd).padding(end=17.dp).graphicsLayer {
+                    translationY = (1f-seal.value)*(-64f.dp.toPx())
+                    alpha = seal.value
+                }.clip(RoundedCornerShape(15.dp)).background(Color(0xFF123746)).padding(10.dp)) {
+                    Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                        Icon(Icons.Rounded.EmojiEvents,null,tint=CircuitGold,modifier=Modifier.size(34.dp))
+                        Text(sh("ŞAMPİYON","CHAMPION"),fontSize=9.sp,fontWeight=FontWeight.Black,color=CircuitGold)
+                    }
+                }
+            }
         }}
         item{Text(if(draw)sh("BERABERE","DRAW")else if(won&&room.format=="throne")sh("TAHT SENİN!","THE THRONE IS YOURS!")else if(won)sh("ZAFER!","VICTORY!")else sh("RÖVANŞ ZAMANI","TIME FOR A REMATCH"),color=CircuitGold,fontWeight=FontWeight.Black,fontSize=30.sp,textAlign=TextAlign.Center,modifier=Modifier.fillMaxWidth())}
         item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {

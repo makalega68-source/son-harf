@@ -237,9 +237,18 @@ internal fun HomeLobbyScreen(
             }
 
             // The other games as cards of equal size: Kelime Kuşatması (second game), then Kelime Atölyesi.
-            Text(sh("Diğer Oyunlar", "More Games").uppercase(), Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
-                color = Color.White.copy(alpha = .75f), fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp,
-                textAlign = TextAlign.Center)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                TextButton(onClick = onClubs) {
+                    Icon(Icons.Rounded.Groups, null, tint = LobbyBrand.Gold, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(sh("Kulüp Merkezi", "Club Centre"), color = Color.White, fontWeight = FontWeight.Bold)
+                }
+                TextButton(onClick = onProgress) {
+                    Icon(Icons.Rounded.EmojiEvents, null, tint = LobbyBrand.Gold, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(sh("Görevler", "Quests"), color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            }
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 LobbyGameCard(R.drawable.kelime_tahti_game_icon, sh("Kelime Kuşatması", "Word Siege"),
                     if (GameAvailability.wordSiege) sh("Rakiple veya yapay zekâyla", "Challenge a player or AI") else sh("Yakında", "Coming soon"),

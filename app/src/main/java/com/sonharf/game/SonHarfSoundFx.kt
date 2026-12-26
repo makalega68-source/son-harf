@@ -36,6 +36,9 @@ object SonHarfSoundFx {
         }
         listOf(
             R.raw.sfx_key_click,
+            R.raw.sfx_tile_land,
+            R.raw.sfx_forge,
+            R.raw.sfx_capture,
             R.raw.sfx_ui_tap,
             R.raw.sfx_word_accepted,
             R.raw.sfx_soft_notify,
@@ -67,11 +70,16 @@ object SonHarfSoundFx {
 
 
     fun tap() = play(R.raw.sfx_ui_tap, .18f)
+    fun tileLand() = play(R.raw.sfx_tile_land, .32f)
+    fun pressStrike() { buzz(23L, 90); play(R.raw.sfx_forge, .46f) }
+    fun castleCapture() { buzz(32L, 115); play(R.raw.sfx_capture, .45f) }
+    private var alternateKey = false
     fun typingClick() {
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - lastKeyAt < 35L) return
         lastKeyAt = now
-        buzz(10L, 40); play(R.raw.sfx_key_click, .28f)
+        alternateKey = !alternateKey
+        buzz(10L, 40); play(R.raw.sfx_key_click, .28f, if (alternateKey) 1.025f else .98f)
     }
     fun scoreTick() = play(R.raw.sfx_ui_tap, .16f, 1.02f)
     fun leadChange() = play(R.raw.sfx_word_accepted, .28f, 1.02f)
@@ -102,7 +110,7 @@ object SonHarfSoundFx {
     fun puzzleTap() = play(R.raw.sfx_ui_tap, .22f)
     fun puzzleHint() = play(R.raw.sfx_soft_notify, .25f)
     fun puzzleError() { buzz(50L, 140); play(R.raw.sfx_warning, .24f) }
-    fun puzzleSuccess() { buzz(28L, 110); play(R.raw.sfx_word_accepted, .32f) }
+    fun puzzleSuccess() = pressStrike()
 
     /** A short vibration for a game cue; follows the Settings switch, independent of sound. */
     private fun buzz(ms: Long, amplitude: Int) {

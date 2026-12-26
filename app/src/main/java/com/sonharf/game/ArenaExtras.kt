@@ -41,8 +41,8 @@ internal fun lightEffectsPreference(context: Context): Boolean =
 @Composable internal fun WordReviewButton(word: String, language: String) {
     val scope = rememberCoroutineScope()
     val state = remember(word,language) { mutableStateOf("") }
-    TextButton(enabled = state.value in listOf("", "retry"), modifier = Modifier.fillMaxWidth(), onClick = {
-        if (state.value == "pending") return@TextButton
+    FilledTonalButton(colors=ButtonDefaults.filledTonalButtonColors(containerColor=Color(0xFFABEAE9),disabledContainerColor=Color(0xFFAAC7CF)), enabled = state.value in listOf("", "retry"), modifier = Modifier.fillMaxWidth(), onClick = {
+        if (state.value == "pending") return@FilledTonalButton
         state.value = "pending"
         scope.launch {
             try {
@@ -59,7 +59,7 @@ internal fun lightEffectsPreference(context: Context): Boolean =
             "pending" -> sh("Gönderiliyor…","Sending…")
             "retry" -> sh("Gönderilemedi · Tekrar dene","Could not send · Retry")
             else -> sh("Bu kelimeyi incelemeye gönder","Suggest this word for review")
-        }, color = Color(0xFF80DCDC))
+        }, color = Color(0xFF073946))
     }
 }
 

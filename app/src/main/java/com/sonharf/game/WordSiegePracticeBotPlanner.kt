@@ -54,27 +54,25 @@ internal suspend fun resilientPracticeBotMove(
     }
 
     val words = linkedSetOf<String>()
-    searchRacks.forEach { searchRack ->
-        if (words.size < 700) {
-            SharedDictionaryService.practiceCandidates(
-                language = state.language,
-                rack = searchRack,
-                limit = 180,
-            ).forEach { word ->
-                if (words.size < 700) words += word
-            }
+    val candidatesByRack=SharedDictionaryService.practiceGroups(state.language,searchRacks,180)
+    for (group in candidatesByRack) {
+        for (word in group) {
+            if (words.size >= 700) break
+            words += word
         }
+        if (words.size >= 700) break
     }
 
     // Do not depend on a successfully downloaded verified-bot snapshot. These common words still
     // have to pass canonical dictionary validation inside WordSiegePracticeEngine.applyMove().
     words += PracticeBotCanonicalFallbackWords
 
+    val search = SiegeMoveSearch(state.board)
     val candidates = mutableListOf<WordSiegePracticeMove>()
     words.forEach { word ->
         listOf(true, false).forEach { horizontal ->
-            (0 until WordSiegeBoardSpec.CellCount).forEach startLoop@{ start ->
-                val placements = resilientPlacementsForWord(state, rack, word, start, horizontal)
+            search.starts(word.length,horizontal).forEach startLoop@{ start ->
+                val placements = search.placements(rack, word, start, horizontal, requireOverlap=true)
                     ?: return@startLoop
                 val candidate = runCatching {
                     WordSiegePracticeEngine.applyMove(state, 2, placements)
@@ -106,42 +104,6 @@ internal suspend fun resilientPracticeBotMove(
             state.bag.hashCode().toLong() xor decisionSalt,
     )
     ordered[targetIndex]
-}
-
-private fun resilientPlacementsForWord(
-    state: WordSiegePracticeState,
-    rack: String,
-    word: String,
-    start: Int,
-    horizontal: Boolean,
-): Map<Int, Int>? {
-    val delta = if (horizontal) WordSiegeBoardSpec.HorizontalDelta else WordSiegeBoardSpec.VerticalDelta
-    if (!WordSiegeBoardSpec.isValidIndex(start)) return null
-    if (horizontal && WordSiegeBoardSpec.column(start) + word.length > WordSiegeBoardSpec.Size) return null
-    if (!horizontal && WordSiegeBoardSpec.row(start) + word.length > WordSiegeBoardSpec.Size) return null
-
-    val used = mutableSetOf<Int>()
-    val placements = linkedMapOf<Int, Int>()
-    var usedBoardLetter = false
-    word.forEachIndexed { offset, letter ->
-        val index = start + offset * delta
-        if (!WordSiegeBoardSpec.isValidIndex(index)) return null
-        val existing = state.board[index].letter?.firstOrNull()
-        when {
-            existing == letter -> usedBoardLetter = true
-            existing != null -> return null
-            else -> {
-                val rackIndex = rack.indices.firstOrNull { it !in used && rack[it] == letter } ?: return null
-                used += rackIndex
-                placements[index] = rackIndex
-            }
-        }
-    }
-
-    // After the opening move, the fallback is specifically for anchor-based legal plays.
-    val boardHasLetters = state.board.any { it.letter != null }
-    if (boardHasLetters && !usedBoardLetter) return null
-    return placements.takeIf { it.isNotEmpty() }
 }
 
 internal fun practiceBotExchangeIndices(state: WordSiegePracticeState): Set<Int> {

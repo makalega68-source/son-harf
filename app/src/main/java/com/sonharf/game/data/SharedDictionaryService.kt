@@ -317,29 +317,44 @@ object SharedDictionaryService {
         snapshots[canonicalLanguage(language)]?.contains(normalized)
 
     /** Bot candidates always originate from the same master dictionary snapshot. */
-    fun practiceCandidates(language: String, rack: String, limit: Int = 420): List<String> {
-        val lang = canonicalLanguage(language)
-        val words = botSnapshots[lang] ?: return emptyList()
-        val locale = if (lang == "tr") turkishLocale else englishLocale
-        val rackUpper = rack.uppercase(locale)
+    fun practiceCandidates(language: String, rack: String, limit: Int = 420): List<String> =
+        practiceGroups(language, listOf(rack), limit).first()
 
-        return words.asSequence()
-            .filter { it.length in 2..7 }
-            .map { it.uppercase(locale) }
-            .filter { candidate -> missingLetters(candidate, rackUpper) <= 1 }
+    // Sort the eligible words just once, even when the fallback tries fourteen board anchors.
+    // All racks are short; a bit mask preserves Turkish case and duplicate letter counts.
+    internal fun practiceGroups(language:String, racks:List<String>, limit:Int): List<List<String>> {
+        val lang = canonicalLanguage(language)
+        val words = botSnapshots[lang] ?: return List(racks.size) { emptyList() }
+        val locale = if (lang=="tr") turkishLocale else englishLocale
+        val keys = racks.map { it.uppercase(locale) }
+        val out = List(keys.size) { ArrayList<String>() }
+        val n=limit.coerceIn(50,1000)
+        val sorted = words.asSequence().filter { it.length in 2..7 }.map { it.uppercase(locale) }
+            .filter { candidate -> keys.any { rack -> matchesPracticeRack(candidate,rack) } }
             .sortedWith(compareByDescending<String> { it.length }.thenBy { it })
-            .take(limit.coerceIn(50, 1000))
-            .toList()
+        for (candidate in sorted) {
+            var complete=true
+            for (i in keys.indices) {
+                if (out[i].size<n && (keys.size==1 || matchesPracticeRack(candidate,keys[i]))) out[i]+=candidate
+                if (out[i].size<n) complete=false
+            }
+            if (complete) break
+        }
+        return out
     }
 
-    private fun missingLetters(word: String, rack: String): Int {
-        val available = rack.groupingBy { it }.eachCount().toMutableMap()
-        var missing = 0
-        word.forEach { letter ->
-            val count = available[letter] ?: 0
-            if (count > 0) available[letter] = count - 1 else missing += 1
+    internal fun matchesPracticeRack(word:String,rack:String):Boolean {
+        if (word.length>rack.length+1) return false
+        var used=0
+        var missing=false
+        for (ch in word) {
+            val slot = rack.indices.firstOrNull { rack[it]==ch && (used and (1 shl it))==0 }
+            if (slot==null) {
+                if(missing) return false
+                missing=true
+            } else used=used or (1 shl slot)
         }
-        return missing
+        return true
     }
 
     /**

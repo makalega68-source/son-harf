@@ -109,8 +109,6 @@ private enum class PremierStage { Loading, Lobby, Searching, Vs, Playing, Finish
 internal data class PremierMoveFeedback(val accepted: Boolean, val message: String)
 private const val PREMIER_TURN_SECONDS = 15
 private const val PREMIER_RECONNECT_SECONDS = 60
-/** Breather before every new round; the server adds it to the round's first turn. */
-private const val PREMIER_ROUND_PREP_SECONDS = 20
 // The server starts a new round's first turn clock this much later (online and AI alike).
 private const val PREMIER_ROUND_BREAK_SECONDS = 10
 // The "round over" banner stays alone on screen this long before the break screen opens.
@@ -159,6 +157,21 @@ private object PremierArenaSky {
 private fun pt(language: String, tr: String, en: String): String = if (language == "en") en else tr
 private fun premierLocale(language: String): Locale = if (language == "en") Locale.ENGLISH else Locale.forLanguageTag("tr-TR")
 private fun premierUpper(value: String, language: String): String = value.uppercase(premierLocale(language))
+
+internal fun premierPreparationSeconds(ms: Long, roundStart: Boolean): Int {
+    if (!roundStart) return 0
+    val prep = (ms - PREMIER_TURN_SECONDS * 1000L).coerceIn(0L, PREMIER_ROUND_BREAK_SECONDS * 1000L)
+    return ((prep + 999L)/1000L).toInt()
+}
+
+// The room row and the word history are two separate network streams. Never present the next
+// word against the old turn. Keep the last confirmed frame until both sides of the move arrive.
+internal fun <T> stableDuelWords(previous: List<T>, incoming: List<T>, accepted: Int, roundCount:Int): List<T> =
+    when {
+        roundCount == 0 -> if (incoming.size == accepted) incoming else previous
+        incoming.size == accepted -> incoming
+        else -> previous
+    }
 
 internal fun premierRemainingTurnSecondsFromMillis(remainingMillis: Long): Int {
     if (remainingMillis <= 0L) return 0
@@ -279,6 +292,7 @@ fun PremierWordDuelScreen() {
     var unreadChatCount by remember { mutableIntStateOf(0) }
     var floatingMessage by remember { mutableStateOf<ChatMessageDto?>(null) }
     var moveFeedback by remember { mutableStateOf<PremierMoveFeedback?>(null) }
+    var reviewWord by remember(room?.id) { mutableStateOf<String?>(null) }
     var turnSeconds by remember { mutableIntStateOf(PREMIER_TURN_SECONDS) }
     var botThinking by remember { mutableStateOf(false) }
     var prepSeconds by remember { mutableIntStateOf(0) }
@@ -601,6 +615,8 @@ fun PremierWordDuelScreen() {
     LaunchedEffect(
         stage,
         room?.id,
+        room?.roundNo,
+        room?.validWordCount,
         // The instant, not the text: the same deadline written differently must not restart the clock.
         room?.turnDeadline?.let { com.sonharf.game.data.parseServerInstant(it) },
         room?.currentPlayerId,
@@ -707,22 +723,26 @@ fun PremierWordDuelScreen() {
             .coerceIn(1_000L, (PREMIER_TURN_SECONDS + PREMIER_ROUND_BREAK_SECONDS) * 1000L)
         var countdownAnchor = resumed?.anchoredAt ?: SystemClock.elapsedRealtime()
         var serverClockResolved = false
-        var serverClockEverResolved = resumed != null
         val roundStartEvent = active.lastEvent == "round_started" || active.lastEvent == "sudden_death_started"
         fun syncTurnClock() {
             serverClockResolved = false
             launch {
                 val requestStartedAt = SystemClock.elapsedRealtime()
-                val serverClock = gameRequestResult { fetchPremierTurnClock(active.id) }.getOrNull()
+                val serverClock = kotlinx.coroutines.withTimeoutOrNull(2800L) {
+                    gameRequestResult { fetchPremierTurnClock(active.id) }.getOrNull()
+                }
                 val requestFinishedAt = SystemClock.elapsedRealtime()
-                if (serverClock != null) {
+                if (serverClock != null && parseServerInstant(serverClock.turnDeadline)==deadline) {
                     val halfRoundTripMs = ((requestFinishedAt - requestStartedAt) / 2L).coerceIn(0L, 750L)
-                    initialRemainingMs = (serverClock.remainingMs - halfRoundTripMs).coerceAtLeast(0L)
+                    val measured = (serverClock.remainingMs - halfRoundTripMs).coerceAtLeast(0L)
+                    val oldAnchor = turnClockAnchor?.takeIf { it.roomId==active.id && it.deadline==deadline }
+                    val predicted = oldAnchor?.let { (it.remainingMs-(requestFinishedAt-it.anchoredAt)).coerceAtLeast(0L) }
+                    // Do not restart preparation on a second response for the same deadline.
+                    initialRemainingMs = if (predicted != null && predicted > 0) minOf(measured,predicted) else measured
                     countdownAnchor = SystemClock.elapsedRealtime()
                     turnClockAnchor = PremierTurnClockAnchor(active.id, deadline, initialRemainingMs, countdownAnchor)
                 }
                 serverClockResolved = true
-                serverClockEverResolved = true
             }
         }
         syncTurnClock()
@@ -730,17 +750,7 @@ fun PremierWordDuelScreen() {
 
         while (true) {
             val elapsedMs = SystemClock.elapsedRealtime() - countdownAnchor
-            // A new round begins with preparation time on top of the 15-second turn: show it
-            // separately so the turn clock itself always counts down from 15. Only the server
-            // clock may open the break, so a skewed phone clock never flashes it.
-            // Before the very first server answer only a round start may open it, so a phone clock
-            // running behind never flashes a break over an ordinary turn.
-            val breakAllowed = serverClockEverResolved || roundStartEvent
-            val prepMs = if (breakAllowed) initialRemainingMs - elapsedMs - PREMIER_TURN_SECONDS * 1000L else 0L
-            // Never longer than the set break, whatever extra time the deadline carries.
-            // Continue the locally anchored preparation clock while the next server refresh is
-            // in flight. Waiting for serverClockResolved here froze the visible countdown at 10.
-            prepSeconds = if (prepMs > 0L) ((prepMs + 999L) / 1000L).toInt().coerceAtMost(PREMIER_ROUND_BREAK_SECONDS) else 0
+            prepSeconds = premierPreparationSeconds(initialRemainingMs - elapsedMs,roundStartEvent)
             val remaining = premierRemainingTurnSecondsFromMillis(initialRemainingMs - elapsedMs)
             if (remaining > 0 || !serverClockResolved) {
                 turnSeconds = remaining.coerceAtLeast(1)
@@ -880,6 +890,11 @@ fun PremierWordDuelScreen() {
                     // only while both describe the same move (the server keeps words.size == valid_word_count).
                     val boardSynced = words.size == active.validWordCount ||
                         syncGateOpenFor == premierSyncGateKey(active, words)
+                    val lastShown = remember(active.id,active.roundNo,active.status=="sudden_death") {
+                        mutableStateOf(emptyList<GameWordDto>())
+                    }
+                    val shown = stableDuelWords(lastShown.value,words,active.validWordCount,active.roundWordCount)
+                    if (shown !== lastShown.value) SideEffect { lastShown.value = shown }
                     PremierArena(
                         language = language,
                         room = active,
@@ -887,7 +902,7 @@ fun PremierWordDuelScreen() {
                         me = me,
                         opponent = opponent,
                         meId = backend.currentUserId(),
-                        words = words,
+                        words = shown,
                         input = input,
                         notice = notice,
                         busy = busy,
@@ -946,6 +961,7 @@ fun PremierWordDuelScreen() {
                                             SonHarfSoundFx.wordAccepted()
                                         } else {
                                             val reason = next.lastEvent.orEmpty()
+                                            if (reason == "not_in_dictionary" || reason == "invalid_word") reviewWord = candidate
                                             notice = ""
                                             moveFeedback = PremierMoveFeedback(
                                                 accepted = false,
@@ -975,6 +991,7 @@ fun PremierWordDuelScreen() {
                                             SonHarfSoundFx.wordAccepted()
                                         } else {
                                             if (synced != null) acceptRoom(synced)
+                                            if ("not_in_dictionary" in error.message.orEmpty()) reviewWord = candidate
                                             notice = premierError(language, error.message.orEmpty())
                                         }
                                     }
@@ -987,6 +1004,7 @@ fun PremierWordDuelScreen() {
             PremierStage.Finished -> {
                 val active = room
                 if (active != null) PremierResult(
+                    reviewWord = reviewWord,
                     language = language,
                     room = active,
                     meId = backend.currentUserId(),
@@ -1493,7 +1511,7 @@ internal fun PremierArena(
     val live = room.status in setOf("playing", "final", "sudden_death")
     val rivalName = if (room.isBot) room.botName?.replace("KelimeBot", "KelimeAI")?.replace("WordBot", "WordAI") ?: pt(language, "KelimeAI", "WordAI") else opponent?.displayName ?: pt(language, "Rakip", "Rival")
     val required = premierRequiredToken(room, words)
-    val latestMove = words.lastOrNull()
+    val latestMove = words.lastOrNull()?.takeIf { room.roundWordCount>0 }
     val handoff = rememberDuelTransfer(room.id, room.roundNo, room.validWordCount, words.size,
         room.roundWordCount, latestMove?.id)
     val latestPlayedWord = latestMove?.let { premierUpper(it.normalizedWord.ifBlank { it.word }, language) }.orEmpty()
@@ -1785,7 +1803,7 @@ internal fun PremierArena(
         val compact = maxHeight < 700.dp
         val tall = maxHeight > 820.dp
         val targetSize = if (veryCompact) 86.dp else if (compact) 100.dp else if (tall) 128.dp else 116.dp
-        val mascotSize = if (veryCompact) 64.dp else if (compact) 72.dp else if (tall) 94.dp else 84.dp
+        val mascotSize = if (veryCompact) 80.dp else if (compact) 90.dp else if (tall) 114.dp else 104.dp
         val keyHeight = if (veryCompact) 33.dp else if (compact) 35.dp else if (tall) 42.dp else 39.dp
         val primaryGap = if (veryCompact) 4.dp else if (compact) 6.dp else 10.dp
         val split = maxWidth >= 580.dp && maxHeight < 520.dp
@@ -1937,7 +1955,7 @@ internal fun PremierArena(
                     val caption = remaining >= 90.dp
                     val targetEdge = minOf(targetSize, (remaining - if (caption) 17.dp else 0.dp).coerceAtLeast(1.dp))
                     val edgeRoom = ((maxWidth - targetEdge) * .5f - 9.dp).coerceAtLeast(0.dp)
-                    val perch = if (low) 0.dp else minOf(mascotSize, edgeRoom, targetEdge * .65f, 58.dp)
+                    val perch = if (low) 0.dp else minOf(mascotSize, edgeRoom, targetEdge + if (caption) 12.dp else 0.dp)
                     val turnBadge: @Composable () -> Unit = {
                         if (reconnectGraceActive) PremierReconnectBanner(language, reconnectingMe, turnSeconds)
                         else PremierTurnBadge(language, myTurn && !preparing && boardSynced,
@@ -2869,12 +2887,12 @@ internal fun DuelLetterRack(
     transfer: DuelTransfer? = null,
 ) {
     if (word.isEmpty()) return
-    val rise = remember(if (typing) null else word) { Animatable(if (typing) 1f else 0f) }
+    val rise = remember(if (typing) null else word) { Animatable(if (typing || transfer!=null) 1f else 0f) }
     // Keep long words readable immediately. This visual cap never delays input or alters bot turns.
     val total = premierWordLandMillis(word.length).coerceAtMost(395L).toInt()
     val stagger = (total - PREMIER_WORD_TILE_DROP_MS).toFloat() / (word.length - 1).coerceAtLeast(1)
     LaunchedEffect(if (typing) null else word) {
-        if (!typing) rise.animateTo(1f, tween(total, easing = LinearEasing))
+        if (!typing && transfer==null) rise.animateTo(1f, tween(total, easing = LinearEasing))
     }
     BoxWithConstraints(modifier.clearAndSetSemantics { contentDescription = word }, contentAlignment = Alignment.Center) {
         val rack = duelRackLayout(word.length, maxWidth.value, maxHeight.value, preferred.value)
@@ -2961,11 +2979,11 @@ private fun PremierTargetCard(
 ) {
     // A light sweep crosses the tile whenever a new letter arrives, and again gently on your turn.
     val shine = remember(required) { Animatable(-.4f) }
-    LaunchedEffect(required, active, event) {
+    LaunchedEffect(required, round, event) {
         shine.snapTo(-.4f)
         shine.animateTo(1.4f, tween(950, easing = FastOutSlowInEasing))
     }
-    val drop = remember(required, event, round, transfer) { Animatable(0f) }
+    val drop = remember(required, event, round) { Animatable(if (transfer==null) 1f else 0f) }
     LaunchedEffect(drop) {
         if (transfer != null) drop.animateTo(1f, tween(390, easing = FastOutSlowInEasing))
         else drop.animateTo(1f, spring(dampingRatio = .73f, stiffness = 315f))
@@ -3455,7 +3473,7 @@ private fun premierQuickMessages(language: String): List<String> = if (language 
 }
 
 @Composable
-private fun PremierResult(language: String, room: GameRoomDto, meId: String?, busy: Boolean, notice: String, onRematch: () -> Unit, onHome: () -> Unit, playerName: String? = null, playerGender: String? = null, words: List<GameWordDto> = emptyList()) {
+private fun PremierResult(reviewWord: String?, language: String, room: GameRoomDto, meId: String?, busy: Boolean, notice: String, onRematch: () -> Unit, onHome: () -> Unit, playerName: String? = null, playerGender: String? = null, words: List<GameWordDto> = emptyList()) {
     var series by remember(room.id) { mutableStateOf<LastLetterSeries?>(null) }
     LaunchedEffect(room.id, meId) {
         if (!room.isBot && meId != null) gameRequestResult { OnlineGameBackend().lastLetterSeriesFor(room, meId) }.onSuccess { series = it }
@@ -3494,7 +3512,10 @@ private fun PremierResult(language: String, room: GameRoomDto, meId: String?, bu
             onPrimary = { if (!busy) onRematch() },
             secondaryLabel = pt(language, "ANA SAYFA", "HOME"),
             onSecondary = onHome,
-            details = { LastLetterResultDetails(room, words, meId, series) },
+            details = {
+                LastLetterResultDetails(room, words, meId, series)
+                reviewWord?.let { Text(premierUpper(it,language),color=Color.White);WordReviewButton(it,language) }
+            },
             lastLetter = true,
             scoreExplanation = pt(language, "Maç sonucu kazanılan rauntlara göre belirlenir. Süre aşımı veya pes etme de maçı bitirebilir; toplam puan sırası farklı olabilir.",
                 "The match result follows rounds won. A timeout or resignation can also end the match, so the total-score order may differ."),
@@ -3552,6 +3573,8 @@ private fun PremierResult(language: String, room: GameRoomDto, meId: String?, bu
             Text(pt(language, "ANA MENÜ", "HOME"), color = PremierUi.Muted, fontWeight = FontWeight.Black)
         }
         LastLetterResultDetails(room, words, meId, series, dark = false)
+        ShareScoreButton(pt(language,"Son Harf","Last Letter"), "$myScore  –  $rivalScore",pt(language,"Beraberlik","Draw"))
+        reviewWord?.let { Text(premierUpper(it,language));WordReviewButton(it,language) }
     }
     // The mascot flies in to celebrate a win (or to comfort after a loss), then perches above.
     WordSiegeMascotCompanion(
@@ -3602,7 +3625,7 @@ private fun profileWinRate(profile: ProfileDto?): Int {
 internal fun premierRequiredToken(room: GameRoomDto, words: List<GameWordDto>): String {
     // Every round opens fresh (the server agrees): before its first word, any word may start it.
     if (room.roundWordCount == 0) return "★"
-    val last = words.lastOrNull()?.normalizedWord?.trim().orEmpty()
+    val last = words.lastOrNull()?.let { it.normalizedWord.ifBlank { it.word } }?.trim().orEmpty()
     if (last.isBlank()) return "★"
     val count = if (room.gameMode == "expert") room.roundNo.coerceIn(1, 3) else 1
     return premierUpper(last.takeLast(count), room.language)

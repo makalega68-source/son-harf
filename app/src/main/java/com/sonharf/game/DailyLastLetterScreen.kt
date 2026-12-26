@@ -27,6 +27,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
 
+// A late foreground status check must not undo a just-started run or give the clock time back.
+internal fun dailyStateCanAdvance(old: LastLetterDailyRun?, next: LastLetterDailyRun): Boolean {
+    if (old == null) return true
+    if (old.day != next.day) return old.day < next.day
+    if (old.id != null && (old.id != next.id || old.words.size > next.words.size || old.finished && !next.finished)) return false
+    if (next.words.size > old.words.size || next.finished && !old.finished || old.id == null && next.id != null) return true
+    return runCatching { !requireServerInstant(next.serverNow).isBefore(requireServerInstant(old.serverNow)) }.getOrDefault(false)
+}
+
 internal fun dailyLastLetterRemaining(endsAt: String?, serverNow: String, elapsedMillis: Long): Int {
     if (endsAt == null) return 60
     val end = runCatching { requireServerInstant(endsAt).toEpochMilli() }.getOrNull() ?: return 0
@@ -46,13 +55,18 @@ internal fun DailyLastLetterScreen(language: String, onBack: () -> Unit) {
     var elapsed by remember(language) { mutableLongStateOf(0L) }
     var busy by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }
+    var reviewCandidate by remember(language) { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
     var failed by remember { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
     fun adopt(next: LastLetterDailyRun) {
         val old = run
-        if (old?.id != null && old.id == next.id &&
-            (next.words.size < old.words.size || (old.finished && !next.finished))) return
+        if (!dailyStateCanAdvance(old, next)) return
+        if (old == null || old.day != next.day || old.id != next.id) {
+            notice = null
+            input = ""
+            reviewCandidate = null
+        }
         run = next
         anchor = SystemClock.elapsedRealtime()
         elapsed = 0L
@@ -76,12 +90,14 @@ internal fun DailyLastLetterScreen(language: String, onBack: () -> Unit) {
         val submitted = input.trim()
         if (action == "word" && (!playing || submitted.isBlank())) return
         busy = true
+        reviewCandidate = null
         scope.launch {
             try {
                 gameRequestResult { lastLetterDaily(action, language, current.id, submitted.takeIf { action == "word" }) }
                     .onSuccess { next -> adopt(next); if (action == "word") input = ""; notice = null }
                     .onFailure { error ->
                         val raw = error.message.orEmpty()
+                        if ("not_in_dictionary" in raw) reviewCandidate = submitted
                         notice = when {
                             "wrong_start_letter" in raw -> sh("Kelime, son kelimenin son harfiyle başlamalı.", "Start with the last letter of the previous word.")
                             "word_already_used" in raw -> sh("Bu kelime zincirde zaten var.", "That word is already in the chain.")
@@ -145,7 +161,7 @@ internal fun DailyLastLetterScreen(language: String, onBack: () -> Unit) {
             } else if (playing) {
                 val required = value.words.lastOrNull()?.lastOrNull() ?: value.startWord.lastOrNull() ?: '★'
                 val requiredLabel = required.toString().uppercase(locale)
-                OutlinedTextField(value = input, onValueChange = { input = it.take(30) }, modifier = Modifier.fillMaxWidth(), enabled = !busy,
+                OutlinedTextField(value = input, onValueChange = { input = it.take(30); reviewCandidate = null; notice = null }, modifier = Modifier.fillMaxWidth(), enabled = !busy,
                     label = { Text(sh("$requiredLabel ile başlayan kelime", "A word starting with $requiredLabel")) },
                     singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = { act("word") }))
@@ -165,7 +181,7 @@ internal fun DailyLastLetterScreen(language: String, onBack: () -> Unit) {
             }
         }
         notice?.let { Text(it, color = SonHarfTheme.Error) }
-        if (notice?.contains(sh("sözlüğ","dictionary"), ignoreCase=true)==true && input.isNotBlank()) WordReviewButton(input,language)
+        reviewCandidate?.takeIf { it == input.trim() }?.let { WordReviewButton(it,language) }
         Spacer(Modifier.height(16.dp))
     }
 }

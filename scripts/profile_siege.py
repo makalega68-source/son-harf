@@ -36,8 +36,8 @@ if not args.baseline:
     Path('Game-revision-profile-zoom-Android.png').write_bytes(adb('exec-out','screencap','-p'))
 adb('shell','dumpsys','gfxinfo','com.sonharf.game','reset')
 for _ in range(3):
-    adb('shell','input','swipe','540','1000','760','1190','260')
-    adb('shell','input','swipe','760','1190','540','1000','260')
+    adb('shell','input','swipe','540','1000','760','1190','560')
+    adb('shell','input','swipe','760','1190','540','1000','560')
 moving=adb('shell','dumpsys','gfxinfo','com.sonharf.game').decode(errors='replace')
 result['pan_frame_percentiles_ms']={k:int(v) for k,v in re.findall(r'(50th|90th|95th|99th) percentile:\s*(\d+)ms',moving)}
 result['pan_frames_rendered']=int(re.search(r'Total frames rendered:\s*(\d+)',moving).group(1))

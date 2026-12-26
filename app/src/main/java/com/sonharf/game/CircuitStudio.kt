@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -177,20 +180,59 @@ private class CircuitCastleRig(engine: Engine, asset: FilamentAsset) {
 
 @Composable private fun CircuitCompatibleStage(asset: String, castles: List<CircuitCastle>) {
     androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        val u = minOf(w/360f,h/164f)
+        val ox = (w-360f*u)*.5f
+        val oy = (h-164f*u)*.5f
+        fun point(x:Float,y:Float) = Offset(ox+x*u,oy+y*u)
+        fun block(x:Float,y:Float,width:Float,height:Float,top:Color,bottom:Color,r:Float=3f) {
+            drawRoundRect(Brush.verticalGradient(listOf(top,bottom),oy+y*u,oy+(y+height)*u),
+                point(x,y),Size(width*u,height*u),CornerRadius(r*u))
+        }
+        val steel = Color(0xFF5C8696)
+        val shadow = Color(0xFF0A1C2F)
+        val brass = Color(0xFF985C20)
+        val ivory = Color(0xFFFFF1C5)
         if (asset == "castles") (0..2).forEach { slot ->
             val fort = castles.firstOrNull { it.slot == slot }
-            val x = size.width * (slot + .5f) / 3
-            val h = size.height * .34f
+            val x = 62f+slot*118f
             val color = when(fort?.owner) { 0 -> CircuitBlue; 1 -> CircuitRed; else -> CircuitGold }
-            drawRoundRect(Color(0xFFB5C4CA), androidx.compose.ui.geometry.Offset(x-size.width*.11f, size.height*.5f),
-                androidx.compose.ui.geometry.Size(size.width*.22f,h), androidx.compose.ui.geometry.CornerRadius(8f))
-            drawLine(color, androidx.compose.ui.geometry.Offset(x,size.height*.3f), androidx.compose.ui.geometry.Offset(x,size.height*.6f),5f)
-            drawRect(color, androidx.compose.ui.geometry.Offset(x,size.height*.3f), androidx.compose.ui.geometry.Size(size.width*.08f,h*.24f))
+            val level = (fort?.health ?: 100).coerceIn(0,100)
+            val y = 74f-level*.23f
+            block(x-48f,127f,96f,14f,steel,shadow)
+            block(x-41f,y+18f,82f,109f-y,Color(0xFF93B2BC),Color(0xFF244454))
+            block(x-1f,14f,2f,y+10f,CircuitGold,brass)
+            block(x+1f,15f,24f,14f,color,color.copy(.55f),1f)
+            for (offset in listOf(-45f,23f)) {
+                block(x+offset,y,22f,128f-y,Color(0xFFC5D6DD),steel)
+                for(j in 0..2) block(x+offset+j*8f,y-6,6f,10f,ivory,steel,1f)
+                block(x+offset,y+8f,22f,4f,CircuitGold,brass)
+                block(x+offset+8f,y+19f,6f,15f,shadow,Color(0xFF174150))
+            }
+            block(x-13f,98f,26f,31f,shadow,Color(0xFF163646),9f)
+            block(x-14f,y+20f,28f,7f,color,color.copy(.6f))
+            block(x-40f,145f,80f,4f,shadow,shadow)
+            if(level>0) block(x-40f,145f,.8f*level,4f,color,color)
         } else {
-            drawRoundRect(CircuitGold, androidx.compose.ui.geometry.Offset(size.width*.16f,size.height*.3f),
-                androidx.compose.ui.geometry.Size(size.width*.68f,size.height*.15f), androidx.compose.ui.geometry.CornerRadius(8f))
-            drawLine(CircuitBlue, androidx.compose.ui.geometry.Offset(size.width*.23f,size.height*.45f), androidx.compose.ui.geometry.Offset(size.width*.23f,size.height*.78f),9f)
-            drawLine(CircuitBlue, androidx.compose.ui.geometry.Offset(size.width*.77f,size.height*.45f), androidx.compose.ui.geometry.Offset(size.width*.77f,size.height*.78f),9f)
+            block(61f,128f,238f,18f,steel,shadow)
+            block(75f,118f,210f,10f,CircuitGold,brass)
+            for (x in listOf(79f,264f)) {
+                block(x,37f,17f,88f,ivory,brass)
+                block(x-3f,98f,23f,21f,steel,shadow)
+            }
+            block(61f,19f,238f,33f,steel,shadow,6f)
+            block(66f,22f,228f,4f,CircuitBlue,Color(0xFF317878))
+            for(x in listOf(78f,282f)) drawCircle(CircuitGold,4f*u,point(x,37f))
+            for(x in listOf(122f,225f)) block(x,52f,13f,23f,ivory,brass)
+            block(103f,70f,154f,15f,CircuitGold,brass)
+            block(110f,85f,140f,4f,CircuitBlue,steel)
+            for(i in 0..6) {
+                val x=103f+i*22f
+                block(x,97f,20f,21f,ivory,Color(0xFFCBAC74))
+                block(x+4f,101f,12f,3f,Color.White,ivory)
+            }
+            for(i in 0..6) drawCircle(if(i%2==0)CircuitBlue else CircuitGold,2.5f*u,point(138f+i*14f,38f))
         }
     }
 }

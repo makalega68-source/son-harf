@@ -239,6 +239,7 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
     }
 
     val inGame = destination in setOf(PremiumDestination.LAST_LETTER, PremiumDestination.SIEGE, PremiumDestination.WORD_WORKSHOP, PremiumDestination.CIRCUIT)
+    GameFrameProfile(destination.name, inGame && foregroundSession)
     val pageScheme = if (inGame) scheme else scheme.copy(
         primary = LobbyPalette.Accent, onPrimary = if (SonHarfTheme.IsDark) Color(0xFF193523) else Color.White,
         primaryContainer = LobbyPalette.Soft, onPrimaryContainer = LobbyPalette.Ink,

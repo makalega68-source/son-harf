@@ -18,17 +18,11 @@ def tr_upper(text):
 
 
 def verify_club_and_collection():
-    from verify_son_harf import read_screen
-    open_stage("premium-board")
-    # Open the real home, scroll its lower cards into view and follow the actual club route.
+    # The visible shortcut must work without scrolling over a game card.
     adb("shell", "input", "keyevent", "3"); time.sleep(2)
     adb("shell", "am", "force-stop", "com.sonharf.game")
     adb("shell", "am", "start", "-W", "-n", "com.sonharf.game/.UiScreenshotActivity", "--es", "review_stage", "home-light")
-    await_ui("Yeni Oyun", "Oyunlarım")
-    for _ in range(6):
-        nodes=read_screen()
-        if named(nodes, "Kulüp Merkezi"): break
-        adb("shell", "input", "swipe", "540", "1450", "540", "650", "450");time.sleep(.7)
+    nodes=await_ui("Yeni Oyun", "Oyunlarım", "Kulüp Merkezi", timeout=45)
     capture("revision-journey-home")
     tap(nodes, "Kulüp Merkezi")
     await_ui("Kulüp Merkezi", "KULÜP SAVAŞLARI · 5\'E 5", timeout=45)
@@ -59,29 +53,24 @@ def verify_ai():
     assert not any(n.get("text", "").startswith("HEDEF ") for n in nodes), "Son Harf target leaked into mind phase"
     assert not named(nodes, "Q"), "Full keyboard is still present in Atölye"
     rack_nodes=[n for n in nodes if n.get("content-desc", "").startswith("Raftaki ")]
-    selected=rack_spell(nodes, word)
-    tap(selected, "Seçili harf 1 " + word[0])
-    await_ui(word[1:] if len(word)>1 else "KELİMENİ KUR")
-    # Clear then rebuild from the fixed lower rack; repeated letters use distinct copies.
-    tap(await_ui("TEMİZLE"), "TEMİZLE")
-    tap(rack_spell(nodes, word), "GÖNDER")
-    time.sleep(.7)
-    capture("revision-ai-play")
-    tap(rack_spell(nodes, word), "GÖNDER")
+    # A full accessibility dump can take 10s on software GL. Reuse fixed physical
+    # positions, including separate copies of a repeated letter, across both attempts.
+    for attempt in range(2):
+        used=set()
+        for ch in word:
+            i=next(i for i,v in enumerate(rack) if v==ch and i not in used)
+            used.add(i)
+            tap([rack_nodes[i]], "Raftaki "+ch)
+        tap(nodes, "GÖNDER")
+        time.sleep(1.2)
+        if attempt==0:
+            capture("revision-ai-play")
     accepted = await_ui("Bu kelimeyi zaten kullandın.", word)
     # A duplicate rejection and exactly one word's points jointly verify the first
     # acceptance and ensure submitting it twice cannot increase the score.
     assert named(accepted, str(len(word) * 10)), "Accepted word did not earn provisional points"
     assert named(accepted, "?"), "AI score leaked before the end"
     capture("revision-ai-duplicate")
-    tap(accepted, "TEMİZLE")
-    fresh=await_ui("KELİMENİ KUR")
-    shuffle=next(n for n in fresh if n.get("content-desc")=="Harfleri karıştır")
-    coords=list(map(int,re.findall(r"\d+",shuffle["bounds"])))
-    adb("shell","input","tap",str((coords[0]+coords[2])//2),str((coords[1]+coords[3])//2))
-    mixed=await_ui("KELİMENİ KUR")
-    rerack=[n["content-desc"].split()[-1] for n in mixed if n.get("content-desc","").startswith("Raftaki ")]
-    assert sorted(rerack)==sorted(rack), "Shuffle changed the hand"
     # Let the actual production 60-second timer finish; do not inject a final score.
     deadline = started + 100
     result = None
@@ -96,7 +85,20 @@ def verify_ai():
     assert any(re.search(r"AI · Usta · [1-9]\d* kelime buldu", n.get("text", "")) for n in result), "AI never made a move"
     capture("revision-ai-result")
     tap(result, "AI İLE RÖVANŞ")
-    await_ui("AKIL SAVAŞI", "KELİMENİ KUR", "GÖNDER")
+    fresh=await_ui("AKIL SAVAŞI", "KELİMENİ KUR", "GÖNDER", "Kelimeler süre bitene kadar gizli.", timeout=45)
+    rack=[n["content-desc"].split()[-1] for n in fresh if n.get("content-desc","").startswith("Raftaki ")]
+    assert len(rack)==7
+    sample="".join(rack[:3])
+    selected=rack_spell(fresh,sample)
+    tap(selected,"Seçili harf 1 "+sample[0])
+    tap(await_ui(sample[1:], "TEMİZLE"), "TEMİZLE")
+    fresh=await_ui("KELİMENİ KUR")
+    shuffle=next(n for n in fresh if n.get("content-desc")=="Harfleri karıştır")
+    coords=list(map(int,re.findall(r"\d+",shuffle["bounds"])))
+    adb("shell","input","tap",str((coords[0]+coords[2])//2),str((coords[1]+coords[3])//2))
+    mixed=await_ui("KELİMENİ KUR")
+    rerack=[n["content-desc"].split()[-1] for n in mixed if n.get("content-desc","").startswith("Raftaki ")]
+    assert sorted(rerack)==sorted(rack), "Shuffle changed the hand"
     print("PASS: real Atelier menu, three AI levels, seven-letter rack, accepted/duplicate words, hidden scores, full timed result and rematch", flush=True)
 
 
@@ -244,10 +246,21 @@ def verify_board():
     print("PASS: AI practice respects the preference, renders/hides Obi, places on the seal and undoes correctly", flush=True)
 
 
+def verify_duel():
+    open_stage("arena")
+    nodes = await_ui("KALEM", "Hedef M", "HAMLE SIRASI SENDE", "GÖNDER", timeout=45)
+    capture("revision-son-harf")
+    tap(spell(nodes, "MASA"), "GÖNDER")
+    time.sleep(1.6)
+    capture("revision-son-harf-transfer")
+    await_ui("ARI", "Hedef I", "HAMLE SIRASI SENDE", timeout=45)
+    print("PASS: Son Harf arena and real key submission", flush=True)
+
+
 if __name__ == "__main__":
     adb("logcat", "-c")
     failures = []
-    for check in (verify_board, verify_ai, verify_wood_actions, verify_club_and_collection):
+    for check in (verify_board, verify_ai, verify_wood_actions, verify_club_and_collection, verify_duel):
         try:
             check()
         except Exception as exc:

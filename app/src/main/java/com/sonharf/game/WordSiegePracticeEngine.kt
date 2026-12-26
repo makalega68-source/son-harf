@@ -258,10 +258,11 @@ internal object WordSiegePracticeEngine {
         if (state.currentOwner != 2 || state.status != "playing") return null
         val rack = state.botRack
         val candidates = mutableListOf<WordSiegePracticeMove>()
+        val search = SiegeMoveSearch(state.board)
         SharedDictionaryService.practiceCandidates(state.language, rack).forEach { word ->
             listOf(true, false).forEach { horizontal ->
-                (0 until WordSiegeBoardSpec.CellCount).forEach startLoop@{ start ->
-                    val placements = placementsForWord(state, rack, word, start, horizontal) ?: return@startLoop
+                search.starts(word.length,horizontal).forEach startLoop@{ start ->
+                    val placements = search.placements(rack, word, start, horizontal) ?: return@startLoop
                     val candidate = runCatching { applyMove(state, 2, placements) }.getOrNull() ?: return@startLoop
                     candidates += candidate.second
                 }
@@ -294,10 +295,11 @@ internal object WordSiegePracticeEngine {
         val rack = state.playerRack
         var best: WordSiegePracticeMove? = null
         var bestValue = Int.MIN_VALUE
+        val search = SiegeMoveSearch(state.board)
         SharedDictionaryService.practiceCandidates(state.language, rack).forEach { word ->
             listOf(true, false).forEach { horizontal ->
-                (0 until WordSiegeBoardSpec.CellCount).forEach startLoop@{ start ->
-                    val placements = placementsForWord(state, rack, word, start, horizontal) ?: return@startLoop
+                search.starts(word.length,horizontal).forEach startLoop@{ start ->
+                    val placements = search.placements(rack, word, start, horizontal) ?: return@startLoop
                     val move = runCatching { applyMove(state, 1, placements) }.getOrNull()?.second ?: return@startLoop
                     val value = move.wordScore + WordSiegeFinalRules.cubeTransfer(move.capturedCells)
                     if (value > bestValue) {
@@ -394,33 +396,7 @@ internal object WordSiegePracticeEngine {
             crownControl
     }
 
-    private fun placementsForWord(
-        state: WordSiegePracticeState,
-        rack: String,
-        word: String,
-        start: Int,
-        horizontal: Boolean,
-    ): Map<Int, Int>? {
-        val delta = if (horizontal) WordSiegeBoardSpec.HorizontalDelta else WordSiegeBoardSpec.VerticalDelta
-        if (horizontal && WordSiegeBoardSpec.column(start) + word.length > WordSiegeBoardSpec.Size) return null
-        if (!horizontal && WordSiegeBoardSpec.row(start) + word.length > WordSiegeBoardSpec.Size) return null
-        val used = mutableSetOf<Int>()
-        val placements = linkedMapOf<Int, Int>()
-        word.forEachIndexed { offset, letter ->
-            val index = start + offset * delta
-            val existing = state.board[index].letter?.firstOrNull()
-            when {
-                existing == letter -> Unit
-                existing != null -> return null
-                else -> {
-                    val rackIndex = rack.indices.firstOrNull { it !in used && rack[it] == letter } ?: return null
-                    used += rackIndex
-                    placements[index] = rackIndex
-                }
-            }
-        }
-        return placements.takeIf { it.isNotEmpty() }
-    }
+
 
     /**
      * PRO move preview: the points the pending tiles would score (every word they form plus the

@@ -163,7 +163,7 @@ private fun WorkshopAiLevel.label() = when (this) {
                         view = current.view()
                         if (rejected == null) {
                             accepted = word; word = ""; burst++; notice = sh("Kelime kabul edildi", "Word accepted")
-                            SonHarfSoundFx.wordAccepted()
+                            SonHarfSoundFx.pressStrike()
                         } else notice = when (rejected) {
                             WorkshopAiReject.NOT_STARTED -> sh("Ortak başlangıcı bekle.", "Wait for the shared start.")
                             WorkshopAiReject.ROUND_OVER -> ""
