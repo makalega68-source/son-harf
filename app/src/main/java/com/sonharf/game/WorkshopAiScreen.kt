@@ -86,6 +86,7 @@ private fun WorkshopAiLevel.label() = when (this) {
                 wallNow = startWall - 3_000L
                 word = ""; accepted = ""; burst = 0; generation++
                 view = next.view(); duel = next
+                ArenaMetrics.record("ai_start", chosenLevel.name)
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { notice = sh("AI maçı hazırlanamadı. Yeniden deneyebilirsin.", "Could not prepare the AI match. Please retry.") }
             finally { starting = false }
@@ -98,9 +99,10 @@ private fun WorkshopAiLevel.label() = when (this) {
             val elapsed = SystemClock.elapsedRealtime() - startClock
             wallNow = startWall + elapsed
             val next = current.advance(elapsed)
+            if (next.finished && view?.finished != true) ArenaMetrics.record("ai_finish",current.level.name)
             view = next
             if (next.finished) { notice = ""; word = ""; break }
-            delay(150)
+            delay(1_000L - Math.floorMod(elapsed, 1_000L))
         }
     }
     BackHandler(onBack = onBack)
@@ -112,6 +114,7 @@ private fun WorkshopAiLevel.label() = when (this) {
                     fontWeight = FontWeight.Black, fontSize = 15.sp)
                 val count = view?.rivalWordCount ?: 0
                 Text(if (duel == null) sh("Bilgisayara karşı Akıl Savaşı", "Battle of Wits against the computer")
+                    else if (view?.finished == false) sh("AI · ${duel?.level?.label()} · 60 saniye", "AI · ${duel?.level?.label()} · 60 seconds")
                     else sh("AI · ${duel?.level?.label()} · $count kelime buldu", "AI · ${duel?.level?.label()} · $count words found"),
                     color = Color(0xFFB8CFD5), fontSize = 11.sp)
             }
@@ -189,6 +192,7 @@ private fun workshopAiRoom(duel: WorkshopAiDuel, state: WorkshopAiView, generati
             state.mineScore < state.rivalScore -> 1
             else -> -1
         }, players = listOf(CircuitPlayer(AI_PLAYER, playerName, 0), CircuitPlayer(AI_RIVAL, "AI · ${duel.level.label()}", 1)),
+        rivalCount = state.rivalWordCount,
         eventSeq = (state.mine.size + state.rivalWordCount).toLong(),
-        words = words.map { (id, word) -> CircuitWord(id, word, 1, 1, "mind", word.length * 10, word in shared) })
+        words = words.asReversed().map { (id, word) -> CircuitWord(id, word, 1, 1, "mind", word.length * 10, word in shared) })
 }

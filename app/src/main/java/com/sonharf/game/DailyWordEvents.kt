@@ -38,7 +38,7 @@ internal fun dailyEventWords(day:String,english:Boolean,event:DailyWordEvent):Li
         "ÜZÜM|Salkım halinde yetişen meyve", "KALP|Kanı pompalar", "ORMAN|Ağaçlarla kaplı geniş alan", "IŞIK|Karanlığı aydınlatır",
         "GECE|Günün karanlık bölümü", "ARMUT|Altı geniş, üstü dar meyve", "KOYUN|Yün veren hayvan", "TOPRAK|Bitkilerin yetiştiği zemin",
         "YAĞMUR|Buluttan düşen su damlaları", "BUĞDAY|Un yapılan tahıl")
-    return words.shuffled(Random((day+event.name+english).hashCode())).take(5).map { val pair=it.split('|');EventWord(pair[0],pair[1]) }
+    return dailyDeck(day,english,event,words)
 }
 internal fun dailyEventDay():String=LocalDate.now(ZoneId.of("Europe/Istanbul")).toString()
 internal fun dailyEventTitle(event:DailyWordEvent):String=when(event) {
@@ -55,12 +55,13 @@ internal fun eventProgressKey(user:String,day:String,english:Boolean,event:Daily
 internal fun eventScore(answers:String)=answers.take(5).count { it=='1' }*20
 
 @Composable
-internal fun DailyWordEventScreen(event:DailyWordEvent,user:String,onExit:()->Unit) {
+internal fun DailyWordEventScreen(event:DailyWordEvent,user:String,archiveDay:String?=null,onExit:()->Unit) {
     val context=LocalContext.current
     val english=SonHarfUiState.isEnglish
-    val day=remember { dailyEventDay() }
+    val day=remember(archiveDay) { archiveDay ?: dailyEventDay() }
     val prefs=remember { context.getSharedPreferences("daily_word_events_v1",0) }
-    val key=eventProgressKey(user,day,english,event)
+    val seed="$day:$english:${event.name}"
+    val key=eventProgressKey(user,day,english,event) + if(archiveDay!=null) ":practice" else ""
     val words=remember(key) { dailyEventWords(day,english,event) }
     var answers by remember(key) { mutableStateOf(prefs.getString(key,"").orEmpty().take(5)) }
     var round by remember(key) { mutableIntStateOf(answers.length) }
@@ -70,17 +71,17 @@ internal fun DailyWordEventScreen(event:DailyWordEvent,user:String,onExit:()->Un
     BackHandler(onBack=onExit)
     LaunchedEffect(key,round) { while(countdown>0) { delay(1_000);countdown-- } }
     val word=words.getOrNull(round)
-    val missing=remember(key,round) { if(word==null)0 else Random((key+round).hashCode()).nextInt(word.word.length) }
+    val missing=remember(key,round) { if(word==null)0 else Random((seed+round).hashCode()).nextInt(word.word.length) }
     val letters=remember(key,round) {
         if(word==null)emptyList() else if(event==DailyWordEvent.MISSING) {
             val alphabet=if(english)"ABCDEFGHIJKLMNOPQRSTUVWXYZ" else "ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ"
-            (alphabet.filter { it!=word.word[missing] }.toList().shuffled(Random((key+round).hashCode())).take(3)+word.word[missing]).shuffled(Random((key+round+"options").hashCode()))
-        } else word.word.toList().shuffled(Random((key+round+"letters").hashCode())).let { if(it.joinToString("")==word.word)it.drop(1)+it.first() else it }
+            (alphabet.filter { it!=word.word[missing] }.toList().shuffled(Random((seed+round).hashCode())).take(3)+word.word[missing]).shuffled(Random((seed+round+"options").hashCode()))
+        } else word.word.toList().shuffled(Random((seed+round+"letters").hashCode())).let { if(it.joinToString("")==word.word)it.drop(1)+it.first() else it }
     }
     val answer=picked.joinToString("") { letters[it].toString() }
     val revealed=event==DailyWordEvent.MEMORY && countdown>0
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
-        MainScreenHeader(dailyEventTitle(event),sh("Günün 5 bulmacası","Today's 5 puzzles"),onBack=onExit)
+        MainScreenHeader(dailyEventTitle(event),archiveDay?.let { sh("$it · Alıştırma","$it · Practice") } ?: sh("Günün 5 bulmacası","Today's 5 puzzles"),onBack=onExit)
         if(word==null) {
             LobbyCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(28.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)) {
@@ -89,6 +90,7 @@ internal fun DailyWordEventScreen(event:DailyWordEvent,user:String,onExit:()->Un
                     Text(sh("Yarın 5 yeni bulmacayla tekrar oyna.","Come back tomorrow for 5 new puzzles."),textAlign=TextAlign.Center,color=LobbyPalette.Muted)
                 }
             }
+            if(archiveDay==null) ShareScoreButton(dailyEventTitle(event), "${eventScore(answers)} / 100", day)
             Button(onClick=onExit,modifier=Modifier.fillMaxWidth()) { Text(sh("Etkinliklere dön","Back to events")) }
         } else {
             Text("${round+1} / 5",color=LobbyPalette.Muted,fontWeight=FontWeight.Bold)
@@ -118,12 +120,14 @@ internal fun DailyWordEventScreen(event:DailyWordEvent,user:String,onExit:()->Un
                         OutlinedButton(onClick={picked=emptyList()},modifier=Modifier.weight(1f),enabled=picked.isNotEmpty()) { Text(sh("Sil","Clear")) }
                         Button(onClick={
                             val correct=answer==if(event==DailyWordEvent.MISSING)word.word[missing].toString() else word.word
+                            if (feedback != null) return@Button
+                            if (correct) SonHarfSoundFx.puzzleSuccess() else SonHarfSoundFx.puzzleError()
                             feedback=correct;answers+=(if(correct)"1" else "0");prefs.edit().putString(key,answers).apply()
                         },enabled=answer.length==(if(event==DailyWordEvent.MISSING)1 else word.word.length),modifier=Modifier.weight(1f)) { Text(sh("Kontrol et","Check")) }
                     }
                 } else {
                     Text(if(feedback==true)sh("Doğru! +20 puan","Correct! +20 points") else sh("Doğru kelime: ${word.word}","The word was: ${word.word}"),color=if(feedback==true)LobbyPalette.Accent else Hf.Red,fontSize=18.sp)
-                    Button(onClick={round++},modifier=Modifier.fillMaxWidth()) { Text(if(round==4)sh("Sonucu gör","See result")else sh("Sonraki","Next")) }
+                    Button(onClick={round=answers.length},modifier=Modifier.fillMaxWidth()) { Text(if(round==4)sh("Sonucu gör","See result")else sh("Sonraki","Next")) }
                 }
             }
         }

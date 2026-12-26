@@ -57,7 +57,7 @@ suspend fun OnlineGameBackend.claimDailyCheckin(): Int =
     SupabaseProvider.client.postgrest.rpc("claim_daily_checkin_v1").decodeAs()
 
 suspend fun OnlineGameBackend.claimDailyChallenge(): Int =
-    SupabaseProvider.client.postgrest.rpc("claim_daily_challenge_v1").decodeSingle()
+    SupabaseProvider.client.postgrest.rpc("claim_daily_challenge_v1").decodeAs()
 
 suspend fun OnlineGameBackend.logEvent(name: String, value: String? = null) {
     runCatching {

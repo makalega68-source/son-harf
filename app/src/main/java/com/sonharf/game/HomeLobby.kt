@@ -75,6 +75,7 @@ internal fun HomeLobbyScreen(
     onArena: () -> Unit = {},
     onClubs: () -> Unit = {},
     onCosmetics: () -> Unit = onShop,
+    onProgress: () -> Unit = {},
 ) {
     val me = backend.currentUserId()
     var profile by remember { mutableStateOf<ProfileDto?>(OwnProfile.snapshot()) }
@@ -246,15 +247,11 @@ internal fun HomeLobbyScreen(
                 LobbyGameCard(R.drawable.kelime_atolyesi_game_icon, sh("Kelime Atölyesi", "Word Workshop"),
                     workshopStatus, onClick = onWorkshop, enabled = GameAvailability.wordWorkshop)
             }
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                HomeDiscoveryCard(sh("Kulüp Merkezi", "Club Centre"), sh("Kulübünü kur · Takımını bul · Birlikte yüksel", "Create a club · Find your team · Rise together"), onClubs)
-                HomeDiscoveryCard(sh("İmzanı oluştur", "Make it yours"), sh("Tahta kaplamaları, Obi ve profil koleksiyonu", "Board finishes, Obi and profile collections"), onCosmetics)
-                HomeDiscoveryCard(sh("PRO'yu keşfet", "Explore PRO"), sh("Reklamsız oyun ve kişisel stil · Avantajları incele", "Ad-free play and personal style · Explore benefits"), onPro)
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                CircuitEntryCard(onArena)
+                JourneyNext(backend, onProgress, onClubs, onCosmetics, onPro, isPro)
             }
             HomeSecureAccountBanner(me)
-            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                CircuitEntryCard(onArena)
-            }
             // Room to scroll the last card clear of the home friend at the bottom.
             Spacer(Modifier.height(if (eveHere) 140.dp else 96.dp))
         }

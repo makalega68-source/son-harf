@@ -136,7 +136,7 @@ suspend fun OnlineGameBackend.claimMasteryReward(milestoneId: String): Int =
     SupabaseProvider.client.postgrest.rpc(
         "claim_mastery_reward_v1",
         buildJsonObject { put("p_milestone_id", milestoneId) },
-    ).decodeSingle()
+    ).decodeAs()
 
 suspend fun OnlineGameBackend.getMatchHistory(limit: Int = 30): List<MatchHistoryDto> =
     SupabaseProvider.client.postgrest.rpc(

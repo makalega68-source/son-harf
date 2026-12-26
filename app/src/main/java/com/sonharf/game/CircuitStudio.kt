@@ -48,6 +48,7 @@ internal fun CircuitStudio(
         val manager = context.getSystemService(ActivityManager::class.java)
         manager?.isLowRamDevice == true || (manager?.deviceConfigurationInfo?.reqGlEsVersion ?: 0) < 0x30000
     }
+    val lite = arenaLightEffects()
     val foreground = rememberAppForeground()
     var aspect by remember { mutableFloatStateOf(1f) }
     Box(modifier.onSizeChanged { aspect=it.width.toFloat()/it.height.coerceAtLeast(1) }.background(Brush.radialGradient(listOf(Color(0xFF18495A), CircuitInk)))
@@ -58,7 +59,7 @@ internal fun CircuitStudio(
         } }) {
         if (!foreground) return@Box
         if (asset == "obi") OriginalObi(emotion, event, Modifier.fillMaxSize())
-        else if (lowRam) CircuitCompatibleStage(asset, castles)
+        else if (lowRam || lite) CircuitCompatibleStage(asset, castles)
         else CircuitLiveModel(asset, emotion, event, castles, aspect.coerceAtLeast(.2f))
     }
 }

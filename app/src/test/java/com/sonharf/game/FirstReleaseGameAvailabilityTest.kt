@@ -28,7 +28,18 @@ class FirstReleaseGameAvailabilityTest {
         listOf("arena", "", "unknown", "daily", "puzzle", "siege_unknown", "atelier_test").forEach {
             assertFalse(it, GameAvailability.isAvailable(it))
         }
-        assertFalse(GameAvailability.dailyPuzzles)
+    }
+
+    @Test fun calendarRotatesWithoutRecyclingAcrossGamesOrDays() {
+        assertTrue(GameAvailability.dailyPuzzles)
+        for (english in listOf(false, true)) {
+            val words = (0L..7L).flatMap { offset ->
+                val day = java.time.LocalDate.of(2026,12,29).plusDays(offset).toString()
+                DailyWordEvent.entries.flatMap { dailyEventWords(day, english, it) }
+            }
+            assertEquals(120, words.map { it.word }.toSet().size)
+            assertTrue(words.all { it.word.length in 3..8 && it.clue.isNotBlank() })
+        }
     }
 
     @Test fun automaticEntryOnlyTracksExplicitInvitationsFromTheCurrentAccount() {

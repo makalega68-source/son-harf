@@ -135,6 +135,7 @@ internal fun WordSiegePracticeBoard(
         }
     }
     // The gesture handler is never restarted mid-pinch; it reads the latest values instead.
+    val currentGestureTransform by rememberUpdatedState(transformState)
     val gestureMin by rememberUpdatedState(minScale)
     val gestureViewport by rememberUpdatedState(viewport)
     val gestureSkin by rememberUpdatedState(boardSkin)
@@ -254,7 +255,7 @@ internal fun WordSiegePracticeBoard(
                             val oldScale = closeScale
                             val newScale = (oldScale * zoom).coerceIn(gestureMin, WORD_SIEGE_PRACTICE_MAX_SCALE)
                             val ratio = if (oldScale > 0f) newScale / oldScale else 1f
-                            val candidate = centroid + (transformState.value.pan - centroid) * ratio + pan
+                            val candidate = centroid + (currentGestureTransform.value.pan - centroid) * ratio + pan
                             closeScale = newScale
                             closePan = clampWordSiegeSkinnedPan(
                                 candidate,

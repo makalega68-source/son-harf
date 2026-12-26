@@ -184,13 +184,13 @@ suspend fun OnlineGameBackend.createClub(name: String, tag: String, description:
             put("p_tag", tag.trim())
             put("p_description", description.trim())
         },
-    ).decodeSingle()
+    ).decodeAs()
 
 suspend fun OnlineGameBackend.joinClub(clubId: String): String =
     SupabaseProvider.client.postgrest.rpc(
         "join_club_v1",
         buildJsonObject { put("p_club_id", clubId) },
-    ).decodeSingle()
+    ).decodeAs()
 
 suspend fun OnlineGameBackend.leaveClub() {
     SupabaseProvider.client.postgrest.rpc("leave_club_v1")
@@ -243,7 +243,7 @@ suspend fun OnlineGameBackend.getWeeklyTournament(): WeeklyTournamentDto =
     SupabaseProvider.client.postgrest.rpc("get_weekly_tournament_v1").decodeSingle()
 
 suspend fun OnlineGameBackend.joinWeeklyTournament(): String =
-    SupabaseProvider.client.postgrest.rpc("join_weekly_tournament_v1").decodeSingle()
+    SupabaseProvider.client.postgrest.rpc("join_weekly_tournament_v1").decodeAs()
 
 suspend fun OnlineGameBackend.getWeeklyTournamentLeaderboard(limit: Int = 50): List<WeeklyTournamentLeaderboardRowDto> =
     SupabaseProvider.client.postgrest.rpc(
@@ -267,7 +267,7 @@ suspend fun OnlineGameBackend.createClubChallenge(targetClubId: String): String 
     SupabaseProvider.client.postgrest.rpc(
         "create_club_challenge_v1",
         buildJsonObject { put("p_target_club_id", targetClubId) },
-    ).decodeSingle()
+    ).decodeAs()
 
 suspend fun OnlineGameBackend.respondClubChallenge(challengeId: String, accept: Boolean): String =
     SupabaseProvider.client.postgrest.rpc(
@@ -276,7 +276,7 @@ suspend fun OnlineGameBackend.respondClubChallenge(challengeId: String, accept: 
             put("p_challenge_id", challengeId)
             put("p_accept", accept)
         },
-    ).decodeSingle()
+    ).decodeAs()
 
 suspend fun OnlineGameBackend.getClubChallengeContributions(challengeId: String): List<ClubChallengeContributionDto> =
     SupabaseProvider.client.postgrest.rpc(
@@ -291,4 +291,4 @@ suspend fun OnlineGameBackend.getWeeklyTournamentHistory(limit: Int = 12): List<
     ).decodeList()
 
 suspend fun OnlineGameBackend.claimPreviousWeeklyTournamentReward(): TournamentRewardClaimDto =
-    SupabaseProvider.client.postgrest.rpc("claim_previous_weekly_tournament_reward_v1").decodeSingle()
+    SupabaseProvider.client.postgrest.rpc("claim_previous_weekly_tournament_reward_v1").decodeAs()

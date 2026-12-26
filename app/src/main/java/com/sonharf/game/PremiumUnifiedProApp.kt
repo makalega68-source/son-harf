@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
 private enum class PremiumDestination {
-    HOME, MY_GAMES, GAMES, COMPETE, PROFILE, COLLECTION,
+    HOME, PROGRESS, MY_GAMES, GAMES, COMPETE, PROFILE, COLLECTION,
     LAST_LETTER, SIEGE, WORD_WORKSHOP, CIRCUIT,
     ACTIVITY, EVENTS, RIVALS, SOCIAL, SETTINGS, ACCOUNT, PROFILE_DETAILS, SHOP, PRO, PRIVATE_ROOM, MASCOT_CHAT
 }
@@ -40,6 +40,7 @@ private enum class PremiumDestination {
 fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
     val backend = remember { OnlineGameBackend() }
     var destination by remember { mutableStateOf(PremiumDestination.HOME) }
+    var arenaInvitation by rememberSaveable { mutableStateOf("") }
     var clubEntry by remember { mutableStateOf(false) }
     var gameReturn by remember { mutableStateOf(PremiumDestination.HOME) }
     var gamesTab by remember { mutableIntStateOf(0) }
@@ -58,6 +59,18 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
     var uiLanguageBeforeGame by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val shellContext = androidx.compose.ui.platform.LocalContext.current
+    val foregroundSession = rememberAppForeground()
+    LaunchedEffect(foregroundSession) {
+        if (foregroundSession) ArenaMetrics.record("session")
+    }
+    LaunchedEffect(destination) {
+        CrashReporter.activeMode = destination.name
+        if (destination == PremiumDestination.SHOP) ArenaMetrics.record("shop_open")
+        if (android.os.Build.VERSION.SDK_INT >= 30) runCatching {
+            shellContext.getSystemService(android.app.ActivityManager::class.java)
+                ?.setProcessStateSummary(("${BuildConfig.VERSION_CODE}|"+destination.name).toByteArray())
+        }
+    }
     LaunchedEffect(Unit) {
         if (!SupabaseProvider.configured) return@LaunchedEffect
         // Owned mascots come from verified purchases on the server.
@@ -97,6 +110,12 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                         backend.useInviteCode(requireNotNull(id))
                         destination = PremiumDestination.SOCIAL
                         android.widget.Toast.makeText(shellContext, sh("Arkadaşlık isteği gönderildi", "Friend request sent"), android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                    "arena" -> {
+                        arenaInvitation = requireNotNull(id)
+                        if (destination !in setOf(PremiumDestination.LAST_LETTER, PremiumDestination.SIEGE, PremiumDestination.WORD_WORKSHOP))
+                            destination = PremiumDestination.CIRCUIT
+                        else android.widget.Toast.makeText(shellContext, sh("Davetin Taht Arenası’nda bekliyor","Your invitation is waiting in Throne Arena"), android.widget.Toast.LENGTH_SHORT).show()
                     }
                     "social" -> destination = PremiumDestination.SOCIAL
                     "activity" -> destination = PremiumDestination.ACTIVITY
@@ -288,6 +307,7 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                         onEvents = { destination = PremiumDestination.EVENTS },
                         onWorkshop = { openGame(PremiumDestination.WORD_WORKSHOP, workshopLanguage) },
                         onLastLetter = { openGame(PremiumDestination.LAST_LETTER, lastLetterLanguage) },
+                        onProgress = { destination = PremiumDestination.PROGRESS },
                         onArena = { destination = PremiumDestination.CIRCUIT },
                         onClubs = { clubEntry = true; destination = PremiumDestination.COMPETE },
                         onCosmetics = { shopInitialTab = 0; destination = PremiumDestination.SHOP },
@@ -314,7 +334,12 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                         clubEntry = clubEntry,
                         onBack = { clubEntry = false; destination = PremiumDestination.HOME },
                     )
-                    PremiumDestination.CIRCUIT -> CompetitionCircuitScreen(onBack = { destination = PremiumDestination.HOME })
+                    PremiumDestination.PROGRESS -> PlayerJourney(backend,
+                        onBack = { destination = PremiumDestination.HOME },
+                        onPlay = { openGame(PremiumDestination.LAST_LETTER,lastLetterLanguage) },
+                        onEvents = { destination = PremiumDestination.EVENTS },
+                        onArena = { destination = PremiumDestination.CIRCUIT })
+                    PremiumDestination.CIRCUIT -> CompetitionCircuitScreen(initialCode = arenaInvitation, onBack = { arenaInvitation = ""; destination = PremiumDestination.HOME })
                     PremiumDestination.PROFILE -> MainPlayerProfileScreen(
                         backend,
                         { destination = PremiumDestination.PROFILE_DETAILS },

@@ -148,7 +148,7 @@ internal fun MainRetentionScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         Button(
                             onClick = {
-                                if (busyKey != null || g?.dailyClaimed == true) return@Button
+                                if (busyKey != null || g?.dailyClaimed != false) return@Button
                                 scope.launch {
                                     busyKey = "checkin"
                                     val reward = runCatching { backend.claimDailyCheckin() }.getOrDefault(0)
@@ -159,7 +159,7 @@ internal fun MainRetentionScreen(
                                 }
                             },
                             modifier = Modifier.weight(1f),
-                            enabled = busyKey == null && g?.dailyClaimed != true,
+                            enabled = busyKey == null && g?.dailyClaimed == false,
                             colors = ButtonDefaults.buttonColors(containerColor = MainUi.Gold, contentColor = Color(0xFF3C2700)),
                             shape = RoundedCornerShape(14.dp),
                         ) {
@@ -171,7 +171,7 @@ internal fun MainRetentionScreen(
                             shape = RoundedCornerShape(14.dp),
                             border = BorderStroke(1.dp, MainUi.Blue.copy(alpha = .38f)),
                         ) {
-                            Text(sh("GÜNÜN KELİMESİ", "DAILY WORD"), color = MainUi.Blue, fontWeight = FontWeight.Black, fontSize = 9.sp)
+                            Text(sh("GÜNLÜK OYUNLAR", "DAILY GAMES"), color = MainUi.Blue, fontWeight = FontWeight.Black, fontSize = 9.sp)
                         }
                     }
 
@@ -260,7 +260,7 @@ internal fun MainRetentionScreen(
                     if (busyKey != null) return@MainUnifiedMissionCard
                     scope.launch {
                         busyKey = mission.missionId
-                        runCatching { backend.claimUnifiedMission(mission.missionId) }
+                        runCatching { backend.claimUnifiedMission(mission.missionId).also { check(it.success) } }
                             .onSuccess {
                                 notice = sh("+${it.rewardCoins} Altın alındı.", "+${it.rewardCoins} Gold claimed.")
                                 SonHarfSoundFx.missionComplete()

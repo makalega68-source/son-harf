@@ -267,7 +267,7 @@ internal suspend fun PointerInputScope.detectWordSiegeBoardGestures(
                     val zoom = event.calculateZoom()
                     val pan = event.calculatePan()
                     if (zoom != 1f || pan != Offset.Zero) {
-                        onTransform(event.calculateCentroid(useCurrent = true), pan, zoom)
+                        onTransform(event.calculateCentroid(useCurrent = false), pan, zoom)
                         // Taken by the pinch: the cells under the fingers must not tap or drag.
                         event.changes.forEach { if (it.positionChange() != Offset.Zero) it.consume() }
                     }

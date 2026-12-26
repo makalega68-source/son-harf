@@ -75,10 +75,10 @@ internal enum class CircuitMode(val key: String, val icon: ImageVector) {
     Surface(onClick=onClick, shape=RoundedCornerShape(22.dp), color=CircuitInk,
         border=BorderStroke(1.dp,CircuitGold.copy(.7f)), modifier=Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically) {
-            Icon(Icons.Rounded.SportsEsports,null,tint=CircuitGold,modifier=Modifier.size(32.dp))
+            Icon(Icons.Rounded.WorkspacePremium,null,tint=CircuitGold,modifier=Modifier.size(32.dp))
             Column(Modifier.weight(1f).padding(horizontal=12.dp)) {
                 Text(sh("TAHT ARENASI","THRONE ARENA"),color=CircuitGold,fontWeight=FontWeight.Black,fontSize=15.sp,letterSpacing=1.sp)
-                Text(sh("Akıl Savaşı · Üç Kale · Kulüp Savaşları","Battle of Wits · Three Castles · Club Wars"),color=Color.White.copy(.8f),fontSize=11.sp)
+                Text(sh("Taht Savaşı · Aynı rakip, üç oyun, tek şampiyon","Throne Battle · One rival, three games, one champion"),color=Color.White.copy(.8f),fontSize=11.sp)
             }
             Icon(Icons.Rounded.ChevronRight,null,tint=CircuitBlue)
         }
@@ -109,7 +109,7 @@ private fun circuitError(error: Throwable): String {
     }
 }
 
-@Composable internal fun CompetitionCircuitScreen(onBack: () -> Unit, initialMode: String = "mind") {
+@Composable internal fun CompetitionCircuitScreen(onBack: () -> Unit, initialMode: String = "throne", initialCode: String = "") {
     var aiPractice by remember { mutableStateOf(false) }
     if (aiPractice) {
         WorkshopAiScreen(onBack = { aiPractice = false })
@@ -128,7 +128,7 @@ private fun circuitError(error: Throwable): String {
     var mode by remember { mutableStateOf(CircuitMode.entries.firstOrNull { it.key==initialMode } ?: CircuitMode.MIND) }
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
-    var code by remember { mutableStateOf("") }
+    var code by remember(initialCode) { mutableStateOf(initialCode) }
     var word by remember { mutableStateOf("") }
     var target by remember { mutableIntStateOf(1) }
     var defense by remember { mutableStateOf(false) }
@@ -174,8 +174,12 @@ private fun circuitError(error: Throwable): String {
             delay(if(room?.status=="waiting" || room?.status=="finished") 1800L else 900L)
             if(room?.status in listOf("finished","cancelled") && !rematchPending) break
             try { lock.withLock {
-                val next=CompetitionCircuit.state(id)
-                accept(if(next.rematchId!=null && rematchPending) CompetitionCircuit.state(next.rematchId) else next)
+                if (room?.id != id) return@withLock
+                val fresh = kotlinx.coroutines.withTimeoutOrNull(4500L) {
+                    val next = CompetitionCircuit.state(id)
+                    if (next.rematchId != null && rematchPending) CompetitionCircuit.state(next.rematchId) else next
+                } ?: throw java.io.IOException("arena_sync_timeout")
+                if (room?.id == id) accept(fresh)
             } }
             catch(e:CancellationException){throw e}
             catch(e:Exception){notice=circuitError(e);delay(1800)}
@@ -206,20 +210,14 @@ private fun circuitError(error: Throwable): String {
             Box(Modifier.weight(1f)){ClubCompetitionTab()}
         } else if(current==null) {
             LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                item { CircuitStudio(emotion="Excited",modifier=Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(24.dp))) }
-                item { Text(sh("MÜCADELENİ SEÇ","CHOOSE YOUR CHALLENGE"),color=CircuitGold,fontWeight=FontWeight.Black,fontSize=12.sp,letterSpacing=2.sp) }
-                items(CircuitMode.entries.toList()) { item ->
-                    Surface(onClick={mode=item;notice=""},shape=RoundedCornerShape(18.dp),color=if(mode==item)Color(0xFF133D4B)else Color(0xFF0D293B),
-                        border=BorderStroke(if(mode==item)2.dp else 1.dp,if(mode==item)CircuitGold else Color(0xFF284552))) {
-                        Row(Modifier.padding(13.dp),verticalAlignment=Alignment.CenterVertically) {
-                            Icon(item.icon,null,tint=if(mode==item)CircuitGold else CircuitBlue,modifier=Modifier.size(29.dp))
-                            Column(Modifier.weight(1f).padding(start=12.dp)) {
-                                Text(item.title,color=Color.White,fontSize=17.sp,fontWeight=FontWeight.Bold)
-                                Text(item.detail,color=Color(0xFFBDCFD6),fontSize=11.sp,lineHeight=16.sp)
-                            }
-                        }
+                item { CircuitStudio(emotion="Excited",modifier=Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(24.dp))) }
+                if (initialCode.isNotBlank() && code.length == 8) item {
+                    Button(onClick={ request { CompetitionCircuit.join(code) } }, enabled=!busy,modifier=Modifier.fillMaxWidth()) {
+                        Text(sh("Davetle katıl","Accept invitation")+"  ·  "+code)
                     }
                 }
+                item { Text(mode.title + "   ·   " + mode.detail,color=CircuitGold,fontWeight=FontWeight.Bold,fontSize=13.sp) }
+                if(notice.isNotBlank())item { CircuitNotice(notice) }
                 if(mode==CircuitMode.CLUBS) {
                     item { CircuitWarMapCard(map,region){region=it} }
                     item { OutlinedButton(onClick={clubs=true},modifier=Modifier.fillMaxWidth()) { Text(sh("Kulübümü yönet / Kulübe katıl","Manage / join a club"),color=CircuitBlue) } }
@@ -246,7 +244,19 @@ private fun circuitError(error: Throwable): String {
                     colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color.White,unfocusedTextColor=Color.White,focusedLabelColor=CircuitGold,unfocusedLabelColor=CircuitBlue),
                     trailingIcon={IconButton(onClick={request{CompetitionCircuit.join(code)}},enabled=!busy&&code.length==8){Icon(Icons.Rounded.Login,sh("Odaya katıl","Join room"),tint=CircuitGold)}},modifier=Modifier.fillMaxWidth()) }
                 item { Text(sh("Katılım ücretsiz. Herkes aynı kurallarla oynar. Klasik oyunlar ana menüde devam eder.","Free entry. The same rules for everyone. Classic games remain on the main menu."),color=Color(0xFF9AB6C2),fontSize=11.sp,lineHeight=17.sp) }
-                if(notice.isNotBlank())item { CircuitNotice(notice) }
+                item { Text(sh("MÜCADELENİ SEÇ","CHOOSE YOUR CHALLENGE"),color=CircuitGold,fontWeight=FontWeight.Black,fontSize=12.sp,letterSpacing=2.sp) }
+                items(CircuitMode.entries.sortedBy { if(it==CircuitMode.THRONE) 0 else 1 }) { item ->
+                    Surface(onClick={mode=item;notice=""},shape=RoundedCornerShape(18.dp),color=if(mode==item)Color(0xFF133D4B)else Color(0xFF0D293B),
+                        border=BorderStroke(if(mode==item)2.dp else 1.dp,if(mode==item)CircuitGold else Color(0xFF284552))) {
+                        Row(Modifier.padding(13.dp),verticalAlignment=Alignment.CenterVertically) {
+                            Icon(item.icon,null,tint=if(mode==item)CircuitGold else CircuitBlue,modifier=Modifier.size(29.dp))
+                            Column(Modifier.weight(1f).padding(start=12.dp)) {
+                                Text(item.title,color=Color.White,fontSize=17.sp,fontWeight=FontWeight.Bold)
+                                Text(item.detail,color=Color(0xFFBDCFD6),fontSize=11.sp,lineHeight=16.sp)
+                            }
+                        }
+                    }
+                }
             }
         } else if(current.status=="waiting") {
             CircuitWaiting(current,notice,busy,{exit=true})
@@ -284,7 +294,7 @@ private fun circuitError(error: Throwable): String {
 
 private const val ContextMode=android.content.Context.MODE_PRIVATE
 private fun circuitTime(value:String?):Long=runCatching{Instant.parse(value).toEpochMilli()}.getOrDefault(0)
-private fun circuitUpper(value:String,language:String)=value.uppercase(if(language=="en")Locale.ENGLISH else Locale.forLanguageTag("tr"))
+internal fun circuitUpper(value:String,language:String)=value.uppercase(if(language=="en")Locale.ENGLISH else Locale.forLanguageTag("tr"))
 
 @Composable private fun CircuitNotice(text:String) {
     Text(text,color=Color(0xFFFFD6A4),fontSize=12.sp,lineHeight=17.sp,modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF422F2A)).padding(11.dp))
@@ -292,11 +302,16 @@ private fun circuitUpper(value:String,language:String)=value.uppercase(if(langua
 
 @Composable private fun CircuitWaiting(room:CircuitRoom,notice:String,busy:Boolean,onLeave:()->Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)) {
-        CircuitStudio(emotion="Idle",modifier=Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(24.dp)))
+        CircuitStudio(emotion="Idle",modifier=Modifier.fillMaxWidth().height(165.dp).clip(RoundedCornerShape(24.dp)))
         Text(sh("RAKİBİN BEKLENİYOR","WAITING FOR YOUR RIVAL"),color=CircuitGold,fontWeight=FontWeight.Black,fontSize=17.sp)
         Text(room.code,color=Color.White,fontWeight=FontWeight.Black,fontSize=34.sp,letterSpacing=5.sp,
             modifier=Modifier.semantics{contentDescription=sh("Oda kodu ","Room code ")+room.code})
         Text(sh("Arkadaşın Taht Arenası’nda bu kodla katılabilir.","Your friend can join with this code in Throne Arena."),color=Color(0xFFBDCFD6),fontSize=13.sp,textAlign=TextAlign.Center)
+        ArenaInvitation(room.code)
+        room.createdAt?.let { start ->
+            val waited = runCatching { java.time.Duration.between(java.time.Instant.parse(start), java.time.Instant.parse(room.serverTime)).seconds }.getOrNull()
+            if (waited != null && waited >= 5) Text(sh("Bekleme süresi  ·  $waited sn","Waiting  ·  $waited s"), color=CircuitGold, fontSize=12.sp)
+        }
         if(room.format=="clubs")Text(sh("Her kulüpten 5 oyuncu gelince savaş başlar.","The war starts when both clubs have five players."),color=CircuitBlue,fontSize=13.sp)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             for(side in 0..1)Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Color(0xFF102E40)).padding(12.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
@@ -316,15 +331,21 @@ private fun circuitUpper(value:String,language:String)=value.uppercase(if(langua
     room:CircuitRoom,user:String,now:Long,word:String,target:Int,defense:Boolean,busy:Boolean,notice:String,
     acceptedWord:String="",burst:Long=0,onWord:(String)->Unit,onTarget:(Int)->Unit,onDefense:(Boolean)->Unit,onSubmit:()->Unit,
 ) {
-    val starts=circuitTime(room.startsAt)
+    val starts=remember(room.startsAt){circuitTime(room.startsAt)}
     val countdown=CircuitRules.secondsLeft(starts,now)
-    val deadline=if(room.phase=="deathmatch")minOf(circuitTime(room.endsAt),circuitTime(room.turnDeadline))else circuitTime(room.endsAt)
+    val deadline=remember(room.phase,room.endsAt,room.turnDeadline){if(room.phase=="deathmatch")minOf(circuitTime(room.endsAt),circuitTime(room.turnDeadline))else circuitTime(room.endsAt)}
     val seconds=CircuitRules.secondsLeft(deadline,now)
     val myTurn=room.phase!="deathmatch"||room.turnUser==user
     val enabled=!busy&&myTurn&&now>=starts&&seconds>0&&room.players.firstOrNull{it.id==user}?.withdrawn!=true
     val rack=room.phase in listOf("mind","castles")
     val validRack=!rack||CircuitRules.fits(word,room.letters,room.language)
     LaunchedEffect(seconds,room.phaseNo) {if(enabled&&seconds in 1..5)SonHarfSoundFx.heartbeat()}
+    if (room.phase == "mind") {
+        key(room.id, room.phaseNo) {
+            WorkshopArena(room, user, countdown, seconds, enabled, word, notice, acceptedWord, burst, onWord, onSubmit)
+        }
+        return
+    }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
             Text(when(room.phase){"mind"->sh("AKIL SAVAŞI","BATTLE OF WITS");"castles"->sh("ÜÇ KALE","THREE CASTLES");"final"->sh("SON 10 SANİYE","FINAL 10 SECONDS");else->sh("ÖLÜM KALIM","SUDDEN DEATH")},color=CircuitGold,fontSize=15.sp,fontWeight=FontWeight.Black)
@@ -347,9 +368,9 @@ private fun circuitUpper(value:String,language:String)=value.uppercase(if(langua
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Box(Modifier.fillMaxWidth().height(if(room.phase=="castles")170.dp else 145.dp).clip(RoundedCornerShape(18.dp))) {
-                CircuitStudio(asset=when(room.phase){"castles"->"castles";"mind"->"press";else->"obi"},
-                    emotion=if(room.phase=="mind"&&burst>0)"Press"else if(room.lastAction=="critical")"Surprise"else"Idle",
-                    event=if(room.phase=="mind")burst else room.eventSeq,castles=room.castles.map{if(it.owner<0)it else it.copy(owner=if(it.owner==room.mySide)0 else 1)},modifier=Modifier.fillMaxSize())
+                CircuitStudio(asset=when(room.phase){"castles"->"castles";else->"obi"},
+                    emotion=if(room.lastAction=="critical")"Surprise"else"Idle",
+                    event=room.eventSeq,castles=room.castles.map{if(it.owner<0)it else it.copy(owner=if(it.owner==room.mySide)0 else 1)},modifier=Modifier.fillMaxSize())
                 CircuitWordBurst(acceptedWord,burst)
             }
             if(room.format=="throne")Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
@@ -374,7 +395,7 @@ private fun circuitUpper(value:String,language:String)=value.uppercase(if(langua
                     Text(if(word.length<3)"—"else if(defense)"+${CircuitRules.defenseRepair(word.length)}"else "−${CircuitRules.attackDamage(word.length)}",color=CircuitGold,fontSize=17.sp,modifier=Modifier.align(Alignment.CenterVertically))
                 }
             }
-            if(rack && room.phase != "mind") {
+            if(rack) {
                 val normalized=CircuitRules.normalize(word,room.language)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                     room.letters.forEachIndexed{i,ch->
@@ -399,11 +420,10 @@ private fun circuitUpper(value:String,language:String)=value.uppercase(if(langua
             }
             Text(prompt,color=if(myTurn)CircuitGold else CircuitRed,fontSize=12.sp,fontWeight=FontWeight.Bold)
             if(notice.isNotBlank())CircuitNotice(notice)
-            if(room.phase != "mind") Text(word.ifBlank{sh("KELİMENİ KUR","BUILD YOUR WORD")},color=if(word.isBlank())Color(0xFF7896A5)else Color.White,
+            Text(word.ifBlank{sh("KELİMENİ KUR","BUILD YOUR WORD")},color=if(word.isBlank())Color(0xFF7896A5)else Color.White,
                 fontSize=24.sp,fontWeight=FontWeight.Black,modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF113347)).padding(12.dp),maxLines=2,overflow=TextOverflow.Ellipsis)
         }
-        if(room.phase == "mind") WorkshopLetterComposer(room.letters, word, room.language, enabled, onWord, onSubmit)
-        else EmbeddedWordKeyboard(word,room.language,enabled,submitEnabled=enabled&&word.length>=3&&validRack,maxLength=if(rack)7 else 24,onValueChange=onWord,onSubmit=onSubmit,modifier=Modifier.padding(top=6.dp))
+        EmbeddedWordKeyboard(word,room.language,enabled,submitEnabled=enabled&&word.length>=3&&validRack,maxLength=if(rack)7 else 24,onValueChange=onWord,onSubmit=onSubmit,modifier=Modifier.padding(top=6.dp))
     }
 }
 
@@ -433,7 +453,7 @@ private fun circuitUpper(value:String,language:String)=value.uppercase(if(langua
     val voted=room.players.firstOrNull{it.id==user}?.rematch==true
     LaunchedEffect(room.id){if(won)SonHarfSoundFx.victory()else if(!draw)SonHarfSoundFx.defeat()}
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
-        item{Box(Modifier.fillMaxWidth().height(245.dp).clip(RoundedCornerShape(24.dp))) {
+        item{Box(Modifier.fillMaxWidth().height(176.dp).clip(RoundedCornerShape(24.dp))) {
             CircuitStudio(emotion=if(won)"Win"else if(draw)"Surprise"else"Lose",event=room.eventSeq,modifier=Modifier.fillMaxSize())
             if(won)CircuitChampionRays()
         }}
@@ -457,6 +477,27 @@ private fun circuitUpper(value:String,language:String)=value.uppercase(if(langua
         }}
         item{OutlinedButton(onClick=onExit,modifier=Modifier.fillMaxWidth()){Text(exitLabel ?: sh("Arena merkezine dön","Back to arena"),color=CircuitBlue)}}
         if(notice.isNotBlank())item{CircuitNotice(notice)}
+        val personal = room.words.filter { it.userId == user }
+        val unmatched = personal.filterNot { own -> own.shared ||
+            (own.phase in listOf("mind","final") && room.words.any { other ->
+                other.phaseNo == own.phaseNo && other.word == own.word &&
+                room.players.any { it.id == other.userId && it.side != room.mySide }
+            })
+        }
+        val series = room.format in listOf("throne", "deathmatch")
+        val left = if (series) room.wins0 else room.score0
+        val right = if (series) room.wins1 else room.score1
+        val result = if (room.mySide==0) "$left  –  $right" else "$right  –  $left"
+        if (personal.isNotEmpty() && room.format == "mind") item {
+            val best = unmatched.maxByOrNull { it.points }
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF133949)).padding(14.dp)) {
+                Text(sh("${unmatched.size} farklı  ·  ${personal.size-unmatched.size} ortak", "${unmatched.size} unique  ·  ${personal.size-unmatched.size} shared"),color=CircuitBlue,fontWeight=FontWeight.Bold)
+                if (best != null) Text(sh("En iyi kelimen  ·  ","Your best word  ·  ")+circuitUpper(best.word,room.language)+"  +"+best.points, color=CircuitGold)
+                else Text(sh("Ortak kelimeler sıfır puan. Bir sonraki turda daha az bilinen kelimeleri dene.","Shared words score zero. Try less common words next round."),color=Color.White)
+            }
+        }
+        item { ShareScoreButton(CircuitMode.entries.firstOrNull { it.key == room.format }?.title ?: sh("Taht Arenası","Throne Arena"),
+            result, if (draw) sh("Beraberlik","Draw") else if (won) sh("Zafer","Victory") else sh("Rövanş zamanı","Rematch time")) }
         if(room.words.isNotEmpty())item{Text(sh("SON KELİMELER","RECENT WORDS"),color=CircuitGold,fontWeight=FontWeight.Bold,fontSize=13.sp)}
         items(room.words.take(80)){w->
             val side=room.players.firstOrNull{it.id==w.userId}?.side

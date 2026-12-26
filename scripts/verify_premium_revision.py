@@ -29,6 +29,7 @@ def verify_club_and_collection():
         nodes=read_screen()
         if named(nodes, "Kulüp Merkezi"): break
         adb("shell", "input", "swipe", "540", "1450", "540", "650", "450");time.sleep(.7)
+    capture("revision-journey-home")
     tap(nodes, "Kulüp Merkezi")
     await_ui("Kulüp Merkezi", "KULÜP SAVAŞLARI · 5\'E 5", timeout=45)
     capture("revision-club-centre")
@@ -73,6 +74,14 @@ def verify_ai():
     assert named(accepted, str(len(word) * 10)), "Accepted word did not earn provisional points"
     assert named(accepted, "?"), "AI score leaked before the end"
     capture("revision-ai-duplicate")
+    tap(accepted, "TEMİZLE")
+    fresh=await_ui("KELİMENİ KUR")
+    shuffle=next(n for n in fresh if n.get("content-desc")=="Harfleri karıştır")
+    coords=list(map(int,re.findall(r"\d+",shuffle["bounds"])))
+    adb("shell","input","tap",str((coords[0]+coords[2])//2),str((coords[1]+coords[3])//2))
+    mixed=await_ui("KELİMENİ KUR")
+    rerack=[n["content-desc"].split()[-1] for n in mixed if n.get("content-desc","").startswith("Raftaki ")]
+    assert sorted(rerack)==sorted(rack), "Shuffle changed the hand"
     # Let the actual production 60-second timer finish; do not inject a final score.
     deadline = started + 100
     result = None

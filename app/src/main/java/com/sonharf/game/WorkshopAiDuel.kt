@@ -22,8 +22,14 @@ internal class WorkshopAiDuel(
     val durationMillis: Long = 60_000L,
 ) {
     val letters = CircuitRules.normalize(letters, language)
-    private val allowed = dictionary.map { CircuitRules.normalize(it, language) }
-        .filter { it.length in 3..7 && CircuitRules.fits(it, this.letters, language) }.toSet()
+    private val allowed = buildSet<String> {
+        // Stream the lexicon once. Seven slots fit in a bit mask, including duplicate letters.
+        for (raw in dictionary) {
+            if (raw.length !in 3..7 && raw.all { it.isLetter() }) continue
+            val value = CircuitRules.normalize(raw, language)
+            if (value.length in 3..7 && fitsWorkshopRack(value, this@WorkshopAiDuel.letters)) add(value)
+        }
+    }
     private val mine = linkedSetOf<String>()
     private val rival = linkedSetOf<String>()
     private var elapsed = 0L
@@ -79,4 +85,14 @@ internal class WorkshopAiDuel(
             finished, elapsed,
         )
     }
+}
+
+internal fun fitsWorkshopRack(normalizedWord: String, rack: String): Boolean {
+    if (rack.length != 7 || normalizedWord.length > 7) return false
+    var used = 0
+    for (ch in normalizedWord) {
+        val at = rack.indices.firstOrNull { rack[it] == ch && used and (1 shl it) == 0 } ?: return false
+        used = used or (1 shl at)
+    }
+    return true
 }

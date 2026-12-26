@@ -19,6 +19,7 @@ import java.io.File
  * next launch sends it to the server's error log, where the admin panel lists it.
  */
 internal object CrashReporter {
+    @Volatile var activeMode = "BOOT"
     private const val FILE = "pending_crash.txt"
     @Volatile private var installed = false
 
@@ -32,7 +33,7 @@ internal object CrashReporter {
                 File(dir, FILE).writeText(
                     System.currentTimeMillis().toString() + "\n" +
                         (error.javaClass.name + ": " + error.message.orEmpty()).take(1_500) + "\n" +
-                        "thread=" + thread.name + "\n" + Log.getStackTraceString(error).take(12_000),
+                        "mode=" + activeMode + " thread=" + thread.name + "\n" + Log.getStackTraceString(error).take(12_000),
                 )
             }
             previous?.uncaughtException(thread, error)
@@ -101,7 +102,8 @@ private suspend fun uploadExitReasons(context: Context) {
         SupabaseProvider.client.postgrest.rpc("report_client_error_v1", buildJsonObject {
             put("p_kind", kind)
             put("p_message", (info.description ?: kind).take(1_500) + " · pss=" + info.pss / 1024 + "MB")
-            put("p_stack", trace)
+            val stage = info.processStateSummary?.decodeToString()?.takeIf { it.matches(Regex("[0-9]+[|][A-Z_]+")) } ?: "unknown"
+            put("p_stack", "mode=$stage\n"+trace)
             put("p_app_version", BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")")
             put("p_device", Build.MANUFACTURER + " " + Build.MODEL + " · Android " + Build.VERSION.RELEASE)
             put("p_occurred_at", java.time.Instant.ofEpochMilli(info.timestamp).toString())

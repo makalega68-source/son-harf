@@ -114,7 +114,7 @@ suspend fun OnlineGameBackend.claimCompetitiveSeasonReward(seasonId: String): Co
     SupabaseProvider.client.postgrest.rpc(
         "claim_competitive_season_reward_v1",
         buildJsonObject { put("p_season_id", seasonId) },
-    ).decodeSingle()
+    ).decodeAs()
 
 suspend fun OnlineGameBackend.getAchievements(): List<AchievementProgressDto> =
     SupabaseProvider.client.postgrest.rpc("get_achievements_v1").decodeList()

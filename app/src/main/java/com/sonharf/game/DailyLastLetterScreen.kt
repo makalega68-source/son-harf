@@ -156,6 +156,7 @@ internal fun DailyLastLetterScreen(language: String, onBack: () -> Unit) {
             } else {
                 Text(sh("Bugünkü mücadele tamamlandı. Yarın yeni bir başlangıç kelimesiyle buluşalım.",
                     "Today's challenge is complete. Come back tomorrow for a new starting word."), color = LobbyPalette.Ink)
+                ShareScoreButton(sh("Günün Zinciri","Daily Chain"), sh("${value.words.size} kelime","${value.words.size} words"), value.day)
                 OutlinedButton(enabled = !busy, onClick = {
                     val text = if (language == "en") "Word Throne · Daily Chain\n${value.day}\nStart: ${value.startWord.uppercase(locale)}\nMy chain: ${value.words.size} words in 60 seconds. How many can you find?"
                     else "Kelime Tahtı · Günün Zinciri\n${value.day}\nBaşlangıç: ${value.startWord.uppercase(locale)}\n60 saniyede ${value.words.size} kelime. Sen kaç kelime bulabilirsin?"
@@ -164,6 +165,7 @@ internal fun DailyLastLetterScreen(language: String, onBack: () -> Unit) {
             }
         }
         notice?.let { Text(it, color = SonHarfTheme.Error) }
+        if (notice?.contains(sh("sözlüğ","dictionary"), ignoreCase=true)==true && input.isNotBlank()) WordReviewButton(input,language)
         Spacer(Modifier.height(16.dp))
     }
 }

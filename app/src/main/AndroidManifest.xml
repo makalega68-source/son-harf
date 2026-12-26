@@ -123,5 +123,12 @@
         <receiver
             android:name=".ObiLocalReminderReceiver"
             android:exported="false" />
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.scores"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/score_paths" />
+        </provider>
     </application>
 </manifest>

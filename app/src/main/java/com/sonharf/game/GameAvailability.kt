@@ -4,7 +4,7 @@ package com.sonharf.game
 internal object GameAvailability {
     const val wordSiege = true
     const val wordWorkshop = true
-    const val dailyPuzzles = false
+    const val dailyPuzzles = true
 
     fun isAvailable(mode: String): Boolean = when (mode) {
         "son_harf", "last_letter", "normal", "expert" -> true

@@ -239,25 +239,59 @@ def castles(path):
 
 
 def press(path):
-    m=Model()
-    steel=m.material("Blue anodized steel",(.10,.22,.33),.75,.28)
-    brass=m.material("Brushed brass",(.91,.65,.27),.8,.28)
-    ivory=m.material("Ivory keycaps",(.97,.91,.72),.12,.31)
-    rubber=m.material("Belt",(.019,.042,.064),.08,.75)
-    m.node("Bed",position=(0,-.50,0),scale=(1.5,.13,.58),shape="box",material=steel)
-    m.node("Conveyor",position=(0,-.33,.06),scale=(1.40,.04,.43),shape="box",material=rubber)
-    for x in [-1.25,1.25]:
-        m.node("Column",position=(x,.1,-.2),scale=(.09,.68,.10),shape="box",material=brass)
-        m.node("Foot",position=(x,-.70,0),scale=(.25,.075,.45),shape="box",material=steel)
-    m.node("Crosshead",position=(0,.82,-.2),scale=(1.43,.14,.23),shape="box",material=steel)
-    ram=m.node("Ram",position=(0,.39,-.12))
-    for x in [-.65,.65]:
-        m.node("Piston",ram,position=(x,.13,0),scale=(.055,.22,.055),shape="cylinder",material=brass)
-    m.node("PressDie",ram,position=(0,-.12,0),scale=(1.02,.11,.31),shape="box",material=brass)
+    m = Model()
+    enamel=m.material("Petrol enamel",(.026,.153,.217),.41,.21)
+    brass=m.material("Crown gold",(.98,.56,.16),.68,.24)
+    edge=m.material("Polished brass",(.99,.79,.39),.52,.20,True)
+    dark=m.material("Recess",(.010,.031,.056),.12,.55)
+    steel=m.material("Steel",(.41,.68,.75),.65,.21)
+    mint=m.material("Luminous glass",(.09,.95,.92),.24,.14,True)
+    ruby=m.material("Ember",(.96,.24,.1),.25,.25,True)
+    ivory=m.material("Key enamel",(.99,.89,.64),.12,.23)
+    def part(name,x,y,z,w,h,d,mat,parent=0,shape="box",turn=None):
+        return m.node(name,parent,(x,y,z),(w,h,d),shape,mat,turn)
+    axle=quat((1,0,0),90)
+    for j,(w,y,h,mat) in enumerate([(1.55,-.68,.046,brass),(1.59,-.54,.11,enamel),(1.53,-.416,.022,edge),(1.41,-.35,.044,dark)]):
+        part("Plinth"+str(j),0,y,.01,w,h,.49,mat)
+    part("Rail",0,-.54,.517,1.37,.055,.025,dark)
+    part("Pulse",0,-.54,.55,1.32,.015,.012,mint)
+    idle=[]; strike=[]
+    for sign in (-1,1):
+        x=sign*1.325
+        part("Leg",x,-.75,0,.167,.075,.38,dark)
+        part("Housing",x,.11,-.23,.114,.61,.122,enamel,shape="cylinder")
+        part("Guide",x,.1,-.09,.032,.53,.027,steel,shape="cylinder")
+        for y in [-.285,.49,.66]:
+            part("Collar",x,y,-.21,.151,.049,.168,brass,shape="cylinder")
+        gear=m.node("Drive"+str(sign),position=(x*1.08,.18,.02))
+        part("Flywheel",0,0,0,.213,.057,.213,brass,gear,"cylinder",axle)
+        part("Inset",0,0,.073,.15,.024,.15,dark,gear,"cylinder",axle)
+        part("Jewel",0,0,.114,.082,.046,.082,mint if sign<0 else ruby,gear,"cylinder",axle)
+        for t in range(10):
+            a=math.radians(36*t)
+            part("Tooth",.224*math.cos(a),.224*math.sin(a),0,.037,.034,.052,brass,gear,"box",quat((0,0,1),36*t))
+        idle.append((gear,"rotation",[(i,quat((0,0,1),sign*i*90)) for i in range(5)]))
+        strike.append((gear,"rotation",[(i*.18,quat((0,0,1),sign*i*90)) for i in range(5)]))
+    part("Bridge",0,.78,-.22,1.49,.135,.25,enamel)
+    for y in [.636,.928]:
+        part("Trim",0,y,-.215,1.51,.022,.26,edge)
+    for side in [-1,1]:
+        part("Inlay",side*.84,.78,.041,.50,.021,.012,brass)
+    part("Seal",0,.78,.09,.218,.045,.218,brass,0,"cylinder",axle)
+    part("Gem",0,.78,.151,.097,.097,.04,mint,0,"box",quat((0,0,1),45))
+    ram=m.node("Ram",position=(0,.37,0))
+    for x in [-.78,.78]:
+        part("Cylinder",x,.48,-.2,.104,.20,.104,brass,shape="cylinder")
+        part("Piston",x,.066,-.2,.063,.26,.063,steel,ram,"cylinder")
+    part("PressDie",0,-.119,-.018,1.092,.088,.28,brass,ram)
+    part("Hot edge",0,-.219,-.018,1.057,.018,.28,edge,ram)
     for j in range(7):
-        m.node("LetterTile",position=((j-3)*.34,-.23,.2),scale=(.145,.075,.20),shape="box",material=ivory)
-    m.clip("Idle",[(ram,"translation",[(0,[0,.39,-.12]),(1.5,[0,.415,-.12]),(3,[0,.39,-.12])])])
-    m.clip("Press",[(ram,"translation",[(0,[0,.39,-.12]),(.18,[0,.0,-.12]),(.35,[0,.0,-.12]),(.7,[0,.39,-.12]),(1,[0,.39,-.12])])])
+        x=(j-3)*.321
+        part("TileBase",x,-.265,.151,.145,.041,.18,brass)
+        part("Tile",x,-.194,.151,.14,.052,.179,ivory)
+        part("Window",x,-.103,.272,.072,.017,.009,mint,ram)
+    m.clip("Idle",idle+[(ram,"translation",[(0,[0,.37,0]),(2,[0,.397,0]),(4,[0,.37,0])])])
+    m.clip("Press",strike+[(ram,"translation",[(0,[0,.37,0]),(.08,[0,.403,0]),(.19,[0,.096,0]),(.28,[0,.096,0]),(.49,[0,.388,0]),(.72,[0,.37,0])])])
     m.write(path)
 
 

@@ -17,6 +17,7 @@ internal object PlayerLinks {
         // URI.host rejects underscores although Android custom schemes accept them.
         val kind = uri.rawAuthority ?: return null
         return when(kind) {
+            "arena" -> id.uppercase(java.util.Locale.ROOT).takeIf { it.matches(Regex("[A-F0-9]{8}")) }?.let { PlayerTarget(kind,it) }
             "invite" -> id.uppercase().takeIf { it.matches(Regex("[A-F0-9]{12}")) }?.let { PlayerTarget("invite",it) }
             "siege","series","son_harf" -> id.takeIf { it.matches(Regex("[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}")) }?.let { PlayerTarget(kind,it) }
             "activity" -> PlayerTarget("activity",null)

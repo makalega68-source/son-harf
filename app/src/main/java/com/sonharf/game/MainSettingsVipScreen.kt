@@ -37,6 +37,7 @@ internal fun MainSettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var profile by remember { mutableStateOf<ProfileDto?>(OwnProfile.snapshot()) }
+    var light by remember { mutableStateOf(lightEffectsPreference(context)) }
     var music by remember { mutableStateOf(SonHarfPreferences.musicEnabled(context)) }
     var sound by remember { mutableStateOf(SonHarfPreferences.soundEnabled(context)) }
     var gameInvites by remember { mutableStateOf(SonHarfPreferences.gameInviteNotificationsEnabled(context)) }
@@ -68,6 +69,16 @@ internal fun MainSettingsScreen(
             )
         }
 
+        item {
+            MainSettingsGroup(sh("GÖRÜNTÜ", "DISPLAY")) {
+                MainToggleSetting(icon = Icons.Rounded.Bolt, title = sh("Hafif efektler", "Reduced effects"),
+                    subtitle = sh("Arenada daha az hareket ve grafik yükü", "Less motion and graphics work in the arena"),
+                    checked = light) {
+                    light = it
+                    context.getSharedPreferences("arena_visuals",0).edit().putBoolean("light",it).apply()
+                }
+            }
+        }
         item {
             MainSettingsGroup(sh("SES", "AUDIO")) {
                 MainToggleSetting(

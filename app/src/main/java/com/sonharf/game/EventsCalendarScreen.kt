@@ -1,5 +1,8 @@
 package com.sonharf.game
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.*
@@ -27,11 +30,12 @@ internal fun atelierCalendar(now: Long): List<Pair<Long, Double>> {
 
 @Composable
 internal fun EventsCalendarScreen(onBack: () -> Unit, onAtelier: () -> Unit, onThrone: () -> Unit) {
+    var archiveDay by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<DailyWordEvent?>(null) }
     val context=androidx.compose.ui.platform.LocalContext.current
     val user=remember { OnlineGameBackend().currentUserId() ?: "guest" }
     if(selected!=null) {
-        DailyWordEventScreen(requireNotNull(selected),user) { selected=null }
+        DailyWordEventScreen(requireNotNull(selected),user,archiveDay) { selected=null; archiveDay=null }
         return
     }
     val prefs=remember { context.getSharedPreferences("daily_word_events_v1",0) }
@@ -93,5 +97,18 @@ internal fun EventsCalendarScreen(onBack: () -> Unit, onAtelier: () -> Unit, onT
                 Button(onClick={selected=event}) { Text(if(answers.length>=5)sh("Sonucun", "Your result")else if(answers.isEmpty())sh("Oyna", "Play")else sh("Devam et", "Continue")) }
             }
         } }
+        if (GameAvailability.dailyPuzzles) item {
+            ActivityTile(sh("Son 7 gün", "Last 7 days")) {
+                Text(sh("Geçmiş bulmacaları puan kaygısı olmadan çöz.", "Practice earlier puzzles without changing your score."),color=LobbyPalette.Muted)
+                val dates = remember(day) { (1L..7L).map { java.time.LocalDate.parse(day).minusDays(it).toString() } }
+                var date by remember(day) { mutableStateOf(dates.first()) }
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    dates.forEach { d -> FilterChip(selected=date==d,onClick={date=d},label={Text(d.takeLast(5))}) }
+                }
+                DailyWordEvent.entries.forEach { mode ->
+                    TextButton(onClick={archiveDay=date;selected=mode}) { Text(dailyEventTitle(mode)) }
+                }
+            }
+        }
     }
 }

@@ -772,8 +772,9 @@ private fun PanSiegeBoard(
     // the fit size let a resize decide it: a notice under the board, or the fold itself, changed
     // the fit size, flipped the fold, resized the board again, and the screen shook up and down
     // without end (worst on tablets).
+    val currentGestureTransform by rememberUpdatedState(transformState)
     fun settleFold(fit: Float) {
-        val ratio = if (fit > 0f) closeScaleState.value / fit else 1f
+        val ratio = if (fit > 0f) currentGestureTransform.value.scale / fit else 1f
         if (!zoomedIn && ratio > 1.3f) zoomedIn = true
         else if (zoomedIn && ratio < 1.1f) zoomedIn = false
     }
@@ -961,12 +962,13 @@ private fun PanSiegeBoard(
                     }) { centroid, pan, zoom ->
                         boardMoving = true
                         if (zoom != 1f) pinching = true
-                        val oldScale = closeScaleState.value
+                        val before = currentGestureTransform.value
+                        val oldScale = before.scale
                         val newScale = (oldScale * zoom).coerceIn(gestureFit, gestureMax)
                         val ratio = if (oldScale > 0f) newScale / oldScale else 1f
                         userScale = newScale
                         closePan = clampWordSiegeSkinnedPan(
-                            centroid + (transformState.value.pan - centroid) * ratio + pan,
+                            centroid + (before.pan - centroid) * ratio + pan,
                             gestureViewport.width.toFloat(),
                             gestureViewport.height.toFloat(),
                             boardPx,

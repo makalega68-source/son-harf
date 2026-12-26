@@ -39,6 +39,8 @@ import kotlinx.serialization.json.put
     @SerialName("guest_name") val guestName: String = "",
     val players: List<CircuitPlayer> = emptyList(), val castles: List<CircuitCastle> = emptyList(),
     val words: List<CircuitWord> = emptyList(), val history: List<CircuitRound> = emptyList(),
+    @SerialName("rival_count") val rivalCount: Int? = null,
+    @SerialName("created_at") val createdAt: String? = null,
     val streak: Int = 0, val accepted: Boolean? = null,
 )
 @Serializable internal data class CircuitRegion(val region: Int, val owner: String? = null, val name: String = "")

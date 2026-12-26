@@ -261,8 +261,14 @@ private fun EconomyCatalogScreen(
         items.firstOrNull { it.kind == "keyboard_theme" },
         items.firstOrNull { it.kind == "name_style" },
     )
+    var selectedSet by remember(section) { mutableStateOf("") }
+    val collections = remember(items) { styleCollections.mapNotNull { style ->
+        val matching = style.ids.mapNotNull { id -> items.firstOrNull { it.id == id } }
+        if (matching.size < 2) null else style to matching
+    } }
+    val selected = collections.firstOrNull { it.first.key == selectedSet }
     val filtered = when (section) {
-        0 -> (featuredFirst + items).distinctBy { it.id }.take(8)
+        0 -> selected?.second ?: (featuredFirst + items).distinctBy { it.id }.take(8)
         2 -> items.filter { it.kind == "game_theme" || it.kind == "board_skin" }.sortedByDescending { it.id == WALNUT_IVORY_THEME_ID }
         5 -> items.filter { it.kind == "mascot_hat" || it.kind == "victory_effect" }
         6 -> items.filter { it.kind == "keyboard_theme" || it.kind == "name_style" }
@@ -278,7 +284,41 @@ private fun EconomyCatalogScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (section == 0) {
-            item { StoreProBanner(profile?.isVip == true) { onSection(3) } }
+            if (collections.isNotEmpty()) item {
+                Column(Modifier.fillMaxWidth(), verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Text(sh("Stil koleksiyonları","Style collections"),color=LobbyPalette.Ink,fontSize=17.sp,fontWeight=FontWeight.Black)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        collections.forEach { (style,products) ->
+                            val picked = style == selected?.first
+                            val have = products.count { it.id in owned }
+                            Surface(onClick = {
+                                selectedSet = if (picked) "" else style.key
+                                if(!picked) ArenaMetrics.record("collection",style.key)
+                            },shape=RoundedCornerShape(18.dp),color=Color(style.tint),
+                                border=BorderStroke(if(picked) 3.dp else 1.dp,if(picked) Hf.Gold else Color(0xFFB8C9C9))) {
+                                Column(Modifier.width(217.dp).padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                                    Text(sh(style.tr,style.en),color=Color.White,fontWeight=FontWeight.Bold,fontSize=15.sp)
+                                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                                        products.take(3).forEach { product ->
+                                            StoreProductPreview(product,Modifier.weight(1f).height(60.dp))
+                                        }
+                                    }
+                                    LinearProgressIndicator(progress={have.toFloat()/products.size},modifier=Modifier.fillMaxWidth(),
+                                        color=CircuitGold,trackColor=Color.White.copy(.25f))
+                                    Text("$have / ${products.size}   ·   "+when {
+                                        picked -> sh("Tümünü göster","Show all")
+                                        have == products.size -> sh("Tamamlandı","Complete")
+                                        else -> sh("Parçaları gör","See pieces")
+                                    },color=CircuitGold,fontWeight=FontWeight.Bold,fontSize=12.sp)
+                                }
+                            }
+                        }
+                    }
+                    Text(sh("Parçalar ayrı satılır. Görünümün değişir, maç gücün değişmez.","Sold separately. Cosmetic only, with no match advantage."),
+                        color=LobbyPalette.Muted,fontSize=12.sp)
+                }
+            }
+            if (selected == null) item { StoreProBanner(profile?.isVip == true) { onSection(3) } }
             item {
                 HfSecondaryButton(
                     sh("Altın al", "Get Gold"),
@@ -658,3 +698,14 @@ private fun storeKindLabel(kind: String?): String = when (kind) {
     "victory_effect", "vfx" -> sh("Efekt", "Effect")
     else -> kind.replace('_', ' ').replaceFirstChar { it.uppercase() }
 }
+
+internal data class StyleCollection(val key:String,val tr:String,val en:String,val tint:Long,val ids:List<String>)
+
+internal val styleCollections = listOf(
+    StyleCollection("frost","Buz Sarayı","Frost Palace",0xFF11475E,
+        listOf("board_frost_citadel","keyboard_crystal","hat_wizard","name_sapphire")),
+    StyleCollection("royal","Gece Tacı","Midnight Crown",0xFF332745,
+        listOf("board_obsidian","keyboard_black_gold","victory_crown","name_aurelia","theme_black")),
+    StyleCollection("valley","Saklı Vadi","Hidden Valley",0xFF18493F,
+        listOf("board_river_valley","hat_flower","theme_walnut_ivory","keyboard_premium_white"))
+)
