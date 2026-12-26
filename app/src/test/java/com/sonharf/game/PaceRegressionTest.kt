@@ -57,4 +57,32 @@ class PaceRegressionTest {
         assertTrue(window.summary()!!.contains("p50 14 ms"))
         assertTrue(window.summary()!!.contains("p95 170 ms"))
     }
+
+    @Test fun batchSearchKeepsEachRacksOwnCandidates() {
+        val dictionary = listOf("apple", "apply", "ale", "lamp", "lampoon", "plate", "tape")
+        try {
+            SharedDictionaryService.installSnapshotForTests("en", dictionary)
+            val racks = listOf("aple","aplet","lmp", "zzzzz")
+            val groups = SharedDictionaryService.practiceCandidates("en", racks, 180)
+            racks.forEachIndexed { i, rack ->
+                val expected = dictionary.filter { word ->
+                    val left = rack.toMutableList()
+                    word.count { !left.remove(it) } <= 1
+                }.map { it.uppercase() }.sortedWith(compareByDescending<String> { it.length }.thenBy { it })
+                assertEquals(expected, groups[i])
+            }
+        } finally {
+            SharedDictionaryService.clearForTests()
+        }
+    }
+
+    @Test fun closeoutStrengthDoesNotDependOnWhoIsAhead() {
+        val game = WordSiegePracticeState(List(225) { WordSiegeCellDto() }, "E", "KALEM", "KİTAP", moveCount=28)
+        fun strength(state: WordSiegePracticeState, won: Boolean) =
+            WordSiegePracticeEngine.botTargetPercentile(state, 1100, 12, 12, won)
+        val ahead = game.copy(botWordScore=36)
+        val behind = game.copy(playerWordScore=36)
+        for (won in listOf(true,false)) assertEquals(strength(ahead,won),strength(behind,won))
+        assertTrue(strength(game,false) - strength(game,true) <= 6)
+    }
 }

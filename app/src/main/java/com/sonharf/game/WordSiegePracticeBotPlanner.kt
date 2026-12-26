@@ -54,7 +54,7 @@ internal suspend fun resilientPracticeBotMove(
     }
 
     val words = linkedSetOf<String>()
-    val candidatesByRack=SharedDictionaryService.practiceGroups(state.language,searchRacks,180)
+    val candidatesByRack=SharedDictionaryService.practiceCandidates(state.language,searchRacks,180)
     for (group in candidatesByRack) {
         for (word in group) {
             if (words.size >= 700) break

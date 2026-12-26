@@ -40,7 +40,7 @@ class UiScreenshotActivity : ComponentActivity() {
         SonHarfUiState.language = "tr"
         SonHarfCosmetics.restore(this)
         // Local synthetic entitlement only in this debug host. No purchase or server call.
-        if (intent.getStringExtra("game_stage") == "premium-board") {
+        if (intent.getStringExtra("game_stage") in listOf("premium-board", "arena")) {
             getSharedPreferences("word_siege_mascot_ownership", MODE_PRIVATE).edit()
                 .putStringSet("owned", setOf(WordSiegeMascotSkin.ORB.productId)).commit()
             WordSiegeMascotBond(this).skinChoice = WordSiegeMascotSkin.ORB

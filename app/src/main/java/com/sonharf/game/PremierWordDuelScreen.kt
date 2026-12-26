@@ -168,8 +168,8 @@ internal fun premierPreparationSeconds(ms: Long, roundStart: Boolean): Int {
 // word against the old turn. Keep the last confirmed frame until both sides of the move arrive.
 internal fun <T> stableDuelWords(previous: List<T>, incoming: List<T>, accepted: Int, roundCount:Int): List<T> =
     when {
-        roundCount == 0 -> if (incoming.size == accepted) incoming else previous
         incoming.size == accepted -> incoming
+        roundCount == 0 -> emptyList()
         else -> previous
     }
 
@@ -750,7 +750,7 @@ fun PremierWordDuelScreen() {
 
         while (true) {
             val elapsedMs = SystemClock.elapsedRealtime() - countdownAnchor
-            prepSeconds = premierPreparationSeconds(initialRemainingMs - elapsedMs,roundStartEvent)
+            prepSeconds = premierPreparationSeconds(initialRemainingMs - elapsedMs, roundStartEvent)
             val remaining = premierRemainingTurnSecondsFromMillis(initialRemainingMs - elapsedMs)
             if (remaining > 0 || !serverClockResolved) {
                 turnSeconds = remaining.coerceAtLeast(1)
@@ -893,7 +893,11 @@ fun PremierWordDuelScreen() {
                     val lastShown = remember(active.id,active.roundNo,active.status=="sudden_death") {
                         mutableStateOf(emptyList<GameWordDto>())
                     }
-                    val shown = stableDuelWords(lastShown.value,words,active.validWordCount,active.roundWordCount)
+                    // A completed reconciliation may explicitly unlock a recovered history.
+                    // Show the same history used to validate the player's next word.
+                    val shown = if (boardSynced && words.size != active.validWordCount) words else stableDuelWords(
+                        lastShown.value, words, active.validWordCount, active.roundWordCount
+                    )
                     if (shown !== lastShown.value) SideEffect { lastShown.value = shown }
                     PremierArena(
                         language = language,
@@ -1723,9 +1727,31 @@ internal fun PremierArena(
             mascotRoundReaction = null
         }
     }
+    // Celebrate a genuine lead change once, after both network streams agree.
+    // Initial/reconnected snapshots and tied scores do not create a false comeback.
+    val lead = myScore.compareTo(rivalScore)
+    var priorLead by remember(room.id, room.roundNo) { mutableIntStateOf(lead) }
+    var momentumReaction by remember(room.id, room.roundNo) { mutableStateOf<WordSiegeMascotEmotion?>(null) }
+    LaunchedEffect(room.id, room.roundNo, latestMove?.id, boardSynced) {
+        momentumReaction = null
+        if (!boardSynced || latestMove == null || lead == 0) return@LaunchedEffect
+        val reversal = priorLead != 0 && priorLead != lead
+        priorLead = lead
+        momentumReaction = when {
+            reversal && latestMoveMine && lead > 0 -> WordSiegeMascotEmotion.EXCITED
+            reversal && !latestMoveMine && lead < 0 -> WordSiegeMascotEmotion.SURPRISED
+            latestMoveMine && myStreak >= 3 -> WordSiegeMascotEmotion.LAUGH
+            latestMoveMine && latestMoveScore >= 12 -> WordSiegeMascotEmotion.PROUD
+            else -> null
+        }
+        if (momentumReaction != null) {
+            delay(1250)
+            momentumReaction = null
+        }
+    }
     val mascotEmotion = when {
         mascotRoundReaction != null -> mascotRoundReaction
-        // Ordinary correct words are just watched; only a strong word draws a proud look.
+        momentumReaction != null -> momentumReaction
         moveFeedback?.accepted == true && latestMoveScore >= 12 -> WordSiegeMascotEmotion.PROUD
         moveFeedback?.accepted == false -> WordSiegeMascotEmotion.SAD
         myTurn && !preparing && turnSeconds in 1..5 -> WordSiegeMascotEmotion.STRESSED
@@ -2018,6 +2044,19 @@ internal fun PremierArena(
                                         val topLeft = slot.positionInRoot()
                                         mascotSlotCenter = Offset(topLeft.x + slot.size.width / 2f, topLeft.y + slot.size.height / 2f)
                                         mascotSlotPx = slot.size.width
+                                    }.drawWithCache {
+                                        val tint = when (mascotEmotion) {
+                                            WordSiegeMascotEmotion.EXCITED, WordSiegeMascotEmotion.PROUD,
+                                            WordSiegeMascotEmotion.LAUGH -> PremierBoard.Gold
+                                            WordSiegeMascotEmotion.SURPRISED, WordSiegeMascotEmotion.STRESSED -> PremierBoard.Rival
+                                            else -> Color(0xFF3BCDC9)
+                                        }
+                                        val light = Brush.radialGradient(listOf(tint.copy(.30f), tint.copy(0f)))
+                                        onDrawBehind {
+                                            drawCircle(brush = light)
+                                            drawOval(Color(0x260F2732), Offset(size.width*.24f,size.height*.87f),
+                                                androidx.compose.ui.geometry.Size(size.width*.52f,size.height*.07f))
+                                        }
                                     })
                                 }
                             }

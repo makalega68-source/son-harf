@@ -335,29 +335,19 @@ internal object WordSiegePracticeEngine {
         if (games >= 5 && winRate >= 60) target += 5
         if (games >= 5 && winRate <= 35) target -= 5
 
-        // Take turns: after the AI wins, it deliberately lets the player take the next one;
-        // after the player wins, it plays to win.
-        when (aiWonLast) {
-            true -> target -= 15
-            false -> target += 10
-            null -> Unit
-        }
-
-        // Keep the score close all game long: ease off when ahead, push when behind.
+        // Use the previous result for a small skill adjustment, never a designated winner.
+        target += when (aiWonLast) { true -> -3; false -> 3; null -> 0 }
         val botLead = totalScore(state, 2) - totalScore(state, 1)
-        target += when {
-            botLead >= 20 -> -25
-            botLead >= 10 -> -14
-            botLead >= 4 -> -6
-            botLead <= -20 -> 20
-            botLead <= -10 -> 12
-            botLead <= -4 -> 5
-            else -> 0
-        }
-        // Near the end, the side whose turn it is to win gets the last push.
-        if (state.bag.length <= 7) {
-            if (aiWonLast == true && botLead > 0) target -= 15
-            if (aiWonLast == false && botLead < 0) target += 10
+        // No artificial endgame handicap. Give a trailing bot room to find a comeback
+        // and offer gentle assistance during practice only while the bag is still full.
+        if (state.bag.length > WordSiegeBoardSpec.RackSize) {
+            target += when {
+                botLead >= 20 -> -6
+                botLead >= 10 -> -3
+                botLead <= -20 -> 8
+                botLead <= -10 -> 4
+                else -> 0
+            }
         }
         if (state.moveCount < 4) target -= 5
 

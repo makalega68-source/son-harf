@@ -318,11 +318,11 @@ object SharedDictionaryService {
 
     /** Bot candidates always originate from the same master dictionary snapshot. */
     fun practiceCandidates(language: String, rack: String, limit: Int = 420): List<String> =
-        practiceGroups(language, listOf(rack), limit).first()
+        practiceCandidates(language, listOf(rack), limit).first()
 
     // Sort the eligible words just once, even when the fallback tries fourteen board anchors.
     // All racks are short; a bit mask preserves Turkish case and duplicate letter counts.
-    internal fun practiceGroups(language:String, racks:List<String>, limit:Int): List<List<String>> {
+    internal fun practiceCandidates(language:String, racks:List<String>, limit:Int): List<List<String>> {
         val lang = canonicalLanguage(language)
         val words = botSnapshots[lang] ?: return List(racks.size) { emptyList() }
         val locale = if (lang=="tr") turkishLocale else englishLocale

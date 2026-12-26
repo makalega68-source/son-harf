@@ -86,7 +86,10 @@ class PremierDuelUxRegressionTest {
         assertTrue(screen.contains("fetchPremierTurnClock(active.id)"))
         assertTrue(screen.contains("SystemClock.elapsedRealtime()"))
         assertTrue(screen.contains("premierRemainingTurnSecondsFromMillis(initialRemainingMs - elapsedMs)"))
-        assertTrue(screen.contains("prepSeconds = if (prepMs > 0L)"))
+        assertTrue(screen.contains("prepSeconds = premierPreparationSeconds(initialRemainingMs - elapsedMs, roundStartEvent)"))
+        assertEquals(10, premierPreparationSeconds(25_000L, true))
+        assertEquals(5, premierPreparationSeconds(20_000L, true))
+        assertEquals(0, premierPreparationSeconds(15_000L, true))
         assertFalse(screen.contains("prepSeconds = if (serverClockResolved && prepMs > 0L)"))
         assertTrue(screen.contains("else Color(0xFFFF8A80)"))
         assertTrue(screen.contains("\"15 sn tur\""))
@@ -110,7 +113,8 @@ class PremierDuelUxRegressionTest {
 
         // The target tile is large, and its letter is sized in dp so it never leaves the tile.
         assertTrue(screen.contains("val targetSize = if (veryCompact) 86.dp else if (compact) 100.dp else if (tall) 128.dp else 116.dp"))
-        assertTrue(screen.contains("val mascotSize = if (veryCompact) 64.dp"))
+        assertTrue(screen.contains("val mascotSize = if (veryCompact) 80.dp else if (compact) 90.dp else if (tall) 114.dp else 104.dp"))
+        assertFalse(screen.contains("targetEdge * .65f, 58.dp"))
         assertTrue(screen.contains("required.length > 1 -> .34f"))
         assertTrue(screen.contains("}).toSp()"))
         // The hint chip and notices sit under the countdown (no strip of their own above the keyboard).

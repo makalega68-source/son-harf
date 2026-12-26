@@ -2,10 +2,7 @@ package com.sonharf.game
 
 import android.content.Context
 
-/**
- * Remembers who won the last match against the AI, so matches take turns: after an AI win the
- * next one is the player's to take, and after a player win the AI plays to win.
- */
+/** A small practice difficulty adjustment. Never affects the match result or ranked play. */
 internal object PracticeAiBalance {
     private const val PREFS = "practice_ai_balance"
     private const val KEY = "ai_won_last"
@@ -20,7 +17,7 @@ internal object PracticeAiBalance {
         aiWonLast = if (prefs.contains(KEY)) prefs.getBoolean(KEY, false) else null
     }
 
-    /** A draw keeps the previous turn. */
+    /** A draw keeps the previous adjustment. */
     fun record(context: Context, winnerOwner: Int?) {
         val aiWon = when (winnerOwner) {
             2 -> true
