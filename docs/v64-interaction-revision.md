@@ -3,6 +3,7 @@
 ## Implemented
 - Atölye mind phase (local AI and live rooms) uses the same seven-tile composer. The selected word is above its rack. Any selected position can be removed; identical letters consume separate rack copies. Keyboard remains available for unrestricted Son Harf and castle phases.
 - Kuşatma uses shallow pearl sockets, soft grey separators and an upright, symmetric tile pose on its existing pale maple frame. A two-slice small-tile display list reduces work during board motion. Event sparks are bounded to eight particles and one short timeline.
+- Live Arena and club-war RPCs decode their verified server `jsonb` object responses directly. Regression cases use the real SDK result wrapper and retain players, deadlines, accepted moves and war-map data.
 - Son Harf shares canonical spelling normalization, catches malformed/overlong input locally, and verifies the author and normalized word before acknowledging a timed-out submission as accepted. Room counters alone no longer confirm delivery.
 - Home has direct entry points for the existing club backend (directory, create/join, roster, chat, missions and challenges), cosmetic catalogue and PRO benefits. No new currency or paid gameplay advantage.
 

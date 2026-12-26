@@ -1,6 +1,7 @@
 package com.sonharf.game.data
 
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.result.PostgrestResult
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -47,27 +48,30 @@ import kotlinx.serialization.json.put
     val regions: List<CircuitRegion> = emptyList(), val standings: List<CircuitClubStanding> = emptyList(),
 )
 
+/** Arena RPCs return a JSON object (jsonb), not a table-row array. */
+internal inline fun <reified T> PostgrestResult.decodeCircuitRpc(): T = decodeAs()
+
 internal object CompetitionCircuit {
     suspend fun open(format: String, language: String, publicQueue: Boolean, region: Int): CircuitRoom =
         SupabaseProvider.client.postgrest.rpc("tahti_arena_open_v1", buildJsonObject {
             put("p_format", format); put("p_language", language); put("p_public", publicQueue); put("p_region", region)
-        }).decodeSingle()
+        }).decodeCircuitRpc()
     suspend fun join(code: String): CircuitRoom = SupabaseProvider.client.postgrest.rpc(
         "tahti_arena_join_v1", buildJsonObject { put("p_code", code.trim()) },
-    ).decodeSingle()
+    ).decodeCircuitRpc()
     suspend fun state(id: String): CircuitRoom = SupabaseProvider.client.postgrest.rpc(
         "tahti_arena_state_v1", buildJsonObject { put("p_room_id", id) },
-    ).decodeSingle()
+    ).decodeCircuitRpc()
     suspend fun submit(room: CircuitRoom, word: String, request: String, target: Int, defense: Boolean): CircuitRoom =
         SupabaseProvider.client.postgrest.rpc("tahti_arena_submit_v1", buildJsonObject {
             put("p_room_id", room.id); put("p_word", word); put("p_request_id", request)
             put("p_phase_no", room.phaseNo); put("p_target", target); put("p_defense", defense)
-        }).decodeSingle()
+        }).decodeCircuitRpc()
     suspend fun leave(id: String) { SupabaseProvider.client.postgrest.rpc(
         "tahti_arena_leave_v1", buildJsonObject { put("p_room_id", id) },
     ) }
     suspend fun rematch(id: String): CircuitRoom = SupabaseProvider.client.postgrest.rpc(
         "tahti_arena_rematch_v1", buildJsonObject { put("p_room_id", id) },
-    ).decodeSingle()
-    suspend fun warMap(): CircuitWarMap = SupabaseProvider.client.postgrest.rpc("tahti_club_war_map_v1").decodeSingle()
+    ).decodeCircuitRpc()
+    suspend fun warMap(): CircuitWarMap = SupabaseProvider.client.postgrest.rpc("tahti_club_war_map_v1").decodeCircuitRpc()
 }
