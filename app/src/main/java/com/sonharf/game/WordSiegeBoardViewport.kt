@@ -5,20 +5,17 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.positionChange
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 import kotlin.math.floor
 
 /**
  * Kuşatma board viewport policy.
  * Close mode keeps a mobile overview: more cells are visible at once while
  * preserving readable letters and free 2D panning. Fit mode shows the complete 15x15 board.
- * Double-tap toggles between the two modes.
+ * A two-finger pinch switches between the two modes.
  */
 internal enum class WordSiegeBoardViewportMode { CLOSE, FIT }
 
@@ -252,27 +249,52 @@ internal fun wordSiegeBoardIndexAt(
 internal suspend fun PointerInputScope.detectWordSiegeBoardGestures(
     onEnd: () -> Unit = {},
     onTransform: (centroid: Offset, pan: Offset, zoom: Float) -> Unit,
-) = coroutineScope {
-    launch { detectTransformGestures { centroid, pan, zoom, _ -> onTransform(centroid, pan, zoom) } }
-    launch {
-        awaitEachGesture {
-            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-                if (event.changes.none { it.pressed }) {
-                    onEnd()
-                    break
+) = awaitEachGesture {
+    // Enter the event scope synchronously on the very first DOWN. A child launch
+    // may start after that dispatch and then miss the whole opening pinch.
+    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+    var pinched = false
+    var panning = false
+    var distance = Offset.Zero
+    val slop = viewConfiguration.touchSlop
+    try {
+        while (true) {
+            val initial = awaitPointerEvent(PointerEventPass.Initial)
+            val fingers = initial.changes.count { it.pressed }
+            if (fingers >= 2) {
+                pinched = true
+                val zoom = initial.calculateZoom()
+                val pan = initial.calculatePan()
+                if (zoom.isFinite() && zoom > 0f && (zoom != 1f || pan != Offset.Zero)) {
+                    val center = initial.calculateCentroid(useCurrent = false)
+                    if (center != Offset.Unspecified) onTransform(center, pan, zoom)
                 }
-                if (event.changes.count { it.pressed } >= 2) {
-                    val zoom = event.calculateZoom()
-                    val pan = event.calculatePan()
-                    if (zoom != 1f || pan != Offset.Zero) {
-                        onTransform(event.calculateCentroid(useCurrent = false), pan, zoom)
-                        // Taken by the pinch: the cells under the fingers must not tap or drag.
-                        event.changes.forEach { if (it.positionChange() != Offset.Zero) it.consume() }
-                    }
+                initial.changes.forEach { it.consume() }
+            } else if (pinched) {
+                // Suppress a stray tap as the second finger lifts. Keep the
+                // remaining finger in control until both leave the glass.
+                if (fingers == 1) {
+                    val finger = initial.changes.first { it.pressed }
+                    val delta = finger.positionChange()
+                    if (delta != Offset.Zero) onTransform(finger.previousPosition, delta, 1f)
+                }
+                initial.changes.forEach { it.consume() }
+            } else if (fingers == 1) {
+                // Give a placed tile first refusal on a one-finger drag.
+                val main = awaitPointerEvent(PointerEventPass.Main)
+                val finger = main.changes.firstOrNull { it.pressed } ?: break
+                if (finger.isConsumed) break
+                val delta = finger.positionChange()
+                distance += delta
+                if (!panning && distance.getDistance() > slop) panning = true
+                if (panning && delta != Offset.Zero) {
+                    onTransform(finger.previousPosition, delta, 1f)
+                    finger.consume()
                 }
             }
+            if (fingers == 0) break
         }
+    } finally {
+        if (pinched || panning) onEnd()
     }
 }

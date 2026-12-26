@@ -246,6 +246,26 @@ def verify_board():
     print("PASS: AI practice respects the preference, renders/hides Obi, places on the seal and undoes correctly", flush=True)
 
 
+def verify_third_round():
+    open_stage("third-round")
+    end=time.monotonic()+45
+    snapped=False
+    while time.monotonic()<end:
+        data=adb("logcat","-d","-s","RoundClockQA:I").decode(errors="replace")
+        times=[(int(a),int(b)) for a,b in re.findall(r"prep=(\d+) turn=(\d+)",data)]
+        if times and not snapped and 3<=times[-1][0]<=8:
+            capture("revision-round-3-countdown")
+            snapped=True
+        if times and times[-1][0]==0 and times[-1][1]<15:
+            break
+        time.sleep(.35)
+    assert snapped and len(times)>=6 and times[-1][0]==0 and times[-1][1]<15, times
+    assert all(a>=b for a,b in zip(times,times[1:])),times
+    assert all(t==15 for p,t in times if p>0),times
+    capture("revision-round-3-turn")
+    print("PASS: real-time third round countdown and player clock",times,flush=True)
+
+
 def verify_duel():
     open_stage("arena")
     nodes = await_ui("KALEM", "Hedef M", "HAMLE SIRASI SENDE", "GÖNDER", timeout=45)
@@ -260,7 +280,7 @@ def verify_duel():
 if __name__ == "__main__":
     adb("logcat", "-c")
     failures = []
-    for check in (verify_board, verify_ai, verify_wood_actions, verify_club_and_collection, verify_duel):
+    for check in (verify_board, verify_ai, verify_wood_actions, verify_club_and_collection, verify_duel, verify_third_round):
         try:
             check()
         except Exception as exc:

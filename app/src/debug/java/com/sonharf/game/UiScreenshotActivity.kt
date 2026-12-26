@@ -132,6 +132,7 @@ private fun WalnutIvoryScreenshotFixture() {
   "fallback"->FallbackRuntimeFixture()
   "entry" -> EntryReview()
   "google-return" -> GoogleReturnReview()
+  "third-round" -> DuelReview(expert = false, clock = true)
   "arena", "expert" -> DuelReview(expert = stage == "expert")
   "compact" -> androidx.compose.foundation.layout.Box(
       Modifier.fillMaxSize().background(Color(0xFF0C2737)),

@@ -19,20 +19,35 @@ import kotlinx.coroutines.delay
  * local validation, score deltas and tile animations all run unchanged on the device.
  * Neither real identities nor a signed-in account are needed. */
 @Composable
-internal fun DuelReview(expert: Boolean, compact: Boolean = false, critical: Boolean = false) {
+internal fun DuelReview(expert: Boolean, compact: Boolean = false, critical: Boolean = false, clock: Boolean = false) {
     val me = "qa-player"
     val roomId = "qa-duel"
     fun move(id: Long, text: String, bot: Boolean) = GameWordDto(
         id, roomId, if (bot) null else me, text, text.lowercase(Locale.forLanguageTag("tr-TR")),
         createdAt = "2026-10-02T09:34:00Z", isBot = bot)
     var input by remember { mutableStateOf(if (compact) "MUVAFFAKİYETSİZLEŞTİRİCİLERDEN" else "") }
-    var history by remember { mutableStateOf(listOf(move(1L, "KALEM", true))) }
+    var history by remember { mutableStateOf(if (clock) emptyList() else listOf(move(1L, "KALEM", true))) }
     var feedback by remember { mutableStateOf<PremierMoveFeedback?>(null) }
     val n = history.size
-    val mine = n % 2 == 1
-    val round = if (expert) 3 else 1
+    val mine = clock || n % 2 == 1
+    val round = if (expert || clock) 3 else 1
+    // Only the initial server time sample is seeded. Use elapsed device time, never a sped-up timer.
+    var left by remember { mutableLongStateOf(25_000L) }
+    if (clock) {
+        LaunchedEffect(Unit) {
+            val deadline = android.os.SystemClock.elapsedRealtime() + left
+            while (left > 11_000L) {
+                delay(100)
+                left = deadline - android.os.SystemClock.elapsedRealtime()
+            }
+        }
+    }
+    val prep = premierPreparationSeconds(left, clock)
+    val turn = if (clock) premierRemainingTurnSecondsFromMillis(left) else if (critical) 3 else 12
+    if (clock) LaunchedEffect(prep,turn) { android.util.Log.i("RoundClockQA", "prep=$prep turn=$turn") }
     val room = GameRoomDto(
         roomId, "PREVIEW", me, status="playing", roundNo=round, roundWordCount=n,
+        hostRounds=if (clock) 1 else 0, guestRounds=if (clock) 1 else 0,
         validWordCount=n, hostScore=n/2*12, guestScore=(n+1)/2*10,
         hostRoundScore=n/2*12, guestRoundScore=(n+1)/2*10,
         hostRoundWords=n/2, guestRoundWords=(n+1)/2,
@@ -50,8 +65,8 @@ internal fun DuelReview(expert: Boolean, compact: Boolean = false, critical: Boo
         Box(Modifier.fillMaxSize().background(Color(0xFF103544)).navigationBarsPadding()) {
             PremierArena(
                 language="tr", room=room, me=null, opponent=null, meId=me,
-                words=history, input=input, notice="", busy=false, turnSeconds=if (critical) 3 else 12,
-                unreadChat=0, floatingMessage=null, moveFeedback=feedback, botThinking=false, prepSeconds=0,
+                words=history, input=input, notice="", busy=false, turnSeconds=turn,
+                unreadChat=0, floatingMessage=null, moveFeedback=feedback, botThinking=false, prepSeconds=prep,
                 onQuickMessage={}, onForfeit={}, onQuickChat={},
                 onInput={ input=it; feedback=null },
                 onSubmit={

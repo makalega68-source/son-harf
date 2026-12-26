@@ -142,8 +142,8 @@ internal fun WordSiegePracticeBoard(
     var consumedHighlightKey by remember { mutableStateOf(moveEventKey) }
     var highlightedIndices by remember { mutableStateOf<Set<Int>>(emptySet()) }
     val highlightAlpha = remember { Animatable(0f) }
-    // True while a finger is moving the board (read only by the board's draw layer).
-    var boardMoving by remember { mutableStateOf(false) }
+    // Invalidate the grid only when crossing the detail threshold, not for each zoom delta.
+    val overviewMode by remember(fitScale) { derivedStateOf { closeScale <= fitScale * 1.3f } }
 
     LaunchedEffect(moveEventKey, resolvedIndices) {
         val key = moveEventKey
@@ -250,8 +250,7 @@ internal fun WordSiegePracticeBoard(
                 .pointerInput(Unit) {
                     run {
                         // The header folds only once the fingers lift, so the board never jumps mid-pinch.
-                        detectWordSiegeBoardGestures(onEnd = { boardMoving = false; reportZoom(closeScale) }) { centroid, pan, zoom ->
-                            boardMoving = true
+                        detectWordSiegeBoardGestures(onEnd = { reportZoom(closeScale) }) { centroid, pan, zoom ->
                             val oldScale = closeScale
                             val newScale = (oldScale * zoom).coerceIn(gestureMin, WORD_SIEGE_PRACTICE_MAX_SCALE)
                             val ratio = if (oldScale > 0f) newScale / oldScale else 1f
@@ -280,7 +279,7 @@ internal fun WordSiegePracticeBoard(
                         scaleX = transform.scale
                         scaleY = transform.scale
                         transformOrigin = TransformOrigin(0f, 0f)
-                        // Cached as one picture while a finger moves it (see the online board).
+                        // Keep the board as a single transformed layer with its outer frame visible.
                         compositingStrategy = CompositingStrategy.Auto
                     }
                     // The skin's slab belongs to the board: it zooms and pans with the cells.
@@ -311,7 +310,7 @@ internal fun WordSiegePracticeBoard(
                                 centerSeal = index == WordSiegeBoardSpec.CenterIndex,
                                 myOwner = myOwner,
                                 enabled = enabled,
-                                overview = closeScale <= fitScale * 1.3f,
+                                overview = overviewMode,
                                 threatened = false,
                                 lastMoveHighlight = { if (index in highlightedIndices) highlightAlpha.value else 0f },
                                 showDefinitionBadge = resolvedWord?.badgeIndex == index,

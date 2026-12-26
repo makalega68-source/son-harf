@@ -767,8 +767,6 @@ private fun PanSiegeBoard(
     // The fold waits until the fingers lift: folding mid-pinch resized the board under the fingers,
     // which made the zoom wobble and stutter.
     var pinching by remember(gameId) { mutableStateOf(false) }
-    // True while a finger is moving the board (read only by the board's draw layer).
-    var boardMoving by remember(gameId) { mutableStateOf(false) }
     // Decided only when a pinch ends, never because the layout moved. Watching the scale against
     // the fit size let a resize decide it: a notice under the board, or the fold itself, changed
     // the fit size, flipped the fold, resized the board again, and the screen shook up and down
@@ -958,10 +956,8 @@ private fun PanSiegeBoard(
                 // One finger pans, two fingers pinch to zoom around the fingers.
                 .pointerInput(gameId) {
                     detectWordSiegeBoardGestures(onEnd = {
-                        boardMoving = false
                         if (pinching) { pinching = false; settleFold(gestureFit) }
                     }) { centroid, pan, zoom ->
-                        boardMoving = true
                         if (zoom != 1f) pinching = true
                         val before = currentGestureTransform.value
                         val oldScale = before.scale
