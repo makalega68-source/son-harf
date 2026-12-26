@@ -1,0 +1,8 @@
+{
+  "source": "d61f78edb82af62e728baed4d3167bc986727233",
+  "validation_source": "d61f78edb82af62e728baed4d3167bc986727233",
+  "scene_check": "passed",
+  "full_android_acceptance": "pending",
+  "android_api": 35,
+  "synthetic_debug_fixture": true
+}
