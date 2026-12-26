@@ -23,6 +23,7 @@ begin
  if (select count(*) from tahti_competition.moves where room_id=r)<>1 then raise exception 'retry_idempotency';end if;
  perform set_config('request.jwt.claim.sub',b::text,true);
  v:=public.tahti_arena_state_v1(r);
+ if (v->>'rival_count')::int is distinct from 1 or v->>'score0'<>'-1' then raise exception 'rival_word_count_only';end if;
  if jsonb_array_length(v->'words')<>0 or v->>'last_word'<>'' then raise exception 'opponent_words_secret';end if;
  v:=public.tahti_arena_submit_v1(r,'KALEM',gen_random_uuid(),phase);
  update tahti_competition.moves set created_at=clock_timestamp()-interval '1 second' where room_id=r;
@@ -78,5 +79,9 @@ begin
  if has_function_privilege('anon','public.tahti_arena_state_v1(uuid)','execute') or has_schema_privilege('authenticated','tahti_competition','usage') then raise exception 'private_schema_exposed';end if;
  select count(*) into n from pg_class c join pg_namespace ns on ns.oid=c.relnamespace where ns.nspname='tahti_competition' and c.relkind='r' and not c.relrowsecurity;
  if n<>0 then raise exception 'missing_rls';end if;
+ if public.tahti_word_review_v1('tr','KİLİM')<>'sent' then raise exception 'review_creation';end if;
+ if public.tahti_word_review_v1('tr','kilim')<>'already_sent' then raise exception 'review_repeat';end if;
+ if has_function_privilege('anon','public.tahti_word_review_v1(text,text)','execute') or
+    has_table_privilege('authenticated','tahti_competition.word_reviews','select') then raise exception 'exposed_review';end if;
  raise notice 'PASS: hidden words, 7 tiles, zero/10 scoring, replay, outsiders, final, stale phases, capture, defense, same rival, best-of-three, rematch, balances, RLS';
 end $test$;

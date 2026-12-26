@@ -16,7 +16,7 @@ def authenticated(uid,sql):
     return "begin; set local role authenticated; set local request.jwt.claim.sub='"+uid+"'; "+sql+"; commit;"
 
 fixture=Path("supabase/tests/circuit_ci_fixture.sql").read_text()
-files=["supabase/migrations/20261223044921_competition_circuit_v1.sql","supabase/migrations/20261223053939_competition_circuit_queue_serialization.sql"]
+files=["supabase/migrations/20261223044921_competition_circuit_v1.sql","supabase/migrations/20261223053939_competition_circuit_queue_serialization.sql","supabase/migrations/20261226142000_arena_pace_and_reviews.sql"]
 setup=fixture+"\n"+"\n".join(Path(p).read_text() for p in files)+"\ncommit;\n"
 subprocess.run(["docker","exec","-i",CONTAINER,"psql","-X","-q","-v","ON_ERROR_STOP=1","-U","postgres","-d","circuit"],input=setup,text=True,check=True,timeout=30)
 users=query("select id from public.profiles order by id limit 2").splitlines()
