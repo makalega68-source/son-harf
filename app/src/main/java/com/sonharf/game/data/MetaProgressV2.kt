@@ -44,10 +44,10 @@ suspend fun OnlineGameBackend.claimSeasonReward(tier: Int, premium: Boolean): In
             put("p_tier", tier)
             put("p_premium", premium)
         },
-    ).decodeSingle()
+    ).decodeAs()
 
 suspend fun OnlineGameBackend.setSelectedTitle(title: String): String =
     SupabaseProvider.client.postgrest.rpc(
         "set_selected_title_v1",
         buildJsonObject { put("p_title", title) },
-    ).decodeSingle()
+    ).decodeAs()

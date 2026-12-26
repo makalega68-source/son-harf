@@ -3,14 +3,19 @@ package com.sonharf.game
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
+import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -20,6 +25,8 @@ import com.sonharf.game.data.SupabaseProvider
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.handleDeeplinks
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
 
 internal val SonHarfBg: Color get() = SonHarfTheme.Background
 internal val SonHarfSurface: Color get() = SonHarfTheme.Surface
@@ -89,9 +96,45 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleAuthDeepLink(intent: Intent) {
+        if (PlayerLinks.parse(intent.dataString) != null) {
+            PlayerLinks.accept(this, intent.dataString)
+            intent.data = null
+            return
+        }
         val uri = intent.data
         if (!SupabaseProvider.configured || uri?.scheme != "sonharf" || uri.host != "auth") return
         val recoveryRequested = isPasswordRecoveryDeepLink(intent)
+        val pending = GoogleBrowser.pending(this)
+        val googleCode = uri.getQueryParameter("code") != null
+        if (googleCode || (pending && !recoveryRequested)) {
+            // Never send an OAuth code through the implicit email importer or replay it.
+            setIntent(Intent(intent).apply { data = null })
+            if (GoogleBrowser.exchanging) return
+            if (!pending) {
+                if (!PlayerAccount.hasPlayableSession()) {
+                    GoogleBrowser.notice = PlayerAccount.friendlyError("google_expired")
+                }
+                lifecycleScope.launch { GoogleBrowser.abandon(this@MainActivity) }
+                return
+            }
+            lifecycleScope.launch {
+                try {
+                    val linked = GoogleBrowser.finish(this@MainActivity, uri)
+                    if (linked) android.widget.Toast.makeText(this@MainActivity,
+                        sh("Google hesabın bağlandı.", "Google account linked."), android.widget.Toast.LENGTH_LONG).show()
+                    recreate()
+                } catch (error: Exception) {
+                    if (error is kotlinx.coroutines.CancellationException &&
+                        error !is kotlinx.coroutines.TimeoutCancellationException) throw error
+                    val message = PlayerAccount.friendlyError(error.toString())
+                    if (PlayerAccount.hasPlayableSession()) {
+                        if (message.isNotBlank()) android.widget.Toast.makeText(this@MainActivity,
+                            message, android.widget.Toast.LENGTH_LONG).show()
+                    } else GoogleBrowser.notice = message
+                }
+            }
+            return
+        }
         bestEffortStartup("auth deeplink") {
             SupabaseProvider.client.handleDeeplinks(
                 intent = intent,
@@ -106,7 +149,11 @@ class MainActivity : ComponentActivity() {
                                 SonHarfPreferences.setRememberLogin(this, true, verifiedEmail)
                             }
                         }
-                        runOnUiThread { recreate() }
+                        runOnUiThread {
+                            // Drop the consumed link so the recreated activity does not import it again.
+                            setIntent(Intent(intent).apply { data = null })
+                            recreate()
+                        }
                     }
                 },
             )
@@ -119,13 +166,28 @@ class MainActivity : ComponentActivity() {
         handleAuthDeepLink(intent)
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Back from the browser without a code is cancellation, never a successful login.
+        if (GoogleBrowser.pending(this) && !GoogleBrowser.exchanging) {
+            lifecycleScope.launch { GoogleBrowser.abandon(this@MainActivity) }
+        }
+    }
+
     override fun onStart() {
         super.onStart()
         bestEffortStartup("background music") { SonHarfBackgroundMusic.start(this) }
+        bestEffortStartup("mascot icon") { MascotLauncherIcon.onAppOpened(this) }
+        bestEffortStartup("reminders") { ReminderNotifications.onAppOpened(this) }
     }
 
     override fun onStop() {
         runCatching { SonHarfBackgroundMusic.pause() }
+        // Not while rotating or finishing into another screen of ours: only a real trip away.
+        if (!isChangingConfigurations) {
+            runCatching { MascotLauncherIcon.onAppBackground(this) }
+            runCatching { ReminderNotifications.onAppBackground(this) }
+        }
         super.onStop()
     }
 
@@ -142,6 +204,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The TR/EN dictionaries ship inside the app; they are read from here, never downloaded.
+        // First thing: a crash anywhere later is kept and reported on the next launch.
+        CrashReporter.install(this)
+        com.sonharf.game.data.SharedDictionaryService.attach(this)
         passwordRecoveryRequested = savedInstanceState?.getBoolean(PASSWORD_RECOVERY_STATE_KEY) == true
 
         // Nothing optional is allowed to prevent the first frame from being rendered. Audio,
@@ -150,8 +216,23 @@ class MainActivity : ComponentActivity() {
         bestEffortStartup("sound effects") { SonHarfSoundFx.init(this) }
         bestEffortStartup("sound preferences") { SonHarfPreferences.syncSound(this) }
         bestEffortStartup("ui preferences") { SonHarfPreferences.syncUi(this) }
-        bestEffortStartup("cosmetics") { SonHarfCosmetics.restore(this) }
+        bestEffortStartup("cosmetics") { SonHarfCosmetics.restore(this); ThroneChampion.restore(this); WordSiegeBoardSkins.restore(this); WordSiegeBonusIcons.init(this); GameChatBadge.init(this); SeenBadges.init(this) }
         bestEffortStartup("remote experience cache") { RemoteExperience.loadCached(this) }
+        // Your own profile and photo from the last session, so "you" appears on the first frame.
+        bestEffortStartup("own profile") { OwnProfile.init(this); ProfilePhotoRuntime.init(this) }
+        // Decode the large lobby art in the background now, so the first pages show it at once.
+        bestEffortStartup("art cache") {
+            lifecycleScope.launch {
+                if (!SonHarfPreferences.rememberLogin(this@MainActivity)) {
+                    ArtCache.prefetchAt(this@MainActivity, ArtCache.HERO_MAX_WIDTH_PX, R.drawable.obi_royal_library)
+                }
+                ArtCache.prefetch(this@MainActivity, R.drawable.kelime_tahti_brand_logo, R.drawable.son_harf_game_icon, R.drawable.kelime_atolyesi_game_icon)
+                // Frames and the page heroes, so avatars and pages open with their art already drawn.
+                FrameBitmaps.prefetchAll(resources)
+                ArtCache.prefetchAt(this@MainActivity, ArtCache.HERO_MAX_WIDTH_PX, R.drawable.profile_hero_art, R.drawable.throne_hero_art)
+                ArtCache.prefetchAt(this@MainActivity, 1200, R.drawable.weekly_podium_blue, R.drawable.weekly_podium_gold)
+            }
+        }
         bestEffortStartup("ad privacy") { AdPrivacyManager.requestConsent(this) }
 
         val authDeepLink = intent.data?.let { it.scheme == "sonharf" && it.host == "auth" } == true
@@ -160,7 +241,7 @@ class MainActivity : ComponentActivity() {
         startupSessionPolicyApplied = true
         val clearUnrememberedSession = SupabaseProvider.configured && applySessionPolicy && !rememberLogin && !authDeepLink
 
-        setContent {
+        safeSetContent {
             val appColors = if (SonHarfTheme.IsDark) {
                 darkColorScheme(
                     primary = SonHarfBlue,
@@ -199,7 +280,7 @@ class MainActivity : ComponentActivity() {
                 typography = SonHarfTypography,
                 shapes = SonHarfShapes,
             ) {
-                AppStartupGate(
+                if (GoogleBrowser.exchanging) GoogleVerificationScreen() else AppStartupGate(
                     clearUnrememberedSession = clearUnrememberedSession,
                     passwordRecoveryRequested = passwordRecoveryRequested,
                     onPasswordRecoveryFinished = {
@@ -252,19 +333,49 @@ private sealed interface StartupState {
 }
 
 @Composable
-private fun StartupLoading() {
-    Surface(Modifier.fillMaxSize(), color = SonHarfBg) {
-        Column(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            SonHarfBrandLogo(modifier = Modifier.fillMaxWidth(.58f), size = null)
-            Spacer(Modifier.height(24.dp))
-            CircularProgressIndicator(color = SonHarfBlue, strokeWidth = 3.dp)
-            Spacer(Modifier.height(14.dp))
-            Text(sh("Kelime Kuşatması hazırlanıyor…", "Preparing Word Siege…"), color = SonHarfText, fontWeight = FontWeight.Bold)
-            Text(sh("Oturum ve ayarlar güvenli biçimde yükleniyor.", "Loading session and settings safely."), color = SonHarfMuted, fontSize = 12.sp, textAlign = TextAlign.Center)
+private fun StartupLoading() = LaunchSplashFrame()
+
+/**
+ * Shown for the moment the app checks the session between screens: the plain app background,
+ * no mascot and no logo, so nothing flashes by. Only a slow check (over ~0.7 s) gets a small
+ * spinner, so the player can tell the app is working.
+ */
+@Composable
+internal fun LaunchSplashFrame() {
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(700L)
+        slow = true
+    }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(SonHarfTheme.Background)
+            .semantics { contentDescription = sh("Kelime Tahtı hazırlanıyor…", "Preparing Word Throne…") },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            // No logo here: it flashed for a split second on every launch.
+            if (slow) CircularProgressIndicator(
+                modifier = Modifier.size(28.dp),
+                color = Color(0xFF9AA8B8),
+                strokeWidth = 2.5.dp,
+            )
         }
+    }
+}
+
+/**
+ * Some Huawei tablets hand a relaunched activity a decor view without its content frame, and
+ * Compose's setContent then crashes on getChildAt. Fall back to installing a ComposeView directly.
+ */
+private fun ComponentActivity.safeSetContent(content: @Composable () -> Unit) {
+    // Phones that force dark mode on apps would recolour the board's letters; the game keeps its own colours.
+    if (android.os.Build.VERSION.SDK_INT >= 29) runCatching { window.decorView.isForceDarkAllowed = false }
+    val frame = runCatching { window.decorView.findViewById<ViewGroup?>(android.R.id.content) }.getOrNull()
+    if (frame == null) {
+        setContentView(ComposeView(this).apply { setContent(content) })
+    } else {
+        setContent(content = content)
     }
 }
