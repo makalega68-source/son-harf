@@ -5,9 +5,7 @@ import kotlin.math.ceil
 
 /** Deterministic presentation helpers. The server independently validates every real move. */
 internal object CircuitRules {
-    fun normalize(word: String, language: String): String = word.trim().lowercase(
-        if (language == "en") Locale.ENGLISH else Locale.forLanguageTag("tr"),
-    )
+    fun normalize(word: String, language: String): String = com.sonharf.game.data.SharedDictionaryService.normalize(word, language)
     fun fits(word: String, letters: String, language: String): Boolean {
         val available = normalize(letters, language).groupingBy { it }.eachCount()
         return normalize(word, language).groupingBy { it }.eachCount().all { (letter, count) -> count <= (available[letter] ?: 0) }

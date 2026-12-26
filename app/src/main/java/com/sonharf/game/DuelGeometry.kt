@@ -6,8 +6,8 @@ import kotlin.math.sin
 
 /** Shared pose for a Kuşatma block, in tile units rather than screen pixels. */
 internal object SiegeTilePose {
-    const val Pitch = 24f
-    const val Yaw = -10f
+    const val Pitch = 8f
+    const val Yaw = 0f
     const val Back = -.25f
     const val Front = .18f
 }

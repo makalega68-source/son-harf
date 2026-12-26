@@ -958,7 +958,14 @@ fun PremierWordDuelScreen() {
                                     .onFailure { error ->
                                         // A dropped connection may still have delivered the word: re-check the room first.
                                         val synced = gameRequestResult { backend.getRoom(active.id) }.getOrNull()
-                                        if (synced != null && synced.validWordCount > active.validWordCount) {
+                                        val confirmedWords = if (synced != null) gameRequestResult { backend.getWords(active.id) }.getOrNull() else null
+                                        val delivered = confirmedWords?.any {
+                                            it.playerId == backend.currentUserId() &&
+                                                com.sonharf.game.data.SharedDictionaryService.normalize(it.normalizedWord.ifBlank { it.word }, language) ==
+                                                com.sonharf.game.data.SharedDictionaryService.normalize(candidate, language)
+                                        } == true
+                                        if (synced != null && delivered) {
+                                            confirmedWords?.let { acceptWords(it) }
                                             acceptRoom(synced)
                                             notice = ""
                                             moveFeedback = PremierMoveFeedback(
@@ -1428,11 +1435,12 @@ internal fun premierTurnTotalSeconds(roundNo: Int, status: String): Int = PREMIE
  */
 internal fun premierLocalRejection(word: String, required: String, usedWords: Collection<String>, language: String): String? {
     val locale = if (language == "en") Locale.ENGLISH else Locale.forLanguageTag("tr-TR")
-    val clean = word.trim().lowercase(locale)
-    if (clean.length < 2) return "invalid_length"
-    if (required.isNotBlank() && required != "★" && !clean.startsWith(required.lowercase(locale))) return "wrong_start_letter"
+    val clean = com.sonharf.game.data.SharedDictionaryService.normalize(word, language)
+    if (clean.length !in 2..30) return "invalid_length"
+    if (!com.sonharf.game.data.SharedDictionaryService.hasValidShape(clean, language)) return "invalid_characters"
+    if (required.isNotBlank() && required != "★" && !clean.startsWith(com.sonharf.game.data.SharedDictionaryService.normalize(required, language))) return "wrong_start_letter"
     if (language != "en" && clean.endsWith("ğ")) return "ends_with_soft_g"
-    if (usedWords.any { it.trim().lowercase(locale) == clean }) return "word_already_used"
+    if (usedWords.any { com.sonharf.game.data.SharedDictionaryService.normalize(it, language) == clean }) return "word_already_used"
     return null
 }
 

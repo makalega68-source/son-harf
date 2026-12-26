@@ -40,6 +40,7 @@ private enum class PremiumDestination {
 fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
     val backend = remember { OnlineGameBackend() }
     var destination by remember { mutableStateOf(PremiumDestination.HOME) }
+    var clubEntry by remember { mutableStateOf(false) }
     var gameReturn by remember { mutableStateOf(PremiumDestination.HOME) }
     var gamesTab by remember { mutableIntStateOf(0) }
     var shopInitialTab by rememberSaveable { mutableIntStateOf(0) }
@@ -258,6 +259,7 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                     } else WorkshopPodiumTicker()
                     // The Arkadaşlar tab carries the count of new friend requests and invitations.
                     if (tab >= 0) LobbyBottomBar(selected = tab, badges = mapOf(3 to incomingSocialCount)) { index ->
+                        clubEntry = false
                         if (index == 0) shopInitialTab = 0
                         destination = lobbyTabs[index]
                     } else Spacer(Modifier.navigationBarsPadding())
@@ -287,6 +289,8 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                         onWorkshop = { openGame(PremiumDestination.WORD_WORKSHOP, workshopLanguage) },
                         onLastLetter = { openGame(PremiumDestination.LAST_LETTER, lastLetterLanguage) },
                         onArena = { destination = PremiumDestination.CIRCUIT },
+                        onClubs = { clubEntry = true; destination = PremiumDestination.COMPETE },
+                        onCosmetics = { shopInitialTab = 0; destination = PremiumDestination.SHOP },
                         gameLanguage = SonHarfUiState.language,
                         // One switch for the whole app: menus and the word language of every game.
                         onGameLanguage = {
@@ -307,7 +311,8 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                         onWorkshop = { openGame(PremiumDestination.WORD_WORKSHOP, workshopLanguage) },
                     )
                     PremiumDestination.COMPETE -> CompetitionHubScreen(
-                        onBack = { destination = PremiumDestination.HOME },
+                        clubEntry = clubEntry,
+                        onBack = { clubEntry = false; destination = PremiumDestination.HOME },
                     )
                     PremiumDestination.CIRCUIT -> CompetitionCircuitScreen(onBack = { destination = PremiumDestination.HOME })
                     PremiumDestination.PROFILE -> MainPlayerProfileScreen(

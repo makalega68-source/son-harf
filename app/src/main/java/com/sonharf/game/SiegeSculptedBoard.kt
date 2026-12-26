@@ -43,18 +43,18 @@ internal fun Modifier.siegeSculptedSocket(bonus: String?): Modifier = drawWithCa
         "3K" -> Color(0xFFFFBD5F)
         WordSiegeBoardSpec.CenterBonus -> Color(0xFFF5DA7B)
         WordSiegeBoardSpec.StarBonus -> Color(0xFFFFE5A3)
-        else -> Color(0xFFF3E8D5)
+        else -> Color(0xFFF0F1EE)
     }
-    val rim = size.minDimension * .06f
+    val rim = size.minDimension * .035f
     val corner = size.minDimension * .13f
-    val floor = Brush.linearGradient(listOf(androidx.compose.ui.graphics.lerp(color, Color.Black, .18f),
-        color.copy(alpha = .70f), androidx.compose.ui.graphics.lerp(color, Color.White, .22f).copy(alpha = .80f)))
-    val wall = Brush.verticalGradient(listOf(Color(0xFFBBAE96), Color(0xFFE8DCC6)))
+    val floor = Brush.linearGradient(listOf(androidx.compose.ui.graphics.lerp(color, Color.Black, .06f),
+        color.copy(alpha = .96f), androidx.compose.ui.graphics.lerp(color, Color.White, .22f).copy(alpha = .80f)))
+    val wall = Brush.verticalGradient(listOf(Color(0xFFADB6B5), Color(0xFFDCE1DD)))
     onDrawBehind {
         drawRoundRect(wall, cornerRadius = CornerRadius(corner))
         drawRoundRect(floor, Offset(rim, rim * 1.9f), Size(size.width - rim * 2, size.height - rim * 2.6f),
             CornerRadius(corner * .75f))
-        drawRoundRect(Brush.verticalGradient(listOf(Color.Black.copy(.09f), Color.Transparent)),
+        drawRoundRect(Brush.verticalGradient(listOf(Color.Black.copy(.035f), Color.Transparent)),
             Offset(rim, rim * 1.9f), Size(size.width - rim * 2, size.height * .27f), CornerRadius(corner * .75f))
         drawLine(Color.White.copy(.35f), Offset(corner, size.height - rim * .6f),
             Offset(size.width - corner, size.height - rim * .6f), maxOf(.6f, rim * .5f))

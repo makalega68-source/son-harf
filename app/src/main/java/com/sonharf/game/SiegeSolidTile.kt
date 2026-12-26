@@ -21,7 +21,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 
 /** A solid projected from object space. Letter and value stay on its front plane. */
-private class SiegeSolidPainter(word: String, value: String, face: Int, ink: Int) {
+private class SiegeSolidPainter(word: String, value: String, face: Int, ink: Int, private val detail: Int) {
     private val projection = DuelProjection()
     private val source = floatArrayOf(0f, 0f, 512f, 0f, 512f, 512f, 0f, 512f)
     private val target = FloatArray(8)
@@ -75,7 +75,7 @@ private class SiegeSolidPainter(word: String, value: String, face: Int, ink: Int
         paint.alpha = 255 // The body's enamel is opaque; only its cast shadow is translucent.
         paint.shader = wall
         // More slices only on large rack tiles; a small board tile needs four.
-        val steps = if (side >= 90f) 8 else 3
+        val steps = detail
         for (step in 0..steps) plane(canvas, SiegeTilePose.Back + .40f * step / steps) {
             canvas.drawRoundRect(0f, 0f, 512f, 512f, 74f, 74f, paint)
         }
@@ -102,17 +102,17 @@ private class SiegeSolidPainter(word: String, value: String, face: Int, ink: Int
 
 /** Shared, resolution-independent display lists. Repeated letters never rebuild their 3D planes. */
 internal object SiegeTilePictures {
-    private data class Key(val text: String, val value: String, val face: Int, val ink: Int)
+    private data class Key(val text: String, val value: String, val face: Int, val ink: Int, val detail: Int)
     private val cache = LruCache<Key, Picture>(96)
     var builds: Int = 0
         private set
 
-    fun get(text: String, value: String, face: Int, ink: Int): Picture {
-        val key = Key(text, value, face, ink)
+    fun get(text: String, value: String, face: Int, ink: Int, detail: Int): Picture {
+        val key = Key(text, value, face, ink, detail)
         cache.get(key)?.let { return it }
         val picture = Picture()
         val canvas = picture.beginRecording(512, 512)
-        try { SiegeSolidPainter(text, value, face, ink).draw(canvas, 512f) }
+        try { SiegeSolidPainter(text, value, face, ink, detail).draw(canvas, 512f) }
         finally { picture.endRecording() }
         builds++
         cache.put(key, picture)
@@ -123,7 +123,6 @@ internal object SiegeTilePictures {
 /** Replay one cached display list; no projection, shader creation or renderer thread per frame. */
 @Composable internal fun SiegeSolidTile(text: String, value: String, face: Color, ink: Color,
     modifier: Modifier, description: String, used: Boolean = false) {
-    val picture = remember(text, value, face, ink) { SiegeTilePictures.get(text, value, face.toArgb(), ink.toArgb()) }
     val target = remember { RectF() }
     val accessible = if (description.isBlank()) modifier else modifier.semantics { contentDescription = description }
     Canvas(accessible) {
@@ -134,7 +133,7 @@ internal object SiegeTilePictures {
             if (side < 2f) return@Canvas
             if (used) canvas.saveLayerAlpha(0f, 0f, size.width, size.height, 75)
             target.set(0f, 0f, size.width, size.height)
-            canvas.drawPicture(picture, target)
+            canvas.drawPicture(SiegeTilePictures.get(text, value, face.toArgb(), ink.toArgb(), if (side >= 90f) 6 else 2), target)
         } finally { canvas.restoreToCount(token) }
     }
 }

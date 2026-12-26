@@ -374,7 +374,7 @@ private fun circuitUpper(value:String,language:String)=value.uppercase(if(langua
                     Text(if(word.length<3)"—"else if(defense)"+${CircuitRules.defenseRepair(word.length)}"else "−${CircuitRules.attackDamage(word.length)}",color=CircuitGold,fontSize=17.sp,modifier=Modifier.align(Alignment.CenterVertically))
                 }
             }
-            if(rack) {
+            if(rack && room.phase != "mind") {
                 val normalized=CircuitRules.normalize(word,room.language)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                     room.letters.forEachIndexed{i,ch->
@@ -399,10 +399,11 @@ private fun circuitUpper(value:String,language:String)=value.uppercase(if(langua
             }
             Text(prompt,color=if(myTurn)CircuitGold else CircuitRed,fontSize=12.sp,fontWeight=FontWeight.Bold)
             if(notice.isNotBlank())CircuitNotice(notice)
-            Text(word.ifBlank{sh("KELİMENİ KUR","BUILD YOUR WORD")},color=if(word.isBlank())Color(0xFF7896A5)else Color.White,
+            if(room.phase != "mind") Text(word.ifBlank{sh("KELİMENİ KUR","BUILD YOUR WORD")},color=if(word.isBlank())Color(0xFF7896A5)else Color.White,
                 fontSize=24.sp,fontWeight=FontWeight.Black,modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF113347)).padding(12.dp),maxLines=2,overflow=TextOverflow.Ellipsis)
         }
-        EmbeddedWordKeyboard(word,room.language,enabled,submitEnabled=enabled&&word.length>=3&&validRack,maxLength=if(rack)7 else 24,onValueChange=onWord,onSubmit=onSubmit,modifier=Modifier.padding(top=6.dp))
+        if(room.phase == "mind") WorkshopLetterComposer(room.letters, word, room.language, enabled, onWord, onSubmit)
+        else EmbeddedWordKeyboard(word,room.language,enabled,submitEnabled=enabled&&word.length>=3&&validRack,maxLength=if(rack)7 else 24,onValueChange=onWord,onSubmit=onSubmit,modifier=Modifier.padding(top=6.dp))
     }
 }
 

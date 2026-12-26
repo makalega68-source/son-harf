@@ -2,6 +2,8 @@ package com.sonharf.game
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -37,6 +39,17 @@ import androidx.compose.ui.unit.sp
     }
     if (!visible) return
     Box(modifier) {
+        Canvas(Modifier.matchParentSize()) {
+            val t = progress.value
+            val opacity = ((1f - t) * 1.5f).coerceIn(0f, 1f)
+            val centre = Offset(size.width * .5f, bannerTop.toPx() + 20.dp.toPx())
+            repeat(8) { i ->
+                val angle = i * kotlin.math.PI.toFloat() / 4f
+                val radius = (18f + t * 58f).dp.toPx()
+                val end = centre + Offset(kotlin.math.cos(angle) * radius, kotlin.math.sin(angle) * radius * .55f)
+                drawCircle(accent.copy(alpha = opacity * .8f), (2f + (1f - t) * 2f).dp.toPx(), end)
+            }
+        }
         Text(caption, color = Color(0xFF433B2F), fontSize = 12.sp, fontWeight = FontWeight.Black,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.TopCenter).padding(top = bannerTop)

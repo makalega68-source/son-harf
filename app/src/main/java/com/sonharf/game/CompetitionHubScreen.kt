@@ -29,8 +29,14 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun CompetitionHubScreen(onBack: () -> Unit, clubEntry: Boolean = false) {
-    // clubEntry retained for source compatibility; the club surface is hidden everywhere.
-    @Suppress("UNUSED_PARAMETER") val ignoredClubEntry = clubEntry
+    if (clubEntry) {
+        androidx.activity.compose.BackHandler(onBack = onBack)
+        Column(Modifier.fillMaxSize().background(SonHarfBg)) {
+            MainScreenHeader(title = sh("Kulüp Merkezi", "Club Centre"), subtitle = sh("Üyeler · Sohbet · Haftalık görevler", "Members · Chat · Weekly missions"), onBack = onBack)
+            Box(Modifier.weight(1f)) { ClubCompetitionTab() }
+        }
+        return
+    }
     var showThrone by remember { mutableStateOf(true) }
     var tab by remember { mutableIntStateOf(0) }
     var arena by remember { mutableStateOf(false) }

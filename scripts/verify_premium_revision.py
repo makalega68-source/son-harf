@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 from verify_son_harf import adb, await_ui, tap, spell, capture, named, open_room
-from verify_circuit import open_stage, rgb_rows
+from verify_circuit import open_stage, rgb_rows, rack_spell
 
 
 def tr_lower(text):
@@ -15,6 +15,24 @@ def tr_lower(text):
 
 def tr_upper(text):
     return text.translate(str.maketrans("ıi", "Iİ")).upper()
+
+
+def verify_club_and_collection():
+    from verify_son_harf import read_screen
+    open_stage("premium-board")
+    # Open the real home, scroll its lower cards into view and follow the actual club route.
+    adb("shell", "input", "keyevent", "3"); time.sleep(2)
+    adb("shell", "am", "force-stop", "com.sonharf.game")
+    adb("shell", "am", "start", "-W", "-n", "com.sonharf.game/.UiScreenshotActivity", "--es", "review_stage", "home-light")
+    await_ui("Yeni Oyun", "Oyunlarım")
+    for _ in range(6):
+        nodes=read_screen()
+        if named(nodes, "Kulüp Merkezi"): break
+        adb("shell", "input", "swipe", "540", "1800", "540", "700", "450");time.sleep(.7)
+    tap(nodes, "Kulüp Merkezi")
+    await_ui("Kulüp Merkezi", timeout=45)
+    capture("revision-club-centre")
+    print("PASS: actual home entry opens the club centre", flush=True)
 
 
 def verify_ai():
@@ -37,16 +55,17 @@ def verify_ai():
                       and not Counter(tr_lower(w.strip())) - available}, key=lambda w: (len(w), w))
     assert choices, rack
     word = tr_upper(choices[0])
-    # The live keyboard stays in place. Reuse its actual validated bounds instead of
-    # pausing the 60-second game for a full accessibility dump after every word.
-    for ch in word:
-        tap(nodes, ch)
-    tap(nodes, "GÖNDER")
+    assert not named(nodes, "Q"), "Full keyboard is still present in Atölye"
+    rack_nodes=[n for n in nodes if n.get("content-desc", "").startswith("Raftaki ")]
+    selected=rack_spell(nodes, word)
+    tap(selected, "Seçili harf 1 " + word[0])
+    await_ui(word[1:] if len(word)>1 else "KELİMENİ KUR")
+    # Clear then rebuild from the fixed lower rack; repeated letters use distinct copies.
+    tap(await_ui("TEMİZLE"), "TEMİZLE")
+    tap(rack_spell(nodes, word), "GÖNDER")
     time.sleep(.7)
     capture("revision-ai-play")
-    for ch in word:
-        tap(nodes, ch)
-    tap(nodes, "GÖNDER")
+    tap(rack_spell(nodes, word), "GÖNDER")
     accepted = await_ui("Bu kelimeyi zaten kullandın.", word)
     # A duplicate rejection and exactly one word's points jointly verify the first
     # acceptance and ensure submitting it twice cannot increase the score.

@@ -47,6 +47,17 @@ def rgb_rows(data):
         rows.append(line);previous=line
     return width,height,bpp,rows
 
+def rack_spell(nodes, word):
+    rack=[n for n in nodes if n.get("content-desc", "").startswith("Raftaki ")]
+    used=set()
+    for ch in word:
+        i=next(i for i,n in enumerate(rack) if i not in used and n['content-desc'].split()[-1]==ch)
+        used.add(i)
+        x,y,x2,y2=map(int,re.findall(r"-?\d+",rack[i]['bounds']))
+        adb("shell","input","tap",str((x+x2)//2),str((y+y2)//2));time.sleep(.27)
+    return await_ui(word)
+
+
 MODEL_ERRORS = []
 
 
@@ -80,7 +91,7 @@ def main():
     keys=await_ui("AKIL SAVAŞI", "KELİMENİ KUR", "GÖNDER", timeout=45)
     wait_model("Üç boyutlu mekanik harf presi", "press")
     capture("circuit-mind")
-    typed=spell(keys,"KALEM")
+    typed=rack_spell(keys,"KALEM")
     capture("circuit-typed")
     tap(typed,"GÖNDER")
     capture("circuit-press")
