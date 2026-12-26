@@ -1,0 +1,32 @@
+{
+  "previous": {
+    "frames_in_six_idle_seconds": 26,
+    "android_api": 35,
+    "two_pointer_zoom_injected": true,
+    "pan_frame_percentiles_ms": {
+      "50th": 800,
+      "90th": 1500,
+      "95th": 1650,
+      "99th": 1650
+    },
+    "pan_frames_rendered": 17,
+    "motion_sample_valid": true,
+    "scope": "Android emulator, identical synthetic scene and six pan gestures; not physical-device FPS"
+  },
+  "current": {
+    "frames_in_six_idle_seconds": 0,
+    "android_api": 35,
+    "two_pointer_zoom_injected": true,
+    "pan_frame_percentiles_ms": {
+      "50th": 4950,
+      "90th": 4950,
+      "95th": 4950,
+      "99th": 4950
+    },
+    "pan_frames_rendered": 0,
+    "motion_sample_valid": false,
+    "scope": "Android emulator, identical synthetic scene and six pan gestures; not physical-device FPS"
+  },
+  "comparison_valid": true,
+  "scope": "Same synthetic Pan game, mascot hidden, six idle seconds; emulator measurement, not a physical-device FPS claim."
+}
