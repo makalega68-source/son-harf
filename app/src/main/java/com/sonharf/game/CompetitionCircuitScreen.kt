@@ -385,7 +385,7 @@ private fun circuitUpper(value:String,language:String)=value.uppercase(if(langua
                         }
                     }
                 }
-            } else {
+            } else if (!rack) {
                 Text(sh("HEDEF ","TARGET ")+circuitUpper(room.target,room.language),color=CircuitBlue,fontWeight=FontWeight.Black,fontSize=20.sp)
                 if(room.lastAction=="critical")Text(sh("KRİTİK SALDIRI · 12 saniyelik hamle","CRITICAL ATTACK · 12-second turn"),color=CircuitRed,fontWeight=FontWeight.Black,fontSize=12.sp)
                 if(room.lastWord.isNotBlank())Text(circuitUpper(room.lastWord,room.language),color=Color.White.copy(.7f),fontSize=15.sp)

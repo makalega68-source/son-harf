@@ -29,10 +29,18 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun CompetitionHubScreen(onBack: () -> Unit, clubEntry: Boolean = false) {
+    var clubWar by remember { mutableStateOf(false) }
+    if (clubWar) {
+        CompetitionCircuitScreen(onBack = { clubWar = false }, initialMode = "clubs")
+        return
+    }
     if (clubEntry) {
         androidx.activity.compose.BackHandler(onBack = onBack)
         Column(Modifier.fillMaxSize().background(SonHarfBg)) {
             MainScreenHeader(title = sh("Kulüp Merkezi", "Club Centre"), subtitle = sh("Üyeler · Sohbet · Haftalık görevler", "Members · Chat · Weekly missions"), onBack = onBack)
+            OutlinedButton(onClick = { clubWar = true }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                Text(sh("KULÜP SAVAŞLARI · 5'E 5", "CLUB WARS · 5 VS 5"), color = SonHarfGold)
+            }
             Box(Modifier.weight(1f)) { ClubCompetitionTab() }
         }
         return

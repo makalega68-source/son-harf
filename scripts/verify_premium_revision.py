@@ -30,7 +30,7 @@ def verify_club_and_collection():
         if named(nodes, "Kulüp Merkezi"): break
         adb("shell", "input", "swipe", "540", "1450", "540", "650", "450");time.sleep(.7)
     tap(nodes, "Kulüp Merkezi")
-    await_ui("Kulüp Merkezi", timeout=45)
+    await_ui("Kulüp Merkezi", "KULÜP SAVAŞLARI · 5\'E 5", timeout=45)
     capture("revision-club-centre")
     print("PASS: actual home entry opens the club centre", flush=True)
 
@@ -55,6 +55,7 @@ def verify_ai():
                       and not Counter(tr_lower(w.strip())) - available}, key=lambda w: (len(w), w))
     assert choices, rack
     word = tr_upper(choices[0])
+    assert not any(n.get("text", "").startswith("HEDEF ") for n in nodes), "Son Harf target leaked into mind phase"
     assert not named(nodes, "Q"), "Full keyboard is still present in Atölye"
     rack_nodes=[n for n in nodes if n.get("content-desc", "").startswith("Raftaki ")]
     selected=rack_spell(nodes, word)

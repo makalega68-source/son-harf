@@ -3679,7 +3679,7 @@ private fun premierBotChatReply(language: String, message: String): String {
 }
 
 internal fun validationMessage(language: String, reason: String): String = when (reason) {
-    "invalid_length" -> pt(language, "En az 2 harf olmalı.", "At least 2 letters.")
+    "invalid_length" -> pt(language, "2–30 harf arasında bir kelime yaz.", "Use a word of 2–30 letters.")
     "invalid_characters" -> pt(language, "Geçersiz karakter var.", "Invalid characters.")
     "not_in_dictionary", "invalid_word" -> pt(language, "Sözlükte yok.", "Not in the dictionary.")
     "abbreviation_not_allowed" -> pt(language, "Kısaltmalar kullanılamaz.", "Abbreviations are not allowed.")
