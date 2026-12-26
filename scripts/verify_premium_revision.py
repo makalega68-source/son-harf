@@ -267,7 +267,20 @@ def verify_third_round():
 
 
 def verify_duel():
+    # On overloaded software renderers UiAutomator can return no hierarchy at all.
+    # Retry a fresh debug room once only in that case. Visible wrong UI still fails.
+    try:
+        play_duel()
+    except AssertionError as exc:
+        if not exc.args or not isinstance(exc.args[0], tuple) or exc.args[0][-1] != []:
+            raise
+        print("No hierarchy from UiAutomator, relaunching the debug duel once", flush=True)
+        play_duel()
+
+
+def play_duel():
     open_stage("arena")
+    time.sleep(3)
     nodes = await_ui("KALEM", "Hedef M", "HAMLE SIRASI SENDE", "GÖNDER", timeout=45)
     capture("revision-son-harf")
     tap(spell(nodes, "MASA"), "GÖNDER")

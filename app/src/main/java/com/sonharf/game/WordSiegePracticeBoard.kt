@@ -107,6 +107,8 @@ internal fun WordSiegePracticeBoard(
     val density = LocalDensity.current
     val tilePx = with(density) { PracticeSiegeCellSize.toPx() }
     val boardPx = tilePx * WordSiegeBoardSpec.Size
+    val cacheAllowed = rememberSiegeGridCacheAllowed(boardPx)
+    var movingGrid by remember { mutableStateOf(false) }
     var viewport by remember { mutableStateOf(IntSize.Zero) }
     var closePan by remember { mutableStateOf(Offset.Zero) }
     var closeScale by remember { mutableFloatStateOf(WORD_SIEGE_PRACTICE_DOUBLE_TAP_SCALE) }
@@ -250,7 +252,11 @@ internal fun WordSiegePracticeBoard(
                 .pointerInput(Unit) {
                     run {
                         // The header folds only once the fingers lift, so the board never jumps mid-pinch.
-                        detectWordSiegeBoardGestures(onEnd = { reportZoom(closeScale) }) { centroid, pan, zoom ->
+                        detectWordSiegeBoardGestures(onEnd = {
+                            movingGrid = false
+                            reportZoom(closeScale)
+                        }) { centroid, pan, zoom ->
+                            movingGrid = true
                             val oldScale = closeScale
                             val newScale = (oldScale * zoom).coerceIn(gestureMin, WORD_SIEGE_PRACTICE_MAX_SCALE)
                             val ratio = if (oldScale > 0f) newScale / oldScale else 1f
@@ -283,7 +289,11 @@ internal fun WordSiegePracticeBoard(
                         compositingStrategy = CompositingStrategy.Auto
                     }
                     // The skin's slab belongs to the board: it zooms and pans with the cells.
-                    .wordSiegeBoardFrame(boardSkin, LocalWordSiegePlate.current),
+                    .wordSiegeBoardFrame(boardSkin, LocalWordSiegePlate.current)
+                    .graphicsLayer {
+                        compositingStrategy = if (cacheAllowed && movingGrid)
+                            CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                    },
             ) {
                 // The mascot's answer tiles pulse gold while they sit on the board, so it is clear
                 // which letters the hint placed.

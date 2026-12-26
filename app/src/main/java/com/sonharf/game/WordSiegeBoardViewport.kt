@@ -298,3 +298,15 @@ internal suspend fun PointerInputScope.detectWordSiegeBoardGestures(
         if (pinched || panning) onEnd()
     }
 }
+
+/** During a drag cache only the grid, inside the non-clipped outer frame.
+ * Bound the extra RGBA layer to 16 MiB and skip it on memory-constrained devices. */
+@androidx.compose.runtime.Composable
+internal fun rememberSiegeGridCacheAllowed(boardPx: Float): Boolean {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return androidx.compose.runtime.remember(context, boardPx) {
+        val memory = context.getSystemService(android.app.ActivityManager::class.java)
+        boardPx > 0f && boardPx <= 2048f && memory != null && !memory.isLowRamDevice &&
+            memory.memoryClass >= 192
+    }
+}

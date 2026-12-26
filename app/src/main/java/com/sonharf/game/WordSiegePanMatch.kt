@@ -710,6 +710,8 @@ private fun PanSiegeBoard(
     val density = LocalDensity.current
     val tilePx = with(density) { PanSiegeCellSize.toPx() }
     val boardPx = tilePx * WordSiegeBoardSpec.Size
+    val cacheAllowed = rememberSiegeGridCacheAllowed(boardPx)
+    var movingGrid by remember { mutableStateOf(false) }
     var viewport by remember(gameId) { mutableStateOf(IntSize.Zero) }
     var closePan by remember(gameId) { mutableStateOf(Offset.Zero) }
     var dragging by remember(gameId) { mutableStateOf(false) }
@@ -956,8 +958,10 @@ private fun PanSiegeBoard(
                 // One finger pans, two fingers pinch to zoom around the fingers.
                 .pointerInput(gameId) {
                     detectWordSiegeBoardGestures(onEnd = {
+                        movingGrid = false
                         if (pinching) { pinching = false; settleFold(gestureFit) }
                     }) { centroid, pan, zoom ->
+                        movingGrid = true
                         if (zoom != 1f) pinching = true
                         val before = currentGestureTransform.value
                         val oldScale = before.scale
@@ -991,7 +995,11 @@ private fun PanSiegeBoard(
                         compositingStrategy = CompositingStrategy.Auto
                     }
                     // The skin's slab belongs to the board: it zooms and pans with the cells.
-                    .wordSiegeBoardFrame(boardSkin, LocalWordSiegePlate.current),
+                    .wordSiegeBoardFrame(boardSkin, LocalWordSiegePlate.current)
+                    .graphicsLayer {
+                        compositingStrategy = if (cacheAllowed && movingGrid)
+                            CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                    },
             ) {
                 repeat(WordSiegeBoardSpec.Size) { row ->
                     Row {
