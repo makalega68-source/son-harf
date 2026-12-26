@@ -28,7 +28,7 @@ def verify_club_and_collection():
     for _ in range(6):
         nodes=read_screen()
         if named(nodes, "Kulüp Merkezi"): break
-        adb("shell", "input", "swipe", "540", "1800", "540", "700", "450");time.sleep(.7)
+        adb("shell", "input", "swipe", "540", "1450", "540", "650", "450");time.sleep(.7)
     tap(nodes, "Kulüp Merkezi")
     await_ui("Kulüp Merkezi", timeout=45)
     capture("revision-club-centre")

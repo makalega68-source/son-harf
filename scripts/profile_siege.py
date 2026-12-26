@@ -1,5 +1,5 @@
 """Compare real Android idle rendering of the previous and current Siege screen."""
-import argparse,json,re,subprocess,time
+import argparse,json,re,subprocess,time,os
 from pathlib import Path
 p=argparse.ArgumentParser();p.add_argument('--baseline');args=p.parse_args()
 def adb(*a,check=True):
@@ -20,10 +20,20 @@ raw=adb('shell','dumpsys','gfxinfo','com.sonharf.game').decode(errors='replace')
 m=re.search(r'Total frames rendered:\s*(\d+)',raw)
 assert m,'Missing Android frame statistics'
 result={'frames_in_six_idle_seconds':int(m.group(1)),'android_api':35}
-# Exercise the same zoom/pan gestures on both renderers, rather than inferring motion
-# performance from idle counts. Percentiles are recorded, not compared as physical FPS.
-adb('shell','input','tap','540','1000');time.sleep(.09)
-adb('shell','input','tap','540','1000');time.sleep(1)
+# Inject a genuine two-pointer MotionEvent stream. Two ordinary taps do not zoom.
+sdk=Path(os.environ['ANDROID_HOME']); build=Path('pinch-tool');build.mkdir(exist_ok=True)
+jar=build/'pinch.jar'
+if not jar.exists():
+    subprocess.run(['javac','-source','8','-target','8','-cp',str(sdk/'platforms/android-36/android.jar'),'-d',str(build),'scripts/SiegePinch.java'],check=True,timeout=45)
+    subprocess.run([str(sdk/'build-tools/36.0.0/d8'),'--min-api','26','--lib',str(sdk/'platforms/android-36/android.jar'),'--output',str(build),str(build/'SiegePinch.class')],check=True,timeout=45)
+    import zipfile
+    with zipfile.ZipFile(jar,'w') as z: z.write(build/'classes.dex','classes.dex')
+adb('push',str(jar),'/data/local/tmp/siege-pinch.jar')
+assert b'PINCH_OK' in adb('shell','env','CLASSPATH=/data/local/tmp/siege-pinch.jar','app_process','/system/bin','SiegePinch')
+time.sleep(2)
+result['two_pointer_zoom_injected']=True
+if not args.baseline:
+    Path('Game-revision-profile-zoom-Android.png').write_bytes(adb('exec-out','screencap','-p'))
 adb('shell','dumpsys','gfxinfo','com.sonharf.game','reset')
 for _ in range(3):
     adb('shell','input','swipe','540','1000','760','1190','260')
@@ -31,6 +41,7 @@ for _ in range(3):
 moving=adb('shell','dumpsys','gfxinfo','com.sonharf.game').decode(errors='replace')
 result['pan_frame_percentiles_ms']={k:int(v) for k,v in re.findall(r'(50th|90th|95th|99th) percentile:\s*(\d+)ms',moving)}
 result['pan_frames_rendered']=int(re.search(r'Total frames rendered:\s*(\d+)',moving).group(1))
+result['motion_sample_valid']=result['pan_frames_rendered']>=5
 result['scope']='Android emulator, identical synthetic scene and six pan gestures; not physical-device FPS'
 raw += '\nPAN GESTURES\n' + moving
 
