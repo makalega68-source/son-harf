@@ -6,3 +6,5 @@
 - Yeni bireysel taht ödülü verilmez. Geçiş sırasında gerçekten kazanılmış süreli bireysel çerçeve/ödül eski bitiş tarihine kadar sürer. Bireysel XP, Eve parçaları, tüm önceki kayıtlar, envanter ve satın alımlar yeniden yazılmaz.
 - RPC: `tahti_club_throne_v1()` yalnız authenticated; iç fonksiyonlar ve tablolar istemciye kapalı. Şampiyonluk yalnız kulüp kimliğinden hesaplanır; client bir sahip veya skor belirleyemez.
 - Mevcut canlı sistem henüz değiştirilmedi: isolated PostgreSQL, Kotlin, Android ve canlı testler ayrı kapılardır. Kullanıcıya ara APK verilmez, Google Play yayınlanmaz.
+
+- Kulüp arması: 36 ücretsiz şekil/renk seçeneği; aktif yarış ve harita güncel armayı, taç geçmişi taçlandırma anındaki armayı gösterir. Arma puana veya ödüllere etki etmez.

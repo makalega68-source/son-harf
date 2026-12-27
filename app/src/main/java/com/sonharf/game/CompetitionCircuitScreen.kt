@@ -590,13 +590,19 @@ internal fun circuitUpper(value:String,language:String)=value.uppercase(if(langu
                 Column(Modifier.weight(1f).aspectRatio(1.2f).clip(RoundedCornerShape(12.dp)).background(CircuitRaised)
                     .border(if(selected==index)2.dp else 1.dp,if(selected==index)CircuitGold else Color(0xFF356173),RoundedCornerShape(12.dp))
                     .clickable{onSelect(index)}.padding(7.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-                    Icon(Icons.Rounded.Castle,null,tint=if(selected==index)CircuitHeading else CircuitPlayer,modifier=Modifier.size(22.dp))
+                    if(parcel?.owner!=null) ClubEmblemBadge(parcel.symbol,parcel.tone,26.dp)
+                    else Icon(Icons.Rounded.Castle,null,tint=if(selected==index)CircuitHeading else CircuitPlayer,modifier=Modifier.size(22.dp))
                     Text(parcel?.name?.ifBlank{sh("Tarafsız","Neutral")}?:"…",color=CircuitText,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                     Text("${index+1}",color=CircuitHeading,fontSize=10.sp)
                 }
             }
         }
-        map?.standings?.take(3)?.forEachIndexed{i,c->Text("${i+1}. ${c.name}  ·  ${c.trophies} 🏆",color=CircuitText,fontSize=12.sp)}
+        map?.standings?.take(3)?.forEachIndexed{i,c->
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                ClubEmblemBadge(c.symbol,c.tone,24.dp)
+                Text("${i+1}. ${c.name}  ·  ${c.trophies} 🏆",color=CircuitText,fontSize=12.sp)
+            }
+        }
         Text(sh("Galibiyet 3 kupa · Diğer sonuçlar 1 kupa. Aynı rakiple haftada bir ödüllü savaş. Her takımdan 5 farklı oyuncu geçerli kelime göndermeli. Taht için galibiyet, sonra bölge sayısı belirleyici.","Win: 3 trophies · Other results: 1. One rewarded war per rival each week. Five distinct players per side must submit valid words. The crown uses wins, then territories."),color=CircuitMuted,fontSize=10.sp,lineHeight=15.sp)
     }
 }

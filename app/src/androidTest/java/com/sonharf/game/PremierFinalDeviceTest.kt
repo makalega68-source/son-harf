@@ -50,8 +50,7 @@ class PremierFinalDeviceTest {
     }
 
     private fun touch(label: String) {
-        // A letter can also appear in the prompt rack. Select the lowest matching
-        // enabled node (the actual keyboard), then exercise a physical touch.
+        // Keys have a distinct accessible label; exercise a physical touch.
         val end=SystemClock.elapsedRealtime()+2_000L
         var candidate: AccessibilityNodeInfo? = null
         do {
@@ -62,7 +61,7 @@ class PremierFinalDeviceTest {
         } while(SystemClock.elapsedRealtime()<end)
         val node=requireNotNull(candidate) { "Missing enabled key '$label': "+nodes().filter{matches(it,label)}.map{ "enabled=${it.isEnabled}, clickable=${it.isClickable}, actions=${it.actionList}" } }
         val bounds = Rect().also(node::getBoundsInScreen)
-        android.util.Log.i("PremierFinalQA","Touch $label, clickable=${node.isClickable}, actions=${node.actionList}, bounds=$bounds")
+        println("PremierFinalQA touch $label, clickable=${node.isClickable}, actions=${node.actionList}, bounds=$bounds")
         assertTrue("Touch target outside screen: $label", bounds.width()>0 && bounds.height()>0)
         val start = SystemClock.uptimeMillis()
         val x=bounds.exactCenterX(); val y=bounds.exactCenterY()
@@ -118,11 +117,11 @@ class PremierFinalDeviceTest {
             assertFalse(nodes().any { matches(it,"GÖNDER") && it.isClickable && it.isEnabled })
             hidden();capture("prep-$theme")
             await("HER İKİ OYUNCU AYNI ANDA",12_000L)
-            capture("live-$theme")
             "MASA".forEachIndexed { i,ch ->
-                touch(ch.toString())
-                if(i>0) await("MASA".take(i+1),1_500L)
+                touch("Harf $ch")
+                await("Kelimen: "+"MASA".take(i+1),1_500L)
             }
+            capture("live-$theme")
             touch("GÖNDER")
             await("Kelimen güvenle kilitlendi",4_000L)
             assertFalse(nodes().any { matches(it,"GÖNDER") && it.isClickable && it.isEnabled })

@@ -3310,7 +3310,7 @@ private fun PremierKeyboard(language: String, value: String, required: String, e
                             .semantics {
                                 stateDescription = pt(language, "Sıradaki harf", "Next letter")
                             } else Modifier
-                        PremierKey(key, enabled && value.length < 30, Modifier.weight(1f).then(guide), keyHeight = keyHeight) {
+                        PremierKey(key, enabled && value.length < 30, Modifier.weight(1f).then(guide), keyHeight = keyHeight, keyDescription = pt(language, "Harf $key", "Letter $key")) {
                             SonHarfSoundFx.typingClick()
                             onInput((value + key).take(30))
                         }
@@ -3394,10 +3394,10 @@ private fun PremierBackspaceKey(enabled: Boolean, modifier: Modifier, keyHeight:
 }
 
 @Composable
-private fun PremierKey(label: String, enabled: Boolean, modifier: Modifier, keyHeight: Dp, alt: Boolean = false, action: Boolean = false, onClick: () -> Unit) {
+private fun PremierKey(label: String, enabled: Boolean, modifier: Modifier, keyHeight: Dp, alt: Boolean = false, action: Boolean = false, keyDescription: String = label, onClick: () -> Unit) {
     val palette = SonHarfCosmetics.keyboardPalette
     val kind = when { action -> KeyKind.ACTION; alt -> KeyKind.ALT; else -> KeyKind.LETTER }
-    SkinKey(kind, enabled, 6.dp, modifier.height(keyHeight), onClick, accessibilityLabel = label) {
+    SkinKey(kind, enabled, 6.dp, modifier.height(keyHeight), onClick, accessibilityLabel = keyDescription) {
         Text(label, color = palette.labelColor(kind, enabled), fontSize = if (label.length > 5) 11.sp else 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
@@ -3657,6 +3657,7 @@ internal fun PremierSimultaneousFinal(
                 clock==null -> pt(language,"Sunucuya bağlanıyor…","Connecting to server…")
                 preparing -> pt(language,"FİNALE HAZIRLAN","GET READY")
                 play<=0L -> pt(language,"SONUÇ HESAPLANIYOR","RESOLVING RESULT")
+                prompt==null -> pt(language,"Ortak harf bekleniyor…","Waiting for shared letter…")
                 else -> pt(language,"HER İKİ OYUNCU AYNI ANDA","BOTH PLAYERS AT ONCE")
             },color=PremierBoard.Muted,fontSize=13.sp,fontWeight=FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
@@ -3678,7 +3679,9 @@ internal fun PremierSimultaneousFinal(
             Spacer(Modifier.weight(1f))
             Surface(shape=RoundedCornerShape(16.dp),color=PremierBoard.Card,border=BorderStroke(1.dp,PremierBoard.CardBorder)) {
                 Column(Modifier.fillMaxWidth().padding(10.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                    if(input.isNotEmpty()) DuelLetterRack(input,Modifier.fillMaxWidth().height(36.dp),preferred=34.dp,typing=true)
+                    if(input.isNotEmpty()) Box(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = pt(language,"Kelimen: $input","Your word: $input") }) {
+                        DuelLetterRack(input,Modifier.fillMaxWidth().height(36.dp),preferred=34.dp,typing=true)
+                    }
                     else Text(if(locked) pt(language,"GÖNDERİLDİ","SUBMITTED") else pt(language,"KELİMENİ YAZ","TYPE YOUR WORD"),
                         color=PremierBoard.Ink,fontWeight=FontWeight.Bold)
                     Text(feedback.ifBlank { if(locked) pt(language,"Sürenin tamamlanması bekleniyor","Waiting for the shared deadline") else " " },

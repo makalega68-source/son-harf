@@ -43,8 +43,8 @@ import kotlinx.serialization.json.put
     @SerialName("created_at") val createdAt: String? = null,
     val streak: Int = 0, val accepted: Boolean? = null,
 )
-@Serializable internal data class CircuitRegion(val region: Int, val owner: String? = null, val name: String = "")
-@Serializable internal data class CircuitClubStanding(val id: String, val name: String, val trophies: Int)
+@Serializable internal data class CircuitRegion(val region: Int, val owner: String? = null, val name: String = "", val symbol: String = "shield", val tone: String = "gold")
+@Serializable internal data class CircuitClubStanding(val id: String, val name: String, val trophies: Int, val symbol: String = "shield", val tone: String = "gold")
 @Serializable internal data class CircuitWarMap(
     val week: String, @SerialName("resets_at") val resetsAt: String,
     val regions: List<CircuitRegion> = emptyList(), val standings: List<CircuitClubStanding> = emptyList(),
@@ -53,15 +53,18 @@ import kotlinx.serialization.json.put
 @Serializable internal data class ClubThroneStanding(
     @SerialName("club_id") val clubId: String, val name: String, val tag: String = "",
     val wins: Int = 0, val regions: Int = 0, val rank: Long = 0,
+    val symbol: String = "shield", val tone: String = "gold",
 )
 @Serializable internal data class ClubThroneOwner(
     @SerialName("club_id") val clubId: String, val name: String, val tag: String = "",
     val wins: Int = 0, val regions: Int = 0, @SerialName("war_week") val warWeek: String = "",
+    val symbol: String = "shield", val tone: String = "gold",
 )
 @Serializable internal data class ClubThroneHistory(
     @SerialName("war_week") val warWeek: String, @SerialName("club_id") val clubId: String? = null,
     @SerialName("club_name") val clubName: String = "", @SerialName("club_tag") val clubTag: String = "",
     val wins: Int = 0, val regions: Int = 0, val outcome: String = "",
+    val symbol: String = "shield", val tone: String = "gold",
 )
 @Serializable internal data class ClubThroneState(
     val week: String, @SerialName("starts_week") val startsWeek: String,

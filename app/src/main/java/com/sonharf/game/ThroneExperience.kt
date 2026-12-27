@@ -179,7 +179,7 @@ internal fun throneMissionText(m:ThroneMission)=when(m.id){
 @Composable internal fun ClubThroneCard(state: ClubThroneState?, failed: Boolean, now: Long, onWars: () -> Unit) {
  GameEventStage {
   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-   Icon(Icons.Rounded.Shield,null,tint=EventGold,modifier=Modifier.size(38.dp))
+   state?.owner?.let { ClubEmblemBadge(it.symbol,it.tone,48.dp) } ?: Icon(Icons.Rounded.Shield,null,tint=EventGold,modifier=Modifier.size(38.dp))
    Column(Modifier.weight(1f)) {
     Text(sh("KULÜP TAHTI","CLUB THRONE"),color=EventGold,fontSize=12.sp,fontWeight=FontWeight.Black)
     Text(when {
@@ -202,6 +202,8 @@ internal fun throneMissionText(m:ThroneMission)=when(m.id){
    state.standings.take(10).forEach { club ->
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if(club.clubId==state.myClubId)EventGold.copy(.2f)else Color.White.copy(.06f)).padding(8.dp),verticalAlignment=Alignment.CenterVertically) {
      Text("${club.rank}",color=EventGold,fontWeight=FontWeight.Black,modifier=Modifier.width(28.dp))
+     ClubEmblemBadge(club.symbol,club.tone,26.dp)
+     Spacer(Modifier.width(8.dp))
      Column(Modifier.weight(1f)) {
       Text(club.name,color=Color.White,fontWeight=FontWeight.Bold,fontSize=13.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
       Text(club.tag,color=Color.White.copy(.7f),fontSize=10.sp)
@@ -212,11 +214,14 @@ internal fun throneMissionText(m:ThroneMission)=when(m.id){
    if(state.history.isNotEmpty()) {
     Text(sh("TAHT GEÇMİŞİ","CROWN HISTORY"),color=EventGold,fontSize=12.sp,fontWeight=FontWeight.Black)
     state.history.take(4).forEach { old ->
+     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+     if(old.outcome=="crowned") ClubEmblemBadge(old.symbol,old.tone,22.dp)
      Text("${old.warWeek}  ·  "+when(old.outcome) {
       "crowned" -> old.clubName
       "contested" -> sh("Eşitlik","Tie")
       else -> sh("Savaş yok","No wars")
      },color=Color.White.copy(.8f),fontSize=11.sp)
+     }
     }
    }
   }
