@@ -73,7 +73,12 @@ begin
  if v_uid is null then raise exception 'unauthorized'; end if;
  if p_score is null or p_words is null or p_tasks is null or p_score<0 or p_score>v_secs/60*6000
  or p_words<0 or p_words>v_secs/60*100 or p_tasks<0 or p_tasks>v_max_tasks
- or p_tasks>p_words*3 or (p_words=0 and p_score<>0) then raise exception 'implausible_score'; end if;
+ or p_tasks>p_words*3 then raise exception 'implausible_score'; end if;
+ -- Legacy daily clients do not send their words. Bound the score by the legal
+ -- 3–7 letter range and exact maximum combo increments, without changing the API.
+ if p_score < p_words*30+p_tasks*50
+ or p_score > p_words*70+p_tasks*50+private.atelier_combo_ceiling_v1(p_words)
+ then raise exception 'implausible_score'; end if;
  select * into v_run from public.atelier_daily_runs
  where user_id=v_uid and language=v_lang and duration_seconds=v_secs and day in(v_day,v_day-1)
  and finished_at is null and started_at>now()-interval '15 minutes'

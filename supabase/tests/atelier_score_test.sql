@@ -22,6 +22,12 @@ BEGIN
  EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'implausible_score' THEN RAISE; END IF; END;
  BEGIN PERFORM public.finish_atelier_daily_v2('tr',60,1000,1,4); RAISE EXCEPTION 'impossible task count tolerated';
  EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'implausible_score' THEN RAISE; END IF; END;
+ BEGIN PERFORM public.finish_atelier_daily_v2('tr',60,1000,1,0); RAISE EXCEPTION 'inflated daily word score tolerated';
+ EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'implausible_score' THEN RAISE; END IF; END;
+ BEGIN PERFORM public.finish_atelier_daily_v2('tr',60,10,1,0); RAISE EXCEPTION 'daily score below base tolerated';
+ EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'implausible_score' THEN RAISE; END IF; END;
+ BEGIN PERFORM public.finish_atelier_daily_v2('tr',60,151,2,0); RAISE EXCEPTION 'daily combo over ceiling tolerated';
+ EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'implausible_score' THEN RAISE; END IF; END;
  result:=public.finish_atelier_daily_v2('tr',60,150,2,1);
  IF (result->>'score')::int<>150 THEN RAISE EXCEPTION 'legacy valid score rejected'; END IF;
 END $test$;
