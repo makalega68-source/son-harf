@@ -22,18 +22,21 @@ internal fun siegeRecordSummary(games: List<WordSiegeGameDto>, me: String?): Sie
 
 @Composable
 internal fun ProfileRecordsSection(backend: OnlineGameBackend, onRivals: () -> Unit) {
-    var records by remember { mutableStateOf<PersonalRecordsDto?>(null) }
-    var siege by remember { mutableStateOf<SiegeRecordSummary?>(null) }
-    var failed by remember { mutableStateOf(false) }
-    var retry by remember { mutableIntStateOf(0) }
-    LaunchedEffect(retry) {
+    val user = backend.currentUserId()
+    var records by remember(user) { mutableStateOf<PersonalRecordsDto?>(null) }
+    var siege by remember(user) { mutableStateOf<SiegeRecordSummary?>(null) }
+    var failed by remember(user) { mutableStateOf(false) }
+    var retry by remember(user) { mutableIntStateOf(0) }
+    LaunchedEffect(user, retry) {
+        if (user == null) return@LaunchedEffect
         coroutineScope {
             val personal = async { gameRequestResult { backend.getPersonalRecords() } }
             val classic = async { gameRequestResult { backend.getWordSiegeGameSummaries("classic", finishedLimit = 1000) } }
             val fast = async { gameRequestResult { backend.getWordSiegeGameSummaries("series", finishedLimit = 1000) } }
             val a = personal.await(); val b = classic.await(); val c = fast.await()
+            if (backend.currentUserId() != user) return@coroutineScope
             records = a.getOrNull()
-            siege = if (b.isSuccess && c.isSuccess) siegeRecordSummary(b.getOrThrow() + c.getOrThrow(), backend.currentUserId()) else null
+            siege = if (b.isSuccess && c.isSuccess) siegeRecordSummary(b.getOrThrow() + c.getOrThrow(), user) else null
             failed = a.isFailure || b.isFailure || c.isFailure
         }
     }
@@ -53,7 +56,8 @@ internal fun ProfileRecordsSection(backend: OnlineGameBackend, onRivals: () -> U
             RecordRow(sh("Bitişte elde tutulan toplam küp", "Total cubes held at finish"), "${s.finalCubes}")
         }
         if (failed) TextButton(onClick = { retry++ }) { Text(sh("İstatistikler eksik · Yenile", "Incomplete statistics · Retry"), color = Hf.Red) }
-        if (records == null && siege == null && !failed) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Hf.Green)
+        if (user != null && records == null && siege == null && !failed) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Hf.Green)
+        if (user != null) WeeklyPerformanceSection(backend, user)
         TextButton(onClick = onRivals) { Text(sh("RAKİP GEÇMİŞİ", "RIVAL HISTORY"), color = Hf.Green) }
     }
 }
