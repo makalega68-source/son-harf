@@ -11,7 +11,12 @@ class DeviceFeedbackBatchContractTest {
         // Without the permission every vibration call failed silently.
         assertTrue(repoFile("app/src/main/AndroidManifest.xml").contains("android.permission.VIBRATE"))
         val fx = repoFile("app/src/main/java/com/sonharf/game/SonHarfSoundFx.kt")
-        assertTrue(fx.contains("if (!SonHarfPreferences.vibrationEnabled(context)) return"))
+        assertTrue(fx.contains("if (!gate.allowsHaptic(SonHarfPreferences.vibrationEnabled(context))) return"))
+        val gate = AudioCueGate().apply { soundEnabled = false }
+        assertTrue(gate.allowsHaptic(true))
+        assertFalse(gate.allowsHaptic(false))
+        gate.foreground = false
+        assertFalse(gate.allowsHaptic(true))
         assertTrue(fx.substringAfter("fun typingClick()").substringBefore("fun scoreTick()").contains("buzz("))
         assertTrue(fx.contains("fun wrongWord() { buzz("))
     }

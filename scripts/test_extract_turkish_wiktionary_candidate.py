@@ -14,6 +14,14 @@ class ExtractCandidateTest(unittest.TestCase):
         self.assertIsNotNone(independent(self.entry(senses=[{"form_of": [{"word":"other"}]},
             {"glosses": ["Independent noun sense"]}]))[0])
 
+    def test_unstructured_form_gloss_is_not_a_headword(self):
+        inflection = {"glosses": ["örnek sözünün açıklaması", "bakmak sözcüğünün ikinci çoğul şahıs şimdiki zaman çekimi."]}
+        self.assertIsNone(independent(self.entry(word="bakıyorsunuz", pos="verb", senses=[inflection]))[0])
+        self.assertIsNotNone(independent(self.entry(senses=[inflection,
+            {"glosses": ["Bağımsız örnek anlam"]}]))[0])
+        self.assertIsNotNone(independent(self.entry(senses=[
+            {"glosses": ["Yer çekimi ile ilgili bilimsel bir terim"]}]))[0])
+
     def test_invalid_entries_are_rejected(self):
         for changes in [{"lang_code":"en"}, {"pos":"abbrev"}, {"word":"iki kelime"},
             {"tags":["obsolete"]}, {"senses":[{"tags":["form-of"],"glosses":["form"]}]},

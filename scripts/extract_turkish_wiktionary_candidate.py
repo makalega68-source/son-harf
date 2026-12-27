@@ -7,6 +7,7 @@ import argparse
 import collections
 import hashlib
 import json
+import re
 import gzip
 from pathlib import Path
 from urllib.parse import quote
@@ -32,6 +33,20 @@ vakit yağmur yaz yıldız yol yurt yüz zeytin zihin""".split()
 # forms. They are not automatically excluded when a genuine lexical homonym exists.
 REVIEW_WORDS = set("ankara istanbul izmir erzurum ahmet mehmet fatma mustafa zeynep evimde kalemlerimizden gideceğim yapıyordunuz geliyorum kitabımı şehirlerimiz masamızda ağaçlardan bakıyorsunuz oynuyorsun koşuyordum".split())
 
+# Turkish Wiktionary also describes inflected forms in free-text glosses
+# (e.g. "… sözcüğünün … tekil şahıs … çekimi") without machine-readable form_of.
+# Require both a referring expression and an explicit grammatical-form ending,
+# rather than excluding every definition containing "çekim".
+FORM_GLOSS = re.compile(
+    r"\b(?:sözcüğünün|kelimesinin|fiilinin|eyleminin|adının|isminin)\b.{0,220}"
+    r"\b(?:çekimi|çekimlenmiş biçimi|çekimli biçimi|çekimlenmiş hali|çekimlenmiş hâli|"
+    r"çoğulu|çoğul biçimi|çoğul hali|çoğul hâli)\s*[.!]?\s*$",
+    re.IGNORECASE,
+)
+
+def is_form_gloss(gloss):
+    return bool(FORM_GLOSS.search(gloss.strip()))
+
 def independent(entry):
     if entry.get("lang_code") != "tr":
         return None, "language"
@@ -50,7 +65,10 @@ def independent(entry):
             continue
         if sense.get("form_of") or sense.get("alt_of") or set(sense.get("tags", [])) & EXCLUDED_TAGS:
             continue
-        if any(isinstance(gloss, str) and gloss.strip() for gloss in sense.get("glosses", [])):
+        glosses = [gloss for gloss in sense.get("glosses", []) if isinstance(gloss, str) and gloss.strip()]
+        # Wiktextract may include multiple ancestor glosses. A form-defining
+        # gloss in the same sense invalidates that sense, not other senses.
+        if glosses and not any(is_form_gloss(gloss) for gloss in glosses):
             return (word, raw), "accepted"
     return None, "no-independent-sense"
 
@@ -81,6 +99,7 @@ def main():
                     review_rows[check_word].append({"raw": entry["word"], "pos": entry.get("pos"),
                          "decision": reason, "entry_tags": entry.get("tags", []),
                          "sense_tags": [sense.get("tags", []) for sense in entry.get("senses", []) if isinstance(sense, dict)],
+                         "glosses": [gloss[:240] for sense in entry.get("senses", []) if isinstance(sense, dict) for gloss in sense.get("glosses", []) if isinstance(gloss, str)][:4],
                          "source_page": "https://tr.wiktionary.org/wiki/" + quote(entry["word"], safe="")})
             if value is not None:
                 word, raw = value
@@ -108,6 +127,9 @@ def main():
     (args.output / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
     (args.output / "lexical-review.json").write_text(json.dumps(review_rows, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2))
+    # Only print unresolved review hits, with their attributed source URLs.
+    for word in report["manual_review_hits"]:
+        print(json.dumps({"unresolved_review": word, "entries": review_rows[word][:3]}, ensure_ascii=False))
 
 if __name__ == "__main__":
     main()
