@@ -2925,6 +2925,18 @@ internal fun DuelLetterRack(
     typing: Boolean = false,
     transfer: DuelTransfer? = null,
 ) {
+    // Track typing before the early return and outside the row layout: when a long
+    // word wraps, Compose can recreate its rows. Only a genuinely appended glyph
+    // should pop; neither backspace nor a change in row count is a new keystroke.
+    val previousTyped = remember(typing) { arrayOf("") }
+    val poppedIndex = remember(typing, word) {
+        if (typing) duelTypedAppendIndex(previousTyped[0], word) else null
+    }
+    SideEffect { previousTyped[0] = if (typing) word else "" }
+    val pop = remember(typing, word) { Animatable(if (poppedIndex != null) 0f else 1f) }
+    LaunchedEffect(pop) {
+        if (poppedIndex != null) pop.animateTo(1f, spring(dampingRatio = .68f, stiffness = 540f))
+    }
     if (word.isEmpty()) return
     val rise = remember(if (typing) null else word) { Animatable(if (typing || transfer!=null) 1f else 0f) }
     // Keep long words readable immediately. This visual cap never delays input or alters bot turns.
@@ -2953,17 +2965,15 @@ internal fun DuelLetterRack(
                         val linked = index < prefix || index >= word.length - suffix
                         val launchPoint = if (transfer != null && suffix > 0 && index == word.length - suffix)
                             transfer.source(suffix, gapPx) else Modifier
-                        val pop = if (typing) remember(index, word[index]) {
-                            Animatable(if (index == word.lastIndex) 0f else 1f)
-                        } else null
-                        if (pop != null) LaunchedEffect(pop) { pop.animateTo(1f, spring(dampingRatio = .68f, stiffness = 540f)) }
                         DuelDie(
                             text = word[index].toString(), face = PremierBoard.Tile,
                             ink = if (linked) PremierBoard.OnGold else PremierBoard.TileInk,
                             gold = linked,
                             fontRatio = if (tile < 24.dp) .72f else .64f,
                             modifier = Modifier.size(tile).then(launchPoint).graphicsLayer {
-                                val progress = pop?.value ?: FastOutSlowInEasing.transform(
+                                val progress = if (typing) {
+                                    if (index == poppedIndex) pop.value else 1f
+                                } else FastOutSlowInEasing.transform(
                                     ((rise.value * total - index * stagger) /
                                         PREMIER_WORD_TILE_DROP_MS).coerceIn(0f, 1f))
                                 val distance = 1f - progress

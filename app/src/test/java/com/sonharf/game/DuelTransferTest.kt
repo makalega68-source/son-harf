@@ -22,6 +22,18 @@ class DuelTransferTest {
         assertEquals(3,matchingLink("LEM","LEMUR"))
     }
 
+    @Test fun typingPopOnlyFollowsAnAppendedLetterEvenWhenTheRackWraps() {
+        assertEquals(0, duelTypedAppendIndex("", "M"))
+        assertEquals(1, duelTypedAppendIndex("M", "MA"))
+        assertEquals(2, duelTypedAppendIndex("MA", "MAA"))
+        assertEquals(15, duelTypedAppendIndex("A".repeat(15), "A".repeat(16)))
+        assertNull(duelTypedAppendIndex("MAA", "MA"))
+        assertNull(duelTypedAppendIndex("MASA", "MASA"))
+        assertNull(duelTypedAppendIndex("MASA", "MAYA"))
+        assertNull(duelTypedAppendIndex("MA", "MASA"))
+        assertNull(duelTypedAppendIndex("MASA", ""))
+    }
+
     @Test fun aHandoffNeedsExactlyOneNewWordAndTwoMatchingStreams() {
         assertFalse(canTransferLetters(0,0,0,0))
         assertFalse(canTransferLetters(3,3,3,3))

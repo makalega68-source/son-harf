@@ -54,6 +54,13 @@ internal fun DuelReview(expert: Boolean, compact: Boolean = false, critical: Boo
         currentPlayerId=if (mine) me else null, botTurn=!mine, isBot=true, botName="Selin",
         gameMode=if (expert) "expert" else "normal",
     )
+    // Only synthetic debug data. A software-rendered mascot can prevent the Android
+    // accessibility service from returning an idle hierarchy. Record the fixture's
+    // actual input and result so physical taps still have strict assertions.
+    LaunchedEffect(input, n, mine, feedback) {
+        android.util.Log.i("DuelReviewQA",
+            "count=$n input=$input required=${premierRequiredToken(room, history)} mine=$mine score=${room.hostScore}")
+    }
     // Hold the opponent's turn long enough to test that the keyboard stays locked.
     LaunchedEffect(n) {
         if (n == 2 && !expert) {

@@ -114,3 +114,7 @@ internal class DuelFlightPose {
 
 internal fun canTransferLetters(previousCount: Int, accepted: Int, received: Int, roundCount: Int): Boolean =
     roundCount > 0 && accepted == previousCount + 1 && accepted == received
+
+/** A pop belongs to a real appended keystroke, not a reflow, delete or replaced word. */
+internal fun duelTypedAppendIndex(previous: String, current: String): Int? =
+    if (current.length == previous.length + 1 && current.startsWith(previous)) current.lastIndex else null

@@ -274,8 +274,49 @@ def verify_duel():
     except AssertionError as exc:
         if not exc.args or not isinstance(exc.args[0], tuple) or exc.args[0][-1] != []:
             raise
-        print("No hierarchy from UiAutomator, relaunching the debug duel once", flush=True)
-        play_duel()
+        print("No hierarchy from UiAutomator; verifying physical taps against debug fixture state", flush=True)
+        verify_duel_without_hierarchy()
+
+
+def verify_duel_without_hierarchy():
+    # The existing screenshot proves the production keyboard is visible even when the
+    # emulator's accessibility bridge is empty. Only use these physical coordinates
+    # on the known 1080x2400 QA fixture; never skip an input or a state assertion.
+    open_stage("arena")
+    pid = adb("shell", "pidof", "com.sonharf.game").decode().strip()
+    assert pid.isdigit(), pid
+
+    def state(count, typed, required, mine, score, timeout=20):
+        expected = f"count={count} input={typed} required={required} mine={str(mine).lower()} score={score}"
+        end = time.monotonic() + timeout
+        last = ""
+        while time.monotonic() < end:
+            log = adb("logcat", "-d", "--pid=" + pid, "-s", "DuelReviewQA:I").decode(errors="replace")
+            lines = [line for line in log.splitlines() if "count=" in line]
+            last = lines[-1].split("count=", 1)[-1] if lines else ""
+            if last and "count=" + last == expected:
+                return
+            time.sleep(.3)
+        raise AssertionError(("Duel state did not match after a physical tap", expected, last))
+
+    state(1, "", "M", True, 0)
+    frame = adb("exec-out", "screencap", "-p")
+    width, height, _, _ = rgb_rows(frame)
+    assert (width, height) == (1080, 2400), (width, height)
+    Path("Game-revision-son-harf-Android.png").write_bytes(frame)
+    typed = ""
+    for letter in "MASA":
+        x, y = {"M": (710, 2080), "A": (76, 1955), "S": (168, 1955)}[letter]
+        adb("shell", "input", "tap", str(x), str(y))
+        typed += letter
+        state(1, typed, "M", True, 0)
+    capture("revision-son-harf-typed")
+    adb("shell", "input", "tap", "700", "2200")
+    state(2, "", "A", False, 12)
+    capture("revision-son-harf-transfer")
+    state(3, "", "I", True, 12, timeout=35)
+    capture("revision-son-harf-return")
+    print("PASS: physical keyboard taps, accepted MASA, score, rival turn and ARI return (debug fixture)", flush=True)
 
 
 def play_duel():
