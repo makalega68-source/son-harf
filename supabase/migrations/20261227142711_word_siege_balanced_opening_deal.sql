@@ -1,4 +1,4 @@
--- Candidate: isolated testing only. Existing games keep their stored bags and racks.
+-- Verified in isolated PostgreSQL run 52122494725. Existing games keep their stored bags and racks.
 create or replace function private.word_siege_opening_rack_ok_v1(p_rack text,p_language text)
 returns boolean language sql immutable set search_path='' as $fn$
   select char_length(p_rack)=7 and char_length(p_rack)-char_length(translate(p_rack,

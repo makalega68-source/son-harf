@@ -18,3 +18,7 @@ Existing live code counts five moves per side, which one player can satisfy. The
 ## Verification discipline
 
 All live reward/economy claims need server evidence and idempotency tests. Android acceptance, device performance, final signing identity and source licence clearance are separate release gates. No interim APK is a delivery.
+
+## Siege opening distribution
+
+Android run 52113137154 demonstrated a real all-consonant seven-tile opening in local AI practice. Both practice and new server matches now use the same symmetric opening constraints: 2–5 vowels and at least one ordinary two-letter word pattern. The canonical letter multiset is unchanged; existing stored bags, normal refills, exchanges and player scores are untouched. Isolated PostgreSQL run 52122494725 passed 2,000 deals and a deliberately forced bounded fallback. Deployed migration 20261227142711 was verified with 100 live newly generated bags per language (200/200 valid, 98 tiles each, no player records written). Kotlin and Android verification remain separate gates.
