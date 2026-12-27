@@ -2,7 +2,7 @@ name: Atelier Score Bounds Acceptance
 on:
   push:
     branches: [codex/kelime-tahti-stabilization, claude/mascot-animations-behavior-31rof9]
-    paths: ['supabase/migrations/20261227190000_atelier_transcript_score_bounds.sql','supabase/tests/atelier_score_*','.github/workflows/atelier-score-bounds.yml']
+    paths: ['supabase/migrations/20261227190000_atelier_transcript_score_bounds.sql','supabase/migrations/20261228015000_atelier_personal_weekly_v1.sql','supabase/tests/atelier_score_*','.github/workflows/atelier-score-bounds.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,5 +23,5 @@ jobs:
         env:
           CONTAINER_ID: ${{ job.services.postgres.id }}
         run: |
-          cat supabase/tests/atelier_score_fixture.sql supabase/migrations/20261227190000_atelier_transcript_score_bounds.sql supabase/tests/atelier_score_test.sql > /tmp/atelier.sql
+          cat supabase/tests/atelier_score_fixture.sql supabase/migrations/20261227190000_atelier_transcript_score_bounds.sql supabase/tests/atelier_score_test.sql supabase/migrations/20261228015000_atelier_personal_weekly_v1.sql supabase/tests/atelier_score_personal_report.sql > /tmp/atelier.sql
           docker exec -i "$CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d atelier < /tmp/atelier.sql

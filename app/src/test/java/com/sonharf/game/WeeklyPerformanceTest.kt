@@ -31,4 +31,9 @@ class WeeklyPerformanceTest {
         assertTrue(weeklyModeReport(listOf(row("1", null)), "me", now, false).incomplete)
         assertTrue(weeklyModeReport(emptyList(), "me", now, true).incomplete)
     }
+    @Test fun winRateChangeRequiresCompleteNonEmptyPeriods() {
+        assertEquals(25,weeklyRateChange(WeeklyModeReport(WeeklyPeriod(4,3),WeeklyPeriod(2,1),false)))
+        assertNull(weeklyRateChange(WeeklyModeReport(WeeklyPeriod(4,3),WeeklyPeriod(0,0),false)))
+        assertNull(weeklyRateChange(WeeklyModeReport(WeeklyPeriod(4,3),WeeklyPeriod(2,1),true)))
+    }
 }

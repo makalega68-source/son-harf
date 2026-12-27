@@ -10,6 +10,9 @@ import androidx.compose.ui.unit.sp
 import com.sonharf.game.data.OnlineGameBackend
 import com.sonharf.game.data.SupabaseProvider
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.coroutines.async
@@ -55,6 +58,20 @@ internal fun weeklyModeReport(rows: List<WeeklyMatchRow>, user: String, now: Ins
     return WeeklyModeReport(current, previous, incomplete)
 }
 
+@Serializable internal data class AtelierReportPeriod(val runs:Int=0,val words:Int=0,@SerialName("best_score") val bestScore:Int=0,@SerialName("avg_score") val averageScore:Int=0)
+@Serializable internal data class AtelierDurationReport(val seconds:Int,val current:AtelierReportPeriod,val previous:AtelierReportPeriod)
+@Serializable internal data class AtelierPersonalReport(val modes:List<AtelierDurationReport> = emptyList())
+
+private suspend fun fetchAtelierPersonalReport(language:String):AtelierPersonalReport =
+    SupabaseProvider.client.postgrest.rpc("atelier_personal_weekly_v1",buildJsonObject { put("p_language",language) }).decodeAs<AtelierPersonalReport>()
+
+internal fun weeklyRateChange(report:WeeklyModeReport):Int? {
+    if(report.incomplete)return null
+    val current=report.current.winRate ?: return null
+    val previous=report.previous.winRate ?: return null
+    return current-previous
+}
+
 /** Only five small result columns; owner filters complement the existing participant RLS. */
 private suspend fun fetchWeeklyRows(user: String, now: Instant, siege: Boolean): List<WeeklyMatchRow> {
     val first = if (siege) "player_one_id" else "host_id"
@@ -77,13 +94,17 @@ private suspend fun fetchWeeklyRows(user: String, now: Instant, siege: Boolean):
 
 @Composable
 internal fun WeeklyPerformanceSection(backend: OnlineGameBackend, user: String) {
+    val english=SonHarfUiState.isEnglish
+    val context=androidx.compose.ui.platform.LocalContext.current
+    val journal=remember(context,user,english){LearningJournal(context,user,english)}
     var expanded by remember(user) { mutableStateOf(false) }
+    var atelier by remember(user,english) { mutableStateOf<AtelierPersonalReport?>(null) }
     var duel by remember(user) { mutableStateOf<WeeklyModeReport?>(null) }
     var siege by remember(user) { mutableStateOf<WeeklyModeReport?>(null) }
     var failed by remember(user) { mutableStateOf(false) }
     var loading by remember(user) { mutableStateOf(false) }
     var retry by remember(user) { mutableIntStateOf(0) }
-    LaunchedEffect(user, expanded, retry) {
+    LaunchedEffect(user, english, expanded, retry) {
         if (!expanded) return@LaunchedEffect
         if (backend.currentUserId() != user) return@LaunchedEffect
         loading = true
@@ -93,11 +114,13 @@ internal fun WeeklyPerformanceSection(backend: OnlineGameBackend, user: String) 
             coroutineScope {
                 val d = async { gameRequestResult { fetchWeeklyRows(user, now, false) } }
                 val s = async { gameRequestResult { fetchWeeklyRows(user, now, true) } }
-                val a = d.await(); val b = s.await()
+                val workshop=if(GameAvailability.wordWorkshop) async { gameRequestResult { fetchAtelierPersonalReport(if(english)"en" else "tr") } } else null
+                val a = d.await(); val b = s.await(); val w=workshop?.await()
                 if (backend.currentUserId() != user) return@coroutineScope
                 duel = a.getOrNull()?.let { weeklyModeReport(it, user, now, it.size >= WEEKLY_ROW_LIMIT) }
                 siege = b.getOrNull()?.let { weeklyModeReport(it, user, now, it.size >= WEEKLY_ROW_LIMIT) }
-                failed = a.isFailure || b.isFailure
+                atelier=w?.getOrNull()
+                failed = a.isFailure || b.isFailure || w?.isFailure==true
             }
         } finally { loading = false }
     }
@@ -112,6 +135,12 @@ internal fun WeeklyPerformanceSection(backend: OnlineGameBackend, user: String) 
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Hf.Green)
         duel?.let { WeeklyModeLine(sh("Son Harf", "Last Letter"), it) }
         siege?.let { WeeklyModeLine(sh("Kelime Kuşatması", "Word Siege"), it) }
+        atelier?.let { WorkshopReportLine(it) }
+        if(GameAvailability.dailyPuzzles){
+            val entries=journal.entries();val due=entries.count{it.due<=studyToday()}
+            Text(sh("Kelime defteri · ${entries.size} kayıt · $due tekrar bekliyor","Word journal · ${entries.size} saved · $due due"),color=LobbyPalette.Ink,fontSize=12.sp)
+            Text(sh("Öğrenme kayıtları bu cihazdan.","Learning records from this device."),color=LobbyPalette.Muted,fontSize=10.sp)
+        }
         if (failed) TextButton(onClick = { retry++ }, enabled = !loading) {
             Text(sh("Rapor eksik · Tekrar dene", "Incomplete report · Retry"), color = Hf.Red)
         }
@@ -126,6 +155,10 @@ private fun WeeklyModeLine(title: String, report: WeeklyModeReport) {
             Text(sh("Kayıtlar eksik; aşağıdaki sayılar en az bu kadardır.", "Incomplete records; counts below are minimums."),
                 color = LobbyPalette.Muted, fontSize = 11.sp)
         }
+        weeklyRateChange(report)?.let { change ->
+            val signed=if(change>0)"+$change" else change.toString()
+            Text(sh("Galibiyet oranı değişimi: $signed yüzde puan","Win-rate change: $signed percentage points"),color=LobbyPalette.Muted,fontSize=11.sp)
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             for ((label, period) in listOf(sh("Son 7 gün", "Last 7 days") to report.current,
                 sh("Önceki 7 gün", "Previous 7 days") to report.previous)) {
@@ -135,6 +168,30 @@ private fun WeeklyModeLine(title: String, report: WeeklyModeReport) {
                         "${period.matches} matches · ${period.wins} wins"), color = LobbyPalette.Ink, fontSize = 12.sp)
                     if (!report.incomplete) Text(period.winRate?.let { sh("%$it", "$it%") } ?: "—",
                         color = Hf.Green, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun WorkshopReportLine(report:AtelierPersonalReport) {
+    Column(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+        Text(sh("Kelime Atölyesi · Resmî günlük yarış","Word Workshop · Official daily races"),color=LobbyPalette.Ink,fontSize=13.sp,fontWeight=FontWeight.Bold)
+        Text(sh("Yalnızca aynı süreli ve seçili dildeki tamamlanmış yarışlar karşılaştırılır.","Only completed races of the same duration in the selected language are compared."),color=LobbyPalette.Muted,fontSize=10.sp)
+        val modes=report.modes.filter{it.current.runs>0 || it.previous.runs>0}
+        if(modes.isEmpty())Text(sh("Son 14 günde kayıtlı yarış yok.","No recorded races in the last 14 days."),color=LobbyPalette.Muted,fontSize=11.sp)
+        modes.forEach { mode->
+            Text(sh("${mode.seconds} saniye","${mode.seconds} seconds"),color=LobbyPalette.Accent,fontSize=12.sp,fontWeight=FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                listOf(sh("Son 7 gün","Last 7 days") to mode.current,sh("Önceki 7 gün","Previous 7 days") to mode.previous).forEach { (label,period)->
+                    Column(Modifier.weight(1f)) {
+                        Text(label,color=LobbyPalette.Muted,fontSize=10.sp)
+                        Text(sh("${period.runs} yarış · ${period.words} kelime","${period.runs} races · ${period.words} words"),color=LobbyPalette.Ink,fontSize=11.sp)
+                        if(period.runs>0) {
+                            Text(sh("Ort. ${period.averageScore} puan","Avg. ${period.averageScore} points"),color=LobbyPalette.Ink,fontSize=11.sp)
+                            Text(sh("Rekor ${period.bestScore}","Best ${period.bestScore}"),color=LobbyPalette.Accent,fontSize=11.sp)
+                        }
+                    }
                 }
             }
         }
