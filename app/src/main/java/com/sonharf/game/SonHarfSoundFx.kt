@@ -13,14 +13,15 @@ import android.os.VibratorManager
  * mistakes. All synthesised from scratch; SoundPool playback only.
  */
 object SonHarfSoundFx {
-    @Volatile private var enabled = true
-    private var pool: SoundPool? = null
+    private val gate = AudioCueGate()
+    @Volatile private var pool: SoundPool? = null
+    private val streams = ArrayDeque<Pair<Long, Int>>()
     private val sounds = java.util.concurrent.ConcurrentHashMap<Int, Int>()
     private val ready = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
     private var lastKeyAt = 0L
     private var appContext: Context? = null
 
-    fun init(context: Context) {
+    @Synchronized fun init(context: Context) {
         release()
         appContext = context.applicationContext
         val attrs = AudioAttributes.Builder()
@@ -58,15 +59,30 @@ object SonHarfSoundFx {
         }
     }
 
-    fun release() {
+    @Synchronized fun release() {
         runCatching { pool?.release() }
         pool = null
+        appContext = null
         sounds.clear()
         ready.clear()
         lastKeyAt = 0L
+        streams.clear()
     }
 
-    fun setEnabled(value: Boolean) { enabled = value }
+    @Synchronized fun setEnabled(value: Boolean) {
+        gate.soundEnabled = value
+        if (!value) stopPlaying()
+    }
+
+    @Synchronized fun setForeground(value: Boolean) {
+        gate.foreground = value
+        if (!value) stopPlaying()
+    }
+
+    private fun stopPlaying() {
+        pool?.let { source -> streams.forEach { (_, stream) -> runCatching { source.stop(stream) } } }
+        streams.clear()
+    }
 
 
     fun tap() = play(R.raw.sfx_ui_tap, .18f)
@@ -115,7 +131,7 @@ object SonHarfSoundFx {
     /** A short vibration for a game cue; follows the Settings switch, independent of sound. */
     private fun buzz(ms: Long, amplitude: Int) {
         val context = appContext ?: return
-        if (!SonHarfPreferences.vibrationEnabled(context)) return
+        if (!gate.allowsHaptic(SonHarfPreferences.vibrationEnabled(context))) return
         runCatching {
             val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 context.getSystemService(VibratorManager::class.java).defaultVibrator
@@ -131,13 +147,13 @@ object SonHarfSoundFx {
         }
     }
 
-    private fun play(resId: Int, volume: Float, rate: Float = 1f) {
-        if (!enabled) return
+    @Synchronized private fun play(resId: Int, volume: Float, rate: Float = 1f) {
+        if (!gate.allowsSound()) return
         val soundPool = pool ?: return
         val soundId = sounds[resId] ?: return
         if (soundId !in ready) return
         runCatching {
-            soundPool.play(
+            val stream = soundPool.play(
                 soundId,
                 volume.coerceIn(0f, 1f),
                 volume.coerceIn(0f, 1f),
@@ -145,6 +161,11 @@ object SonHarfSoundFx {
                 0,
                 rate.coerceIn(.5f, 2f),
             )
+            // Every shipped cue is under half a second. Keep potential live streams
+            // for two seconds so mute/background stops even overlapping feedback.
+            val now = android.os.SystemClock.elapsedRealtime()
+            while (streams.firstOrNull()?.first?.let { now - it > 2_000L } == true) streams.removeFirst()
+            if (stream != 0) streams.addLast(now to stream)
         }
     }
 }

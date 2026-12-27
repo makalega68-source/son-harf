@@ -187,12 +187,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        SonHarfSoundFx.setForeground(true)
         bestEffortStartup("background music") { SonHarfBackgroundMusic.start(this) }
         bestEffortStartup("mascot icon") { MascotLauncherIcon.onAppOpened(this) }
         bestEffortStartup("reminders") { ReminderNotifications.onAppOpened(this) }
     }
 
     override fun onStop() {
+        SonHarfSoundFx.setForeground(false)
         runCatching { SonHarfBackgroundMusic.pause() }
         // Not while rotating or finishing into another screen of ours: only a real trip away.
         if (!isChangingConfigurations) {

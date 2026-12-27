@@ -42,6 +42,7 @@ internal fun MainSettingsScreen(
     var light by remember { mutableStateOf(lightEffectsPreference(context)) }
     var music by remember { mutableStateOf(SonHarfPreferences.musicEnabled(context)) }
     var sound by remember { mutableStateOf(SonHarfPreferences.soundEnabled(context)) }
+    var vibration by remember { mutableStateOf(SonHarfPreferences.vibrationEnabled(context)) }
     var gameInvites by remember { mutableStateOf(SonHarfPreferences.gameInviteNotificationsEnabled(context)) }
     var friendRequests by remember { mutableStateOf(SonHarfPreferences.friendRequestNotificationsEnabled(context)) }
     var systemNotifications by remember { mutableStateOf(SonHarfPreferences.systemNotificationsEnabled(context)) }
@@ -120,6 +121,17 @@ internal fun MainSettingsScreen(
                     sound = it
                     SonHarfPreferences.setSoundEnabled(context, it)
                     if (it) SonHarfSoundFx.tap()
+                }
+                HorizontalDivider(color = MainUi.Border)
+                MainToggleSetting(
+                    icon = Icons.Rounded.Vibration,
+                    title = sh("Titreşim", "Vibration"),
+                    subtitle = sh("Harfler ve oyun hareketleri", "Letter and game haptics"),
+                    checked = vibration,
+                ) {
+                    vibration = it
+                    SonHarfPreferences.setVibrationEnabled(context, it)
+                    if (it) SonHarfPreferences.hapticTap(context)
                 }
             }
         }
