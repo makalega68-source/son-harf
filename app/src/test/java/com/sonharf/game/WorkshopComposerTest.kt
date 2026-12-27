@@ -15,6 +15,16 @@ class WorkshopComposerTest {
   assertEquals("E", workshopRemoveLetter("EE", 0))
   assertEquals(setOf(0), workshopUsedSlots("elemkir", workshopRemoveLetter("EE", 0), "tr"))
  }
+ @Test fun exactDuplicateSlotSurvivesSelectionAndShuffle() {
+  val rack="elemkir"
+  assertEquals(listOf(2), workshopSelectionFor(rack,"E",listOf(2),"tr"))
+  assertEquals(listOf(2,0), workshopSelectionFor(rack,"EE",listOf(2,0),"tr"))
+  assertEquals("EE",workshopSelectionWord(rack,listOf(2,0),"tr"))
+  assertEquals("E",workshopSelectionWord(rack,listOf(0),"tr"))
+  assertEquals(listOf(0),workshopSelectionFor(rack,"E",listOf(0),"tr"))
+  assertEquals(emptyList<Int>(),workshopSelectionFor(rack,"",listOf(2,0),"tr"))
+  assertEquals("İI", workshopSelectionWord("iıabcdef",listOf(0,1),"tr"))
+ }
  @Test fun anySelectedPositionCanBeRemovedWithoutReorderingOthers() {
   assertEquals("KLEM", workshopRemoveLetter("KALEM", 1))
   assertEquals("KALEM", workshopRemoveLetter("KALEM", -1))

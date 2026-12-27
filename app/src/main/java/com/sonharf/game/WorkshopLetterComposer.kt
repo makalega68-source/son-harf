@@ -1,6 +1,9 @@
 package com.sonharf.game
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,7 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Copies are consumed in rack order; removing any position returns exactly one copy. */
+/** Canonical multiset helper retained for word validation and legacy callers. */
 internal fun workshopUsedSlots(letters: String, word: String, language: String): Set<Int> {
     val remaining = CircuitRules.normalize(word, language).groupingBy { it }.eachCount().toMutableMap()
     return buildSet {
@@ -32,25 +35,56 @@ internal fun workshopUsedSlots(letters: String, word: String, language: String):
 internal fun workshopRemoveLetter(word: String, index: Int): String =
     if (index in word.indices) word.removeRange(index, index + 1) else word
 
+/** Each physical tile has its own stable rack index, even when its glyph is duplicated. */
+internal fun workshopSelectionFor(letters: String, word: String, previous: List<Int>, language: String): List<Int> {
+    val rack = CircuitRules.normalize(letters, language)
+    val wanted = CircuitRules.normalize(word, language)
+    val result = mutableListOf<Int>()
+    wanted.forEachIndexed { position, ch ->
+        val preferred = previous.getOrNull(position)
+        val index = preferred?.takeIf { it in rack.indices && it !in result && rack[it] == ch }
+            ?: rack.indices.firstOrNull { it !in result && rack[it] == ch }
+        if (index != null) result.add(index)
+    }
+    return result
+}
+internal fun workshopSelectionWord(letters: String, slots: List<Int>, language: String): String =
+    slots.mapNotNull { letters.getOrNull(it) }.joinToString("").uppercase(
+        if (language == "en") java.util.Locale.ENGLISH else java.util.Locale.forLanguageTag("tr"))
+
 @Composable internal fun WorkshopLetterComposer(letters: String, word: String, language: String,
     enabled: Boolean, onWord: (String) -> Unit, onSubmit: () -> Unit, compact: Boolean = false) {
     var order by remember(letters) { mutableStateOf(letters.indices.toList()) }
     val gap = if (compact) 5.dp else 9.dp
-    val used = workshopUsedSlots(letters, word, language)
+    var selection by remember(letters, language) { mutableStateOf(workshopSelectionFor(letters, word, emptyList(), language)) }
+    var emittedWord by remember(letters, language) { mutableStateOf(word) }
+    // Reset/reconcile only when the parent changes the word (e.g. after a successful submit).
+    // Internal taps preserve the exact physical copy, independent of shuffle order.
+    val visibleSelection = if (word == emittedWord) selection else workshopSelectionFor(letters, word, selection, language)
+    val visibleWord = workshopSelectionWord(letters, visibleSelection, language)
+    val used = visibleSelection.toSet()
+    SideEffect {
+        if (word != emittedWord) { selection = visibleSelection; emittedWord = word }
+    }
+    fun update(next: List<Int>) {
+        selection = next
+        emittedWord = workshopSelectionWord(letters, next, language)
+        onWord(emittedWord)
+    }
     Surface(color = CircuitSurface, shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
         border = BorderStroke(1.dp, CircuitGold.copy(alpha = .35f))) {
         Column(Modifier.fillMaxWidth().padding(horizontal=13.dp, vertical=gap), verticalArrangement = Arrangement.spacedBy(gap)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(word.ifBlank { sh("KELİMENİ KUR", "BUILD YOUR WORD") }, color = CircuitHeading,
+            Text(visibleWord.ifBlank { sh("KELİMENİ KUR", "BUILD YOUR WORD") }, color = CircuitHeading,
                 fontWeight = FontWeight.Black, fontSize = 16.sp, modifier = Modifier.weight(1f), maxLines = 1)
-            Text(if (word.length >= 3) sh("Olası +${word.length*10}", "Up to +${word.length*10}") else sh("En az 3 harf", "3+ letters"),
+            Text(if (visibleWord.length >= 3) sh("Olası +${visibleWord.length*10}", "Up to +${visibleWord.length*10}") else sh("En az 3 harf", "3+ letters"),
                 fontSize = 12.sp, fontWeight = FontWeight.Bold, color = CircuitPlayer)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 repeat(7) { index ->
-                    val glyph = word.getOrNull(index)?.toString().orEmpty()
+                    val glyph = visibleWord.getOrNull(index)?.toString().orEmpty()
                     Box(Modifier.weight(1f).heightIn(max = if (compact) 42.dp else 56.dp).aspectRatio(1f).clickable(enabled = enabled && glyph.isNotEmpty()) {
-                        onWord(workshopRemoveLetter(word, index)); SonHarfSoundFx.typingClick()
+                        if (index in selection.indices) { update(selection.filterIndexed { i, _ -> i != index }); SonHarfSoundFx.typingClick() }
                     }, contentAlignment = Alignment.Center) {
                         if (glyph.isEmpty()) Surface(Modifier.fillMaxSize().padding(2.dp), shape = RoundedCornerShape(10.dp),
                             color = CircuitRaised, border = BorderStroke(1.dp, CircuitBorder)) {}
@@ -64,11 +98,12 @@ internal fun workshopRemoveLetter(word: String, index: Int): String =
                 order.forEach { index ->
                     val ch = letters[index]
                     val glyph = ch.toString().uppercase(if (language == "en") java.util.Locale.ENGLISH else java.util.Locale.forLanguageTag("tr"))
-                    Box(Modifier.weight(1f).heightIn(max = if (compact) 42.dp else 56.dp).aspectRatio(1f).clickable(enabled = enabled && index !in used && word.length < 7) {
-                        onWord(word + glyph); SonHarfSoundFx.typingClick()
+                    val press by animateFloatAsState(if (index in used) .90f else 1f, tween(140), label = "rack-press-$index")
+                    Box(Modifier.weight(1f).heightIn(max = if (compact) 42.dp else 56.dp).aspectRatio(1f).clickable(enabled = enabled && index !in used && visibleWord.length < 7) {
+                        if (index !in selection && selection.size < 7) { update(selection + index); SonHarfSoundFx.typingClick() }
                     }) {
                         DuelDie(glyph, if (index in used) Color(0xFF34515C) else Color(0xFFFFE5AB),
-                            if (index in used) Color(0xFF829AA4) else CircuitInk, Modifier.fillMaxSize(), gold = index !in used,
+                            if (index in used) Color(0xFF829AA4) else CircuitInk, Modifier.fillMaxSize().graphicsLayer { scaleX = press; scaleY = press }, gold = index !in used,
                             large = false, description = sh("Raftaki $glyph", "Rack $glyph"), pitch = { 6f }, yaw = { 0f })
                     }
                 }
@@ -81,10 +116,10 @@ internal fun workshopRemoveLetter(word: String, index: Int): String =
                 },enabled = enabled,modifier = Modifier.clip(CircleShape).background(CircuitRaised)) {
                     Icon(Icons.Rounded.Shuffle, sh("Harfleri karıştır","Shuffle tiles"), tint = CircuitPlayer)
                 }
-                OutlinedButton(onClick = { onWord("") }, enabled = enabled && word.isNotEmpty(), modifier = Modifier.weight(1f).height(48.dp), contentPadding = PaddingValues(horizontal=2.dp)) {
+                OutlinedButton(onClick = { update(emptyList()) }, enabled = enabled && visibleWord.isNotEmpty(), modifier = Modifier.weight(1f).height(48.dp), contentPadding = PaddingValues(horizontal=2.dp)) {
                     Text(sh("TEMİZLE", "CLEAR"), color = CircuitHeading, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Button(onClick = onSubmit, enabled = enabled && word.length >= 3 && CircuitRules.fits(word, letters, language),
+                Button(onClick = onSubmit, enabled = enabled && visibleWord.length >= 3 && CircuitRules.fits(visibleWord, letters, language),
                     modifier = Modifier.weight(1.51f).height(48.dp), contentPadding = PaddingValues(horizontal=3.dp), colors = ButtonDefaults.buttonColors(containerColor = CircuitGold, contentColor = CircuitInk)) {
                     Text(sh("GÖNDER", "SEND"), fontWeight = FontWeight.Black, fontSize=15.sp, maxLines=1)
                 }
