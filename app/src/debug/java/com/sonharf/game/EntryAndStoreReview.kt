@@ -56,6 +56,10 @@ internal fun EntryAndStoreReview(stage: String) {
                     Box(Modifier.size(130.dp), contentAlignment = Alignment.Center) { AdminFrameArt(88.dp) }
                 }
             }
+            stage == "audio-settings" -> Column(
+                Modifier.fillMaxSize().background(Hf.Ground).statusBarsPadding().navigationBarsPadding().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) { MainAudioSettingsGroup() }
             stage.startsWith("welcome") -> IntroWelcomeScreen {}
             stage.startsWith("store") -> EconomyShopScreen(onCollection = {}, onPro = {})
             stage == "inbox-dark" -> Column(Modifier.fillMaxSize().background(Hf.Ground).statusBarsPadding().padding(16.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {

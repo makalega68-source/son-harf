@@ -188,6 +188,7 @@ jobs:
             sleep 6
             for i in 1 2 3; do timeout 60s adb exec-out screencap -p > Mascot-gold-king-Android.png && break; echo "screencap retry $i"; timeout 120 adb wait-for-device || exit 1; sleep 5; done; test -s Mascot-gold-king-Android.png
             python3 scripts/verify_home_menu.py
+            python3 scripts/verify_audio_settings.py
             # Eve's live 3D view is on the lobby: background the app first so its GL surface is released
             # cleanly; killing it mid-frame stalls the software-GPU emulator.
             adb shell input keyevent 3; sleep 3

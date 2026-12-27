@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -40,9 +42,6 @@ internal fun MainSettingsScreen(
     val displayPrefs = remember(context) { context.getSharedPreferences("arena_visuals",0) }
     var measure by remember { mutableStateOf(displayPrefs.getBoolean("measure",false)) }
     var light by remember { mutableStateOf(lightEffectsPreference(context)) }
-    var music by remember { mutableStateOf(SonHarfPreferences.musicEnabled(context)) }
-    var sound by remember { mutableStateOf(SonHarfPreferences.soundEnabled(context)) }
-    var vibration by remember { mutableStateOf(SonHarfPreferences.vibrationEnabled(context)) }
     var gameInvites by remember { mutableStateOf(SonHarfPreferences.gameInviteNotificationsEnabled(context)) }
     var friendRequests by remember { mutableStateOf(SonHarfPreferences.friendRequestNotificationsEnabled(context)) }
     var systemNotifications by remember { mutableStateOf(SonHarfPreferences.systemNotificationsEnabled(context)) }
@@ -100,42 +99,7 @@ internal fun MainSettingsScreen(
                 }
             }
         }
-        item {
-            MainSettingsGroup(sh("SES", "AUDIO")) {
-                MainToggleSetting(
-                    icon = Icons.Rounded.MusicNote,
-                    title = sh("Müzik", "Music"),
-                    subtitle = "Warm Beginnings",
-                    checked = music,
-                ) {
-                    music = it
-                    SonHarfPreferences.setMusicEnabled(context, it)
-                }
-                HorizontalDivider(color = MainUi.Border)
-                MainToggleSetting(
-                    icon = Icons.Rounded.VolumeUp,
-                    title = sh("Ses efektleri", "Sound effects"),
-                    subtitle = sh("Butonlar ve oyun geri bildirimleri", "Buttons and game feedback"),
-                    checked = sound,
-                ) {
-                    sound = it
-                    SonHarfPreferences.setSoundEnabled(context, it)
-                    if (it) SonHarfSoundFx.tap()
-                }
-                HorizontalDivider(color = MainUi.Border)
-                MainToggleSetting(
-                    icon = Icons.Rounded.Vibration,
-                    title = sh("Titreşim", "Vibration"),
-                    subtitle = sh("Harfler ve oyun hareketleri", "Letter and game haptics"),
-                    checked = vibration,
-                ) {
-                    vibration = it
-                    SonHarfPreferences.setVibrationEnabled(context, it)
-                    if (it) SonHarfPreferences.hapticTap(context)
-                }
-            }
-        }
-
+        item { MainAudioSettingsGroup() }
 
         item {
             MainSettingsGroup(sh("BİLDİRİMLER", "NOTIFICATIONS")) {
@@ -470,6 +434,49 @@ internal fun MainVipScreen(
     }
 }
 
+/** Local audio preferences, shared by the full settings page and debug device tests. */
+@Composable
+internal fun MainAudioSettingsGroup() {
+    val context = LocalContext.current
+    var music by remember(context) { mutableStateOf(SonHarfPreferences.musicEnabled(context)) }
+    var sound by remember(context) { mutableStateOf(SonHarfPreferences.soundEnabled(context)) }
+    var vibration by remember(context) { mutableStateOf(SonHarfPreferences.vibrationEnabled(context)) }
+    MainSettingsGroup(sh("SES", "AUDIO")) {
+        MainToggleSetting(
+            icon = Icons.Rounded.MusicNote,
+            title = sh("Müzik", "Music"),
+            subtitle = "Warm Beginnings",
+            checked = music,
+        ) {
+            music = it
+            SonHarfPreferences.setMusicEnabled(context, it)
+        }
+        HorizontalDivider(color = MainUi.Border)
+        MainToggleSetting(
+            icon = Icons.Rounded.VolumeUp,
+            title = sh("Ses efektleri", "Sound effects"),
+            subtitle = sh("Butonlar ve oyun geri bildirimleri", "Buttons and game feedback"),
+            checked = sound,
+        ) {
+            sound = it
+            SonHarfPreferences.setSoundEnabled(context, it)
+            if (it) SonHarfSoundFx.tap()
+        }
+        HorizontalDivider(color = MainUi.Border)
+        MainToggleSetting(
+            icon = Icons.Rounded.Vibration,
+            title = sh("Titreşim", "Vibration"),
+            subtitle = sh("Harfler ve oyun hareketleri", "Letter and game haptics"),
+            checked = vibration,
+        ) {
+            vibration = it
+            SonHarfPreferences.setVibrationEnabled(context, it)
+            if (it) SonHarfPreferences.hapticTap(context)
+        }
+    }
+
+}
+
 @Composable
 private fun MainSettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -503,6 +510,7 @@ private fun MainToggleSetting(
         Switch(
             checked = checked,
             onCheckedChange = onChange,
+            modifier = Modifier.semantics { contentDescription = title },
             enabled = enabled,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
