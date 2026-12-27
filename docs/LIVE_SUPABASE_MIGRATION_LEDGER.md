@@ -141,3 +141,10 @@ Yedi tablo RLS açık kapalı `tahti_competition` şemasındadır; yedi public R
 - Aynı oyun/dilde boş kuyruğu seçme ve oda açma işlemi ortak işlem kilidiyle sıralanır. Aynı anda gelen oyuncular ayrı odalara dağılmaz. Kulüp kuyruğu seçilen haftalık bölgeyi dikkate alır.
 - [İzole PostgreSQL doğrulaması](https://github.com/makalega68-source/son-harf/actions/runs/51257939534): ilk bağlantı odasını açık işlemde tutarken ikinci bağlantı gerçekten eşzamanlı gelir. Akıl Savaşı, Üç Kale ve Ölüm Kalım aynı odaya bağlandı. Farklı kulüp bölgeleri ayrıldı; eski bakiyeler değişmedi. Gerçek oyuncuların açık kuyruğuna test hesabı sokulmadı.
 - Bu ileri migration yalnız yeni arenanın oda açma fonksiyonunu değiştirir. Klasik kuyruklara, hesaplara ve satın almalara veri yazmaz.
+
+
+## 27 Aralık 2026 — Atölye skor doğrulaması
+
+- Canlı migration: `20261227201917_atelier_transcript_score_bounds`; repo kaynağı: `supabase/migrations/20261227190000_atelier_transcript_score_bounds.sql`. Canlı uygulama öncesinde açık günlük/turnuva koşusu bulunmaması için ek koruma kullanıldı. 11 tamamlanmış günlük ve 2 turnuva kaydının tamamı yeni genel puan sınırları içindeydi; önceki sonuçlar yeniden yazılmadı.
+- [İzole kabul 52164355228](https://github.com/makalega68-source/son-harf/actions/runs/52164355228) geçti. Turnuva kelimeleri kanonikleştirilir, tekrar/uygunsuz sözlük girdileri ve gerçek kelime/kombo aritmetiği dışındaki puanlar reddedilir. Eski günlük RPC değişmeden 3–7 harf, görev ve kombo aralıklarını denetler. Bu hâlâ tam harf dizisi sunucu ispatı değildir.
+- Canlı rollback'li sentetik kimlik kontrolü: şişirilmiş skor ve kombo reddedildi, geçerli aralık mevcut koşu olmadığı için `no_open_run` verdi; yardımcı fonksiyon 0–4 kelime için doğru değerleri üretti. Her iki public RPC anonim kapalı, authenticated açık; private yardımcı anonim ve authenticated kapalı. Güvenlik danışmanı toplamı değişmedi (86 mevcut bulgu). Gerçek kullanıcı verisi yazılmadı. Canlı tam oyunculu turnuva testi ayrı kabul kapısıdır.
