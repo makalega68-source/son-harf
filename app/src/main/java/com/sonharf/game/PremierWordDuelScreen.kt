@@ -476,6 +476,21 @@ fun PremierWordDuelScreen() {
         }
     }
 
+    // Negotiate the final once per player and room; mixed-version matches retain their original rules.
+    LaunchedEffect(room?.id, foreground) {
+        if (!foreground) return@LaunchedEffect
+        val id = room?.id ?: return@LaunchedEffect
+        while (room?.id == id) {
+            val active = room ?: break
+            if (active.roundNo >= 3 || active.isPremierFinished()) break
+            val mineReady = if (backend.currentUserId() == active.hostId) active.finalV1HostReady else active.finalV1GuestReady
+            if (mineReady) break
+            val registered = gameRequestResult { backend.registerPremierFinal(id) }.getOrNull()
+            if (registered != null) { acceptRoom(registered); break }
+            delay(3_000L)
+        }
+    }
+
     // The room and the word list are polled separately. When they disagree for a moment, fetch
     // both again; if fresh copies still disagree, stop gating so the player is never locked out.
     LaunchedEffect(stage, room?.id, room?.validWordCount, words.size) {
@@ -524,7 +539,7 @@ fun PremierWordDuelScreen() {
     LaunchedEffect(turnSeconds, stage, room?.disconnectedPlayerId, room?.currentPlayerId) {
         val reconnectGraceActive = room?.disconnectedPlayerId != null &&
             room?.disconnectedPlayerId == room?.currentPlayerId
-        if (stage == PremierStage.Playing && room?.currentPlayerId == backend.currentUserId() &&
+        if (stage == PremierStage.Playing && room?.finalV1StartAt == null && room?.currentPlayerId == backend.currentUserId() &&
             room?.botTurn == false && !reconnectGraceActive && turnSeconds in 1..5) {
             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
@@ -622,11 +637,13 @@ fun PremierWordDuelScreen() {
         room?.currentPlayerId,
         room?.status,
         room?.botTurn,
+        room?.finalV1StartAt,
         room?.disconnectedPlayerId,
         room?.reconnectDeadline,
     ) {
         val active = room ?: return@LaunchedEffect
         prepSeconds = 0
+        if (active.finalV1StartAt != null) { turnSeconds = 10; return@LaunchedEffect }
         // No clock (and no timeout claim) until the arena is on screen.
         if (stage != PremierStage.Playing) {
             turnSeconds = PREMIER_TURN_SECONDS
@@ -885,7 +902,15 @@ fun PremierWordDuelScreen() {
             }
             PremierStage.Playing -> {
                 val active = room
-                if (active != null) {
+                if (active != null && active.finalV1StartAt != null) {
+                    PremierSimultaneousFinal(
+                        language = language, room = active, meId = backend.currentUserId(),
+                        fetch = { backend.getPremierFinal(active.id) },
+                        submit = { backend.submitPremierFinal(active.id, it) },
+                        onRoom = { next -> if (acceptRoom(next) && next.isPremierFinished()) stage = PremierStage.Finished },
+                        onForfeit = { showForfeit = true },
+                    )
+                } else if (active != null) {
                     // The letter to play comes from the word list and the turn from the room: accept input
                     // only while both describe the same move (the server keeps words.size == valid_word_count).
                     val boardSynced = words.size == active.validWordCount ||
@@ -3521,6 +3546,161 @@ private fun premierQuickMessages(language: String): List<String> = if (language 
     listOf("👋 Selam!", "👍 İyi oyun", "🔥 Güzel kelime!", "😅 Kıl payı", "🍀 Bol şans", "😄")
 }
 
+/** Both players see the same prompt and server-anchored clock. No hints, bought advantages or
+ * opponent words are exposed in this arena. Only the final server result reveals both entries. */
+@Composable
+internal fun PremierSimultaneousFinal(
+    language: String, room: GameRoomDto, meId: String?,
+    fetch: suspend () -> PremierFinalStateDto,
+    submit: suspend (String) -> PremierFinalSubmitDto,
+    onRoom: (GameRoomDto) -> Unit,
+    onForfeit: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val fetchLatest by rememberUpdatedState(fetch)
+    val submitLatest by rememberUpdatedState(submit)
+    val onRoomLatest by rememberUpdatedState(onRoom)
+    var prompt by remember(room.id) { mutableStateOf<String?>(null) }
+    var clock by remember(room.id) { mutableStateOf<PremierFinalClock?>(null) }
+    var now by remember(room.id) { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    var input by rememberSaveable(room.id) { mutableStateOf("") }
+    var busy by remember(room.id) { mutableStateOf(false) }
+    var acknowledged by remember(room.id) { mutableStateOf(false) }
+    var feedback by remember(room.id) { mutableStateOf("") }
+    var syncing by remember(room.id) { mutableStateOf(true) }
+    val amHost = meId == room.hostId
+    val locked = acknowledged || if (amHost) room.finalV1HostLocked else room.finalV1GuestLocked
+    val rivalLocked = if (amHost) room.finalV1GuestLocked else room.finalV1HostLocked
+    val (prep, play) = clock?.at(now) ?: (0L to 0L)
+    val seconds = premierFinalSeconds(if (prep > 0L) prep else play)
+    val preparing = prep > 0L
+    val enabled = meId != null && !locked && !busy && !preparing && prompt != null && play > 0L
+
+    LaunchedEffect(room.id) {
+        while (true) { now = SystemClock.elapsedRealtime(); delay(100L) }
+    }
+    LaunchedEffect(room.id) {
+        while (true) {
+            val began = SystemClock.elapsedRealtime()
+            val state = gameRequestResult(timeoutMillis = 2_500L) { fetchLatest() }.getOrNull()
+            val ended = SystemClock.elapsedRealtime()
+            if (state != null) {
+                if (state.room.id != room.id) return@LaunchedEffect
+                onRoomLatest(state.room)
+                if (state.room.isPremierFinished()) return@LaunchedEffect
+                val fresh = PremierFinalClock.fromServer(state.prepMs,state.remainingMs,began,ended)
+                val oldRemaining = clock?.at(ended)?.let { it.first+it.second }
+                val freshRemaining = fresh.at(ended).let { it.first+it.second }
+                // Never restart this immutable window on a delayed poll.
+                if (oldRemaining == null || freshRemaining <= oldRemaining) clock = fresh
+                state.prompt?.let { prompt = premierUpper(it, language) }
+                syncing = false
+                now = ended
+            } else syncing = true
+            delay(if (state == null) 750L else 400L)
+        }
+    }
+    LaunchedEffect(seconds, preparing) {
+        if (!preparing && seconds in 1..5 && prompt != null) SonHarfSoundFx.clockTick()
+    }
+
+    fun send() {
+        if (!enabled || input.length < 2) return
+        val candidate = input
+        val problem = premierLocalRejection(candidate,prompt.orEmpty(),emptyList(),language)
+        if (problem != null) { feedback = validationMessage(language,problem); return }
+        busy = true
+        feedback = ""
+        scope.launch {
+            gameRequestResult(timeoutMillis = 3_500L) { submitLatest(candidate) }
+                .onSuccess { result ->
+                    onRoomLatest(result.room)
+                    if (result.accepted) {
+                        acknowledged = true
+                        SonHarfSoundFx.wordAccepted()
+                    } else {
+                        feedback = when(result.reason) {
+                            "attempt_limit" -> pt(language,"Deneme hakkı doldu.", "Attempt limit reached.")
+                            "turn_expired" -> pt(language,"Süre doldu.", "Time is up.")
+                            "already_locked" -> pt(language,"Kelimen kilitlendi.", "Your word is locked.")
+                            "preparing" -> pt(language,"Başlangıcı bekle.", "Wait for the start.")
+                            else -> validationMessage(language,result.reason)
+                        }
+                        SonHarfSoundFx.wrongWord()
+                    }
+                }
+                .onFailure { feedback = pt(language,"Bağlantı yenileniyor; kelimeni kontrol et.", "Reconnecting; check your word.") }
+            busy = false
+        }
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize().duelStage(PremierArenaSky.Surface,PremierArenaSky.BackgroundBottom,PremierBoard.TileEdge,false)) {
+        val compact = maxHeight < 680.dp
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal=14.dp,vertical=8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                IconButton(onClick=onForfeit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack,pt(language,"Pes et","Surrender"),tint=PremierBoard.Ink) }
+                Text(pt(language,"ÖLÜM KALIM FİNALİ","SUDDEN FINAL"),Modifier.weight(1f),
+                    color=PremierBoard.Ink,fontSize=19.sp,fontWeight=FontWeight.Black,textAlign=TextAlign.Center)
+                Spacer(Modifier.width(48.dp))
+            }
+            Text(pt(language,"1 – 1  •  En uzun geçerli kelime kazanır","1 – 1  •  Longest valid word wins"),
+                color=PremierBoard.Muted,fontSize=13.sp,textAlign=TextAlign.Center)
+            Spacer(Modifier.weight(1f))
+            DuelCrest(true,Modifier.size(if(compact) 90.dp else 138.dp,if(compact) 62.dp else 94.dp))
+            Text(if (clock==null) "…" else seconds.toString(), color=if(!preparing && seconds in 1..5) PremierBoard.Danger else PremierBoard.Ink,
+                fontSize=if(compact) 52.sp else 68.sp,fontWeight=FontWeight.Black)
+            Text(when {
+                clock==null -> pt(language,"Sunucuya bağlanıyor…","Connecting to server…")
+                preparing -> pt(language,"FİNALE HAZIRLAN","GET READY")
+                play<=0L -> pt(language,"SONUÇ HESAPLANIYOR","RESOLVING RESULT")
+                else -> pt(language,"HER İKİ OYUNCU AYNI ANDA","BOTH PLAYERS AT ONCE")
+            },color=PremierBoard.Muted,fontSize=13.sp,fontWeight=FontWeight.Bold)
+            Spacer(Modifier.height(12.dp))
+            Surface(shape=RoundedCornerShape(18.dp),color=PremierBoard.Card,border=BorderStroke(1.dp,PremierBoard.CardBorder)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                    Text(pt(language,"ORTAK BAŞLANGIÇ HARFİ","SHARED STARTING LETTER"),color=PremierBoard.Muted,fontSize=11.sp,fontWeight=FontWeight.Bold)
+                    if(prompt!=null && !preparing) DuelLetterRack(prompt.orEmpty(),Modifier.height(61.dp).fillMaxWidth(),preferred=55.dp)
+                    else Text("?",color=PremierBoard.Ink,fontSize=38.sp,fontWeight=FontWeight.Black)
+                    Text(if(locked) pt(language,"Kelimen güvenle kilitlendi","Your word is locked")
+                        else pt(language,"Bir kelime gönder. Eşit uzunlukta sonuç beraberlik.","Submit one word. Equal lengths are a draw."),
+                        color=PremierBoard.Ink,fontSize=12.sp,textAlign=TextAlign.Center)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(if(rivalLocked) pt(language,"Rakip kelimesini kilitledi","Rival locked their word")
+                else pt(language,"Rakibin kelimesi gizli","Rival word stays hidden"),
+                color=PremierBoard.Muted,fontSize=12.sp)
+            if(syncing) Text(pt(language,"Bağlantı yenileniyor…","Reconnecting…"),color=PremierBoard.Muted,fontSize=11.sp)
+            Spacer(Modifier.weight(1f))
+            Surface(shape=RoundedCornerShape(16.dp),color=PremierBoard.Card,border=BorderStroke(1.dp,PremierBoard.CardBorder)) {
+                Column(Modifier.fillMaxWidth().padding(10.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                    if(input.isNotEmpty()) DuelLetterRack(input,Modifier.fillMaxWidth().height(36.dp),preferred=34.dp,typing=true)
+                    else Text(if(locked) pt(language,"GÖNDERİLDİ","SUBMITTED") else pt(language,"KELİMENİ YAZ","TYPE YOUR WORD"),
+                        color=PremierBoard.Ink,fontWeight=FontWeight.Bold)
+                    Text(feedback.ifBlank { if(locked) pt(language,"Sürenin tamamlanması bekleniyor","Waiting for the shared deadline") else " " },
+                        color=if(feedback.isBlank()) PremierBoard.Muted else PremierBoard.Danger,fontSize=11.sp,textAlign=TextAlign.Center)
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            PremierKeyboard(language,input,prompt ?: "★",enabled,if(compact) 32.dp else 40.dp,onInput={input=it},onSubmit={send()})
+        }
+        PremierHeartbeatEdge(enabled && seconds in 1..5,seconds)
+    }
+}
+
+@Composable
+internal fun PremierFinalWords(room: GameRoomDto, meId: String?, language: String, ink: Color) {
+    val host = room.hostId==meId
+    val mine = if(host) room.finalV1HostWord else room.finalV1GuestWord
+    val rival = if(host) room.finalV1GuestWord else room.finalV1HostWord
+    Column(Modifier.fillMaxWidth().padding(vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+        Text(pt(language,"10 SANİYELİK FİNAL","10-SECOND FINAL"),color=ink,fontSize=13.sp,fontWeight=FontWeight.Black)
+        Text(pt(language,"Sen","You")+" · "+(mine?.let{premierUpper(it,language)+" ("+it.length+")"} ?: "—"),color=ink,fontSize=16.sp,fontWeight=FontWeight.Bold)
+        Text(pt(language,"Rakip","Rival")+" · "+(rival?.let{premierUpper(it,language)+" ("+it.length+")"} ?: "—"),color=ink,fontSize=16.sp,fontWeight=FontWeight.Bold)
+    }
+}
+
 @Composable
 private fun PremierResult(reviewWord: String?, language: String, room: GameRoomDto, meId: String?, busy: Boolean, notice: String, onRematch: () -> Unit, onHome: () -> Unit, playerName: String? = null, playerGender: String? = null, words: List<GameWordDto> = emptyList()) {
     var series by remember(room.id) { mutableStateOf<LastLetterSeries?>(null) }
@@ -3562,11 +3742,14 @@ private fun PremierResult(reviewWord: String?, language: String, room: GameRoomD
             secondaryLabel = pt(language, "ANA SAYFA", "HOME"),
             onSecondary = onHome,
             details = {
+                if (room.finalV1StartAt != null) PremierFinalWords(room, meId, language, Color.White)
                 LastLetterResultDetails(room, words, meId, series)
                 reviewWord?.let { Text(premierUpper(it,language),color=Color.White);WordReviewButton(it,language) }
             },
             lastLetter = true,
-            scoreExplanation = pt(language, "Maç sonucu kazanılan rauntlara göre belirlenir. Süre aşımı veya pes etme de maçı bitirebilir; toplam puan sırası farklı olabilir.",
+            scoreExplanation = if (room.finalV1StartAt != null && room.lastEvent == "simultaneous_final_finished")
+                pt(language,"10 saniyelik finalde daha uzun geçerli kelime kazanır. Önceki raund puanları değişmez.","The longer valid word wins the 10-second final. Earlier round scores are unchanged.")
+                else pt(language, "Maç sonucu kazanılan rauntlara göre belirlenir. Süre aşımı veya pes etme de maçı bitirebilir; toplam puan sırası farklı olabilir.",
                 "The match result follows rounds won. A timeout or resignation can also end the match, so the total-score order may differ."),
         )
         return
@@ -3621,6 +3804,7 @@ private fun PremierResult(reviewWord: String?, language: String, room: GameRoomD
         OutlinedButton(onClick = onHome, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(17.dp), border = BorderStroke(1.dp, PremierUi.Border)) {
             Text(pt(language, "ANA MENÜ", "HOME"), color = PremierUi.Muted, fontWeight = FontWeight.Black)
         }
+        if (room.finalV1StartAt != null) PremierFinalWords(room, meId, language, PremierUi.Ink)
         LastLetterResultDetails(room, words, meId, series, dark = false)
         ShareScoreButton(pt(language,"Son Harf","Last Letter"), "$myScore  –  $rivalScore",pt(language,"Beraberlik","Draw"))
         reviewWord?.let { Text(premierUpper(it,language));WordReviewButton(it,language) }

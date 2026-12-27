@@ -86,6 +86,28 @@ data class GameRoomDto(
     @SerialName("reconnect_deadline") val reconnectDeadline: String? = null,
     @SerialName("game_mode") val gameMode: String = "normal",
     @SerialName("winner_is_bot") val winnerIsBot: Boolean = false,
+    @SerialName("final_v1_host_ready") val finalV1HostReady: Boolean = false,
+    @SerialName("final_v1_guest_ready") val finalV1GuestReady: Boolean = false,
+    @SerialName("final_v1_start_at") val finalV1StartAt: String? = null,
+    @SerialName("final_v1_host_locked") val finalV1HostLocked: Boolean = false,
+    @SerialName("final_v1_guest_locked") val finalV1GuestLocked: Boolean = false,
+    @SerialName("final_v1_host_word") val finalV1HostWord: String? = null,
+    @SerialName("final_v1_guest_word") val finalV1GuestWord: String? = null,
+)
+
+@Serializable
+data class PremierFinalStateDto(
+    val room: GameRoomDto,
+    val prompt: String? = null,
+    @SerialName("prep_ms") val prepMs: Long = 0,
+    @SerialName("remaining_ms") val remainingMs: Long = 0,
+)
+
+@Serializable
+data class PremierFinalSubmitDto(
+    val room: GameRoomDto,
+    val accepted: Boolean = false,
+    val reason: String = "",
 )
 
 @Serializable
@@ -248,6 +270,17 @@ class OnlineGameBackend(private val supabase: SupabaseClient = SupabaseProvider.
             "submit_word_v3",
             buildJsonObject { put("p_room_id", roomId); put("p_word", word.trim()) },
         ).decodeSingle()
+
+    suspend fun registerPremierFinal(roomId: String): GameRoomDto =
+        supabase.postgrest.rpc("register_sonharf_final_v1", buildJsonObject { put("p_room_id", roomId) }).decodeSingle()
+
+    suspend fun getPremierFinal(roomId: String): PremierFinalStateDto =
+        supabase.postgrest.rpc("get_sonharf_final_v1", buildJsonObject { put("p_room_id", roomId) }).decodeObjectRpc()
+
+    suspend fun submitPremierFinal(roomId: String, word: String): PremierFinalSubmitDto =
+        supabase.postgrest.rpc("submit_sonharf_final_v1", buildJsonObject {
+            put("p_room_id", roomId); put("p_word", word.trim())
+        }).decodeObjectRpc()
 
     suspend fun claimTurnTimeout(roomId: String): GameRoomDto =
         supabase.postgrest.rpc("claim_turn_timeout", buildJsonObject { put("p_room_id", roomId) }).decodeSingle()
