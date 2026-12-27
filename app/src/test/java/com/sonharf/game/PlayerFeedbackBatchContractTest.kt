@@ -11,7 +11,7 @@ class PlayerFeedbackBatchContractTest {
 
     @Test fun blackThemeReachesSiegeAndSonHarfArenas() {
         // Black and Walnut keep their colours; the free light board now uses warm ivory.
-        assertTrue(source("WordSiegeGameUi.kt").contains("val Background: Color get() = if (SonHarfCosmetics.darkArenaTheme) Color(0xFF101419) else if (SonHarfCosmetics.walnutTheme) Color(0xFFEFE3CC) else Color(0xFFF1EADF)"))
+        assertTrue(source("WordSiegeGameUi.kt").contains("val Background: Color get() = if (SonHarfCosmetics.petrolMenus) SonHarfTheme.Background else if (SonHarfCosmetics.darkArenaTheme) Color(0xFF101419) else if (SonHarfCosmetics.walnutTheme) Color(0xFFEFE3CC) else Color(0xFFF1EADF)"))
         val duel = source("PremierWordDuelScreen.kt")
         assertTrue(duel.contains("val BackgroundTop: Color get() = if (SonHarfCosmetics.darkArenaTheme)"))
         assertTrue(duel.contains("val Tile: Color get() = if (SonHarfCosmetics.darkArenaTheme) Color(0xFF1F2025)"))
