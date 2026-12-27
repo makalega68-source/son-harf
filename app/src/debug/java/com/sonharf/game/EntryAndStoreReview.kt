@@ -56,6 +56,7 @@ internal fun EntryAndStoreReview(stage: String) {
                     Box(Modifier.size(130.dp), contentAlignment = Alignment.Center) { AdminFrameArt(88.dp) }
                 }
             }
+            stage.startsWith("simultaneous-final") -> PremierFinalDeviceFixture(bot = stage.endsWith("-ai"))
             stage == "audio-settings" -> Column(
                 Modifier.fillMaxSize().background(Hf.Ground).statusBarsPadding().navigationBarsPadding().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
