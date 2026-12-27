@@ -18,7 +18,12 @@ class GameplayAdPolicyRegressionTest {
         assertTrue(rewarded.contains("verificationUserId.isNullOrBlank()"))
         assertTrue(rewarded.contains("verificationData.isNullOrBlank()"))
         assertTrue(rewarded.contains("setServerSideVerificationOptions"))
-        assertTrue(rewarded.contains("ad.show(activity) { onEarned(verificationData) }"))
+        assertTrue(rewarded.contains("ad.show(activity)"))
+        assertTrue(rewarded.contains("if (!delivered)"))
+        assertTrue(rewarded.contains("onEarned(verificationData)"))
+        assertTrue(rewarded.indexOf("setServerSideVerificationOptions") < rewarded.indexOf("ad.show(activity)"))
+        assertTrue(shell.contains("PremiumDestination.WORD_WORKSHOP, PremiumDestination.CIRCUIT"))
+        assertTrue(shell.contains("if (!inGame) Column"))
     }
 
     @Test fun bannerWaitsForVerifiedPremiumStateBeforeBecomingAdEligible() {
