@@ -31,7 +31,15 @@ vakit yağmur yaz yıldız yol yurt yüz zeytin zihin""".split()
 
 # Audit candidates that require human review: proper names and ordinary inflected
 # forms. They are not automatically excluded when a genuine lexical homonym exists.
-REVIEW_WORDS = set("ankara istanbul izmir erzurum ahmet mehmet fatma mustafa zeynep evimde kalemlerimizden gideceğim yapıyordunuz geliyorum kitabımı şehirlerimiz masamızda ağaçlardan bakıyorsunuz oynuyorsun koşuyordum".split())
+REVIEW_WORDS = set("""ankara istanbul izmir erzurum ahmet mehmet fatma mustafa zeynep
+adana antalya eskişehir trabzon kayseri malatya sinop sakarya edirne diyarbakır
+ali veli ayşe emine rabia tuğçe murat mehmetçik selçuk
+evimde kalemlerimizden gideceğim yapıyordunuz geliyorum kitabımı şehirlerimiz masamızda
+ağaçlardan bakıyorsunuz oynuyorsun koşuyordum yürüyorum yürüyorsunuz okuyacakmışım
+okumuşsunuz yazmıştınız yazacaklarınız seviyorum seviyorsunuz almıştık çalışıyordum
+gözlüklerimden arkadaşlarıyla defterinizde kitaplarımızı sınıflarımızda
+bahçemizden okullarımızın sandalyeleriniz tarlalarınızda gönlünüzde
+tbmm tdk trt""".split())
 
 # Turkish Wiktionary also describes inflected forms in free-text glosses
 # (e.g. "… sözcüğünün … tekil şahıs … çekimi") without machine-readable form_of.
@@ -83,6 +91,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--baseline", type=Path, help="Existing game corpus; aggregate comparison only")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     counts = collections.Counter()
@@ -118,6 +127,16 @@ def main():
             for page in sorted(origins[word]):
                 out.write(word + "\t" + "https://tr.wiktionary.org/wiki/" + quote(page, safe="") + "\n")
     report = audit(candidate, manifest, REQUIRED)
+    report["candidate_length_distribution"] = dict(sorted(collections.Counter(map(len, origins)).items()))
+    if args.baseline:
+        previous = {word for raw in args.baseline.read_text(encoding="utf-8").splitlines()
+                    if TURKISH.fullmatch(word := canonical(raw))}
+        candidate_words = set(origins)
+        report["baseline_comparison"] = {"previous": len(previous), "candidate": len(candidate_words),
+             "shared": len(previous & candidate_words), "previous_only": len(previous - candidate_words),
+             "candidate_only": len(candidate_words - previous),
+             "previous_retained_percent": round(100 * len(previous & candidate_words) / max(1, len(previous)), 2),
+             "previous_length_distribution": dict(sorted(collections.Counter(map(len, previous)).items()))}
     report.update({"rejection_counts": counts, "required_sample_size": len(REQUIRED),
                    "source_archive_sha256": manifest["source_archive_sha256"],
                    "proper_name_review": "POS filter only, manual review remains required",
