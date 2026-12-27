@@ -84,6 +84,8 @@ internal fun ClubCompetitionTab() {
     val backend = remember { if (SupabaseProvider.configured) OnlineGameBackend() else null }
     val scope = rememberCoroutineScope()
     var myClub by remember { mutableStateOf<MyClubDto?>(null) }
+    var clubEmblem by remember { mutableStateOf<ClubEmblem?>(null) }
+    var emblemOpen by remember { mutableStateOf(false) }
     var directory by remember { mutableStateOf<List<ClubDirectoryRowDto>>(emptyList()) }
     var members by remember { mutableStateOf<List<ClubMemberDto>>(emptyList()) }
     var memberProfiles by remember { mutableStateOf<Map<String, ProfileDto?>>(emptyMap()) }
@@ -107,6 +109,7 @@ internal fun ClubCompetitionTab() {
         runCatching { b.getMyClub() }
             .onSuccess { club ->
                 myClub = club
+                clubEmblem = club?.let { runCatching { ClubEmblemsBackend.get(it.clubId) }.getOrNull() }
                 if (club == null) {
                     members = emptyList()
                     memberProfiles = emptyMap()
@@ -277,7 +280,12 @@ internal fun ClubCompetitionTab() {
                                 Text("[${club.tag}] ${club.name}", color = SonHarfText, fontSize = 20.sp, fontWeight = FontWeight.Black)
                                 Text(club.description.ifBlank { sh("Kulüp açıklaması yok.", "No club description.") }, color = SonHarfMuted, fontSize = 10.sp)
                             }
-                            Text(if (club.role == "owner") "👑" else "🛡", fontSize = 27.sp)
+                            val emblem=clubEmblem?.takeIf { it.clubId==club.clubId }
+                            ClubEmblemBadge(emblem?.symbol?:"shield",emblem?.tone?:"gold",52.dp)
+                        }
+                        if(club.role=="owner") {
+                            OutlinedButton(onClick={emblemOpen=true},enabled=!busy && clubEmblem?.clubId==club.clubId,
+                                modifier=Modifier.fillMaxWidth()) { Text(sh("ARMAYI DÜZENLE","EDIT EMBLEM"),fontWeight=FontWeight.Bold) }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             CompetitionMetric("${club.weeklyPoints}", sh("HAFTALIK PUAN", "WEEKLY POINTS"), Modifier.weight(1f))
@@ -503,6 +511,25 @@ internal fun ClubCompetitionTab() {
             }
         }
         item { Spacer(Modifier.height(10.dp)) }
+    }
+
+    if(emblemOpen) {
+        val current=clubEmblem
+        if(current!=null && myClub?.role=="owner" && myClub?.clubId==current.clubId) {
+            ClubEmblemDialog(current,busy,onDismiss={emblemOpen=false},onSave={symbol,tone ->
+                scope.launch {
+                    busy=true
+                    runCatching { ClubEmblemsBackend.set(symbol,tone) }.onSuccess { saved ->
+                        if(saved.clubId==myClub?.clubId) {
+                            clubEmblem=saved
+                            emblemOpen=false
+                            notice=sh("Kulüp arması kaydedildi.","Club emblem saved.")
+                        }
+                    }.onFailure { notice=friendlyCompetitionError(it.message.orEmpty()) }
+                    busy=false
+                }
+            })
+        }
     }
 
     if (createOpen) {
