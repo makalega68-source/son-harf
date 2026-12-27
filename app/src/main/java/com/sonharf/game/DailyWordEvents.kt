@@ -20,7 +20,7 @@ import kotlin.random.Random
 
 internal enum class DailyWordEvent { MIX, MISSING, MEMORY }
 internal data class EventWord(val word:String,val clue:String)
-internal fun dailyEventWords(day:String,english:Boolean,event:DailyWordEvent):List<EventWord> {
+internal fun dailyEventWords(day:String,english:Boolean,event:DailyWordEvent,version:Int=dailyDeckVersion(day,null,false)):List<EventWord> {
     val words=if(english)listOf(
         "APPLE|A fruit", "OCEAN|A very large sea", "TIGER|A striped big cat", "CLOUD|It floats in the sky",
         "BREAD|A baked food", "CHAIR|You sit on it", "CLOCK|It tells the time", "HORSE|An animal you can ride",
@@ -38,7 +38,7 @@ internal fun dailyEventWords(day:String,english:Boolean,event:DailyWordEvent):Li
         "ÜZÜM|Salkım halinde yetişen meyve", "KALP|Kanı pompalar", "ORMAN|Ağaçlarla kaplı geniş alan", "IŞIK|Karanlığı aydınlatır",
         "GECE|Günün karanlık bölümü", "ARMUT|Altı geniş, üstü dar meyve", "KOYUN|Yün veren hayvan", "TOPRAK|Bitkilerin yetiştiği zemin",
         "YAĞMUR|Buluttan düşen su damlaları", "BUĞDAY|Un yapılan tahıl")
-    return dailyDeck(day,english,event,words)
+    return dailyDeck(day,english,event,words,version)
 }
 internal fun dailyEventDay():String=LocalDate.now(ZoneId.of("Europe/Istanbul")).toString()
 internal fun dailyEventTitle(event:DailyWordEvent):String=when(event) {
@@ -62,7 +62,17 @@ internal fun DailyWordEventScreen(event:DailyWordEvent,user:String,archiveDay:St
     val prefs=remember { context.getSharedPreferences("daily_word_events_v1",0) }
     val seed="$day:$english:${event.name}"
     val key=eventProgressKey(user,day,english,event) + if(archiveDay!=null) ":practice" else ""
-    val words=remember(key) { dailyEventWords(day,english,event) }
+    val versionKey = "$user:$day:$english:deck_version"
+    val deckVersion = remember(user, day, english) {
+        val pinned = prefs.getInt(versionKey, 0).takeIf { it == 1 || it == 2 }
+        val legacyProgress = DailyWordEvent.entries.any { mode ->
+            val oldKey = eventProgressKey(user, day, english, mode)
+            !prefs.getString(oldKey, null).isNullOrEmpty() ||
+                !prefs.getString("$oldKey:practice", null).isNullOrEmpty()
+        }
+        dailyDeckVersion(day, pinned, legacyProgress)
+    }
+    val words=remember(key, deckVersion) { dailyEventWords(day,english,event,deckVersion) }
     var answers by remember(key) { mutableStateOf(prefs.getString(key,"").orEmpty().take(5)) }
     var round by remember(key) { mutableIntStateOf(answers.length) }
     var picked by remember(key,round) { mutableStateOf<List<Int>>(emptyList()) }
@@ -87,7 +97,7 @@ internal fun DailyWordEventScreen(event:DailyWordEvent,user:String,archiveDay:St
                 Column(Modifier.padding(28.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)) {
                     Text(sh("Tur tamamlandı!","Round complete!"),fontSize=24.sp,fontWeight=FontWeight.Bold)
                     Text("${eventScore(answers)} / 100",fontSize=36.sp,fontWeight=FontWeight.Black,color=LobbyPalette.Accent)
-                    Text(sh("Yarın 5 yeni bulmacayla tekrar oyna.","Come back tomorrow for 5 new puzzles."),textAlign=TextAlign.Center,color=LobbyPalette.Muted)
+                    Text(if (archiveDay == null) sh("Yarın 5 yeni bulmacayla tekrar oyna.","Come back tomorrow for 5 new puzzles.") else sh("Arşiv alıştırması tamamlandı.","Archive practice complete."),textAlign=TextAlign.Center,color=LobbyPalette.Muted)
                 }
             }
             if(archiveDay==null) ShareScoreButton(dailyEventTitle(event), "${eventScore(answers)} / 100", day)
@@ -122,7 +132,7 @@ internal fun DailyWordEventScreen(event:DailyWordEvent,user:String,archiveDay:St
                             val correct=answer==if(event==DailyWordEvent.MISSING)word.word[missing].toString() else word.word
                             if (feedback != null) return@Button
                             if (correct) SonHarfSoundFx.puzzleSuccess() else SonHarfSoundFx.puzzleError()
-                            feedback=correct;answers+=(if(correct)"1" else "0");prefs.edit().putString(key,answers).apply()
+                            feedback=correct;answers+=(if(correct)"1" else "0");prefs.edit().putString(key,answers).putInt(versionKey,deckVersion).apply()
                         },enabled=answer.length==(if(event==DailyWordEvent.MISSING)1 else word.word.length),modifier=Modifier.weight(1f)) { Text(sh("Kontrol et","Check")) }
                     }
                 } else {
