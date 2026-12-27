@@ -46,7 +46,8 @@ class WordSiegePracticeBoardContractTest {
     @Test fun `new practice games deal from the canonical shuffled bag instead of fixed racks`() {
         val engine = projectFile("app/src/main/java/com/sonharf/game/WordSiegePracticeEngine.kt").readText()
         val spec = projectFile("app/src/main/java/com/sonharf/game/WordSiegeBoardSpec.kt").readText()
-        assertTrue(engine.contains("WordSiegeBoardSpec.shuffledBag"))
+        assertTrue(engine.contains("WordSiegeBoardSpec.openingDeal(lang, random)"))
+        assertTrue(spec.contains("val shuffled = shuffledBag(language, random)"))
         assertTrue(engine.contains("playerRack = shuffled.take(WordSiegeBoardSpec.RackSize)"))
         assertTrue(engine.contains("botRack = shuffled.drop(WordSiegeBoardSpec.RackSize).take(WordSiegeBoardSpec.RackSize)"))
         assertTrue(spec.contains("canonicalBag"))
