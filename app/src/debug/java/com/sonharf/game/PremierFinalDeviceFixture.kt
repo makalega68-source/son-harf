@@ -26,8 +26,8 @@ internal fun PremierFinalDeviceFixture(bot: Boolean) {
     if(room.isPremierFinished()) {
         Column(Modifier.fillMaxSize().background(SonHarfTheme.Background).statusBarsPadding().padding(20.dp),
             horizontalAlignment=Alignment.CenterHorizontally) {
-            Text(if(room.winnerId=="qa-me") "KAZANDIN!" else "KAYBETTİN",color=SonHarfTheme.Text,fontSize=26.sp)
-            PremierFinalWords(room,"qa-me","tr",SonHarfTheme.Text)
+            Text(if(room.winnerId=="qa-me") "KAZANDIN!" else "KAYBETTİN",color=SonHarfTheme.TextPrimary,fontSize=26.sp)
+            PremierFinalWords(room,"qa-me","tr",SonHarfTheme.TextPrimary)
         }
     } else PremierSimultaneousFinal("tr",room,"qa-me",
         fetch={
