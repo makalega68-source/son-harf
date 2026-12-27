@@ -91,13 +91,19 @@ internal class RewardedVideoLauncher(
 ) {
     private val controller = RewardedAdController(context)
     private val backend = if (SupabaseProvider.configured) OnlineGameBackend() else null
+    private var active = false
     var ready by mutableStateOf(false)
         private set
     var busy by mutableStateOf(false)
         private set
 
     fun load() {
-        if (!AdPrivacyManager.adsAllowed) {
+        active = true
+        reloadIfActive()
+    }
+
+    private fun reloadIfActive() {
+        if (!active || !AdPrivacyManager.adsAllowed) {
             controller.clear()
             ready = false
             return
@@ -106,6 +112,7 @@ internal class RewardedVideoLauncher(
     }
 
     fun clear() {
+        active = false
         controller.clear()
         ready = false
     }
@@ -123,7 +130,7 @@ internal class RewardedVideoLauncher(
         val activity = context.rewardActivity()
         val b = backend
         if (busy) return
-        if (activity == null || b == null) {
+        if (!active || !ready || !AdPrivacyManager.adsAllowed || activity == null || b == null) {
             onMessage(sh("Ödüllü video şu anda kullanılamıyor.", "Rewarded videos are unavailable right now."))
             return
         }
@@ -134,11 +141,14 @@ internal class RewardedVideoLauncher(
                 busy = false
                 return@launch
             }
+            if (!active || !AdPrivacyManager.adsAllowed) { busy = false; return@launch }
+            var earned = false
             controller.show(
                 activity,
                 verificationUserId = b.currentUserId(),
                 verificationData = intentId,
                 onEarned = { responseId ->
+                    earned = true
                     scope.launch {
                         runCatching { b.awaitVerifiedStoreReward(rewardType, responseId, itemId) }
                             .onSuccess { claim ->
@@ -155,8 +165,8 @@ internal class RewardedVideoLauncher(
                     ready = false
                 },
                 onClosed = {
-                    busy = false
-                    load()
+                    if (!earned) busy = false
+                    reloadIfActive()
                 },
             )
         }

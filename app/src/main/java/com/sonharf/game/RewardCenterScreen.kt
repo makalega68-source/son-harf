@@ -56,6 +56,7 @@ fun RewardCenterScreen() {
     val isPro = profile?.isVip == true
     // Do not even request a rewarded ad until account entitlement is known and non-PRO.
     val adsAllowed = profile?.isVip == false && AdPrivacyManager.adsAllowed
+    val latestAdsAllowed by rememberUpdatedState(adsAllowed)
     var busy by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
     val passes = RewardPassState.passes
@@ -89,6 +90,8 @@ fun RewardCenterScreen() {
 
     LaunchedEffect(Unit) { runCatching { reload() } }
 
+    DisposableEffect(adController) { onDispose { adController.clear() } }
+
     LaunchedEffect(adsAllowed) {
         if (adsAllowed) adController.load { adReady = adController.ready }
         else {
@@ -103,10 +106,10 @@ fun RewardCenterScreen() {
     }
 
     fun successMessage(rewardType: String, claim: RewardClaimDto): String = when (rewardType) {
-        RewardKeys.COINS -> sh(
-            "+${claim.diamondsAwarded.takeIf { it > 0 } ?: (status?.coinPerAd ?: 5)} Altın hesabına eklendi.",
-            "+${claim.diamondsAwarded.takeIf { it > 0 } ?: (status?.coinPerAd ?: 5)} Gold added.",
-        )
+        RewardKeys.COINS -> if (claim.diamondsAwarded > 0) sh(
+            "+${claim.diamondsAwarded} Altın hesabına eklendi.",
+            "+${claim.diamondsAwarded} Gold added.",
+        ) else sh("Ödül kaydı doğrulandı. Bakiyen güncellendi.", "Reward record verified. Your balance is refreshed.")
         RewardKeys.DAILY_DOUBLE -> sh("Günlük hediyen ikiye katlandı: +${claim.diamondsAwarded} Altın!", "Daily gift doubled: +${claim.diamondsAwarded} Gold!")
         RewardKeys.KEYBOARD_DAY -> sh("${itemName(claim.trialItemId)} 24 saat senin! Tüm oyunlarda kullanılıyor.", "${itemName(claim.trialItemId)} is yours for 24 hours, in every game.")
         RewardKeys.THEME_DAY -> sh("${itemName(claim.trialItemId)} 24 saat senin!", "${itemName(claim.trialItemId)} is yours for 24 hours!")
@@ -121,7 +124,7 @@ fun RewardCenterScreen() {
         }
         val a = activity
         val b = backend
-        if (a == null || busy != null) return
+        if (a == null || busy != null || !latestAdsAllowed || !adController.ready) return
         if (b == null) {
             notice = sh("Ödül merkezi şu anda çevrimdışı.", "Reward Center is currently offline.")
             return
@@ -133,11 +136,14 @@ fun RewardCenterScreen() {
                 busy = null
                 return@launch
             }
+            if (!latestAdsAllowed) { busy = null; return@launch }
+            var earned = false
             adController.show(
                 a,
                 verificationUserId = b.currentUserId(),
                 verificationData = intentId,
                 onEarned = { responseId ->
+                    earned = true
                     scope.launch {
                         runCatching { b.awaitVerifiedStoreReward(rewardType, responseId, trialItemId) }
                             .onSuccess { claim ->
@@ -156,8 +162,8 @@ fun RewardCenterScreen() {
                     adReady = false
                 },
                 onClosed = {
-                    busy = null
-                    if (adsAllowed) adController.load { adReady = adController.ready }
+                    if (!earned) busy = null
+                    if (latestAdsAllowed) adController.load { adReady = adController.ready }
                     else {
                         adController.clear()
                         adReady = false
@@ -180,7 +186,7 @@ fun RewardCenterScreen() {
         val period = if (usage.periodDays == 1) sh("Bugün", "Today") else sh("Bu hafta", "This week")
         return "$period ${usage.used}/${usage.max}"
     }
-    fun canWatch(key: String): Boolean = adReady && busy == null && (passes?.left(key) ?: 1) > 0
+    fun canWatch(key: String): Boolean = adsAllowed && adReady && busy == null && (passes?.left(key) ?: 1) > 0
 
     LazyColumn(
         Modifier.fillMaxSize(),

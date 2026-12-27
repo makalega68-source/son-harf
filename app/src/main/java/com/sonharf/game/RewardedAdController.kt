@@ -10,18 +10,25 @@ import com.google.android.gms.ads.rewarded.RewardedAd
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 import com.google.android.gms.ads.rewarded.ServerSideVerificationOptions
 
+/** A late SDK result must not revive a load invalidated by consent, PRO or screen disposal. */
+internal class RewardAdLoadEpoch {
+    private var generation = 0L
+    fun begin(): Long = ++generation
+    fun invalidate() { generation++ }
+    fun isCurrent(request: Long): Boolean = request == generation
+}
+
 /** Optional rewarded ads. The thin non-game banner is handled separately by the app shell. */
 class RewardedAdController(private val context: Context) {
     private var rewardedAd: RewardedAd? = null
     private var loading = false
+    private val loadEpoch = RewardAdLoadEpoch()
     var ready: Boolean = false
         private set
 
     fun load(onState: (() -> Unit)? = null) {
         if (!AdPrivacyManager.adsAllowed) {
-            rewardedAd = null
-            loading = false
-            ready = false
+            clear()
             onState?.invoke()
             return
         }
@@ -30,12 +37,15 @@ class RewardedAdController(private val context: Context) {
             return
         }
         loading = true
+        val request = loadEpoch.begin()
         RewardedAd.load(
             context.applicationContext,
             BuildConfig.ADMOB_REWARDED_AD_UNIT_ID,
             AdRequest.Builder().build(),
             object : RewardedAdLoadCallback() {
                 override fun onAdLoaded(ad: RewardedAd) {
+                    if (!loadEpoch.isCurrent(request)) return
+                    if (!AdPrivacyManager.adsAllowed) { clear(); onState?.invoke(); return }
                     rewardedAd = ad
                     loading = false
                     ready = true
@@ -43,6 +53,7 @@ class RewardedAdController(private val context: Context) {
                 }
 
                 override fun onAdFailedToLoad(error: LoadAdError) {
+                    if (!loadEpoch.isCurrent(request)) return
                     rewardedAd = null
                     loading = false
                     ready = false
@@ -53,6 +64,7 @@ class RewardedAdController(private val context: Context) {
     }
 
     fun clear() {
+        loadEpoch.invalidate()
         rewardedAd = null
         loading = false
         ready = false
@@ -66,14 +78,14 @@ class RewardedAdController(private val context: Context) {
         verificationUserId: String? = null,
         verificationData: String? = null,
     ) {
-        if (!AdPrivacyManager.adsAllowed || verificationUserId.isNullOrBlank() || verificationData.isNullOrBlank()) {
+        if (!AdPrivacyManager.adsAllowed || activity.isFinishing || activity.isDestroyed ||
+            verificationUserId.isNullOrBlank() || verificationData.isNullOrBlank()) {
             onUnavailable()
             return
         }
         val ad = rewardedAd
         if (ad == null) {
             onUnavailable()
-            load()
             return
         }
         rewardedAd = null
@@ -83,7 +95,6 @@ class RewardedAdController(private val context: Context) {
         ad.fullScreenContentCallback = object : FullScreenContentCallback() {
             override fun onAdDismissedFullScreenContent() {
                 onClosed?.invoke()
-                load()
             }
 
             override fun onAdFailedToShowFullScreenContent(adError: AdError) {
@@ -92,6 +103,14 @@ class RewardedAdController(private val context: Context) {
                 load()
             }
         }
-        ad.show(activity) { onEarned(verificationData) }
+        // SDK callbacks are not trusted as a reward grant; the caller must still claim
+        // the verified server intent. Suppress duplicate callbacks for the same video.
+        var delivered = false
+        ad.show(activity) {
+            if (!delivered) {
+                delivered = true
+                onEarned(verificationData)
+            }
+        }
     }
 }
