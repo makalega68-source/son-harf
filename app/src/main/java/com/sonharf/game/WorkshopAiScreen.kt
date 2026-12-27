@@ -118,7 +118,7 @@ private fun WorkshopAiLevel.label() = when (this) {
                     else sh("AI · ${duel?.level?.label()} · $count kelime buldu", "AI · ${duel?.level?.label()} · $count words found"),
                     color = CircuitMuted, fontSize = 11.sp)
             }
-            Icon(Icons.Rounded.SmartToy, null, tint = CircuitPlayer)
+            Icon(Icons.Rounded.SmartToy, null, tint = com.sonharf.game.CircuitPlayer)
         }
         val current = duel
         val snapshot = view
@@ -146,7 +146,7 @@ private fun WorkshopAiLevel.label() = when (this) {
                     if (starting || dictionary == null && !loadingError) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     else Text(sh("AI MAÇINI BAŞLAT", "START AI MATCH"), fontWeight = FontWeight.Black)
                 }
-                if (loadingError) TextButton(onClick = { retry++ }) { Text(sh("Sözlüğü yeniden yükle", "Reload dictionary"), color = CircuitPlayer) }
+                if (loadingError) TextButton(onClick = { retry++ }) { Text(sh("Sözlüğü yeniden yükle", "Reload dictionary"), color = com.sonharf.game.CircuitPlayer) }
                 if (notice.isNotBlank()) Text(notice, color = CircuitOpponent)
                 Text(sh("AI antrenmanı · Sıralamaya etki etmez", "AI practice · Does not affect ranking"), color = CircuitMuted, fontSize = 12.sp)
             }
