@@ -8,7 +8,7 @@ import androidx.compose.ui.graphics.TileMode
 internal const val WALNUT_IVORY_THEME_ID = "theme_walnut_ivory"
 
 /** One set of board materials: frame, board surface, recessed squares, tiles and inks. */
-internal class BoardMaterial(
+internal data class BoardMaterial(
     val frame: Color,
     val frameEdge: Color,
     val frameShade: Color,
@@ -46,7 +46,7 @@ internal class BoardMaterial(
  * Both keep the emerald glow for the player's own tiles, as in the art.
  */
 internal object WordSiegeWalnutIvory {
-    val enabled: Boolean get() = SonHarfCosmetics.walnutTheme || SonHarfCosmetics.darkArenaTheme
+    val enabled: Boolean get() = SonHarfCosmetics.walnutTheme || SonHarfTheme.IsDark
 
     private val walnut = BoardMaterial(
         // Light honey-oak wood: warm and bright, so the ivory stones and bonus inlays read clearly.
@@ -91,25 +91,13 @@ internal object WordSiegeWalnutIvory {
     )
 
     private val blackGold = BoardMaterial(
-        frame = Color(0xFF0B0B0D),
+        frame = Color(0xFF242B30),
         frameEdge = Color(0xFFD9AE4F),
-        frameShade = Color(0xFF000000),
-        board = Color(0xFF16171A),
-        // Soft grey veins drifting across black marble.
-        boardGrain = Brush.linearGradient(
-            0f to Color(0xFF1B1C20),
-            .22f to Color(0xFF121316),
-            .40f to Color(0xFF26272C),
-            .47f to Color(0xFF15161A),
-            .70f to Color(0xFF1D1E22),
-            .88f to Color(0xFF101114),
-            1f to Color(0xFF1B1C20),
-            start = Offset.Zero,
-            end = Offset(160f, 110f),
-            tileMode = TileMode.Mirror,
-        ),
-        empty = Color(0xFF1E1F24),
-        emptyEdge = Color(0xFF3A3A40),
+        frameShade = Color(0xFF15191C),
+        board = Color(0xFF252C32),
+        boardGrain = Brush.linearGradient(listOf(Color(0xFF333B41), Color(0xFF252C32), Color(0xFF30383E))),
+        empty = Color(0xFF414A51),
+        emptyEdge = Color(0xFF66727B),
         // "Ivory" slots hold the glossy black tile face in this skin.
         ivory = Color(0xFF1F2025),
         ivoryShade = Color(0xFF0E0F12),
@@ -120,17 +108,29 @@ internal object WordSiegeWalnutIvory {
         mine = Color(0xFF2FCB7A),
         rival = Color(0xFFD94A4A),
         selection = Color(0xFFF2C75C),
-        bonus2H = Color(0xFF173D39),
-        bonus3H = Color(0xFF0F2D2A),
-        bonus2K = Color(0xFF4A3912),
-        bonus3K = Color(0xFF392508),
+        bonus2H = Color(0xFF235C58),
+        bonus3H = Color(0xFF174644),
+        bonus2K = Color(0xFF705124),
+        bonus3K = Color(0xFF65401F),
         bonus4K = Color(0xFF131B31),
         bonusStar = Color(0xFF5A4716),
         bonusBorder = Color(0xFF8A6D2E),
-        bonusLabel = Color(0xFFF2D58A),
+        bonusLabel = Color(0xFFFFE9BD),
     )
 
-    private val m: BoardMaterial get() = if (SonHarfCosmetics.darkArenaTheme) blackGold else walnut
+    private val petrol = blackGold.copy(
+        frame = Color(0xFF174B53), frameEdge = Color(0xFF80BCBC), frameShade = Color(0xFF10343D),
+        board = Color(0xFF245059),
+        boardGrain = Brush.linearGradient(listOf(Color(0xFF315C64), Color(0xFF20434C))),
+        empty = Color(0xFF416770), emptyEdge = Color(0xFF72939A),
+        ivory = walnut.ivory, ivoryShade = walnut.ivoryShade, ivoryHighlight = walnut.ivoryHighlight,
+        ink = walnut.ink, secondaryInk = walnut.secondaryInk, bevel = walnut.bevel,
+    )
+    private val m: BoardMaterial get() = when {
+        SonHarfCosmetics.darkArenaTheme -> blackGold
+        SonHarfCosmetics.petrolMenus -> petrol
+        else -> walnut
+    }
 
     val frame: Color get() = m.frame
     val frameEdge: Color get() = m.frameEdge

@@ -206,13 +206,13 @@ internal fun WordSiegePracticeStatusBar(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
-        color = Color(0xFFF4F1E8),
-        border = BorderStroke(1.dp, Color(0xFFB6C4BB)),
+        color = WordSiegeGameUi.SurfaceSoft,
+        border = BorderStroke(1.dp, WordSiegeGameUi.Border),
     ) {
         Text(
             message,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = if (compact) 6.dp else 8.dp),
-            color = Color(0xFF29483B),
+            color = WordSiegeGameUi.Text,
             fontSize = if (compact) 8.sp else 9.sp,
             lineHeight = if (compact) 10.sp else 12.sp,
             fontWeight = FontWeight.Bold,

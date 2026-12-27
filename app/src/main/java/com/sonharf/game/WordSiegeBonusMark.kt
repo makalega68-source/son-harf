@@ -57,16 +57,17 @@ internal fun WordSiegeBonusMark(
     glyphSize: TextUnit,
 ) {
     val glyph = WordSiegeBonusStyle.glyph(code)
+    val inlaid = WordSiegeWalnutIvory.enabled || WordSiegeBoardSkins.active?.dark == true
+    val ink = if (inlaid) Color(0xFFFFE9BD) else themeLabel
     if (glyph.isNotEmpty()) {
         // Text is the entire multiplier mark: no object, badge or secondary caption.
         Box(
             Modifier.fillMaxSize().then(
-                if (WordSiegeWalnutIvory.enabled || WordSiegeBoardSkins.active?.dark == true)
-                    Modifier.background(Color(0xFFF3EEE3)) else Modifier,
+                if (inlaid) Modifier.background(wordSiegeCellBrush(wordSiegeLegendSurface(code), false, true)) else Modifier,
             ), contentAlignment = Alignment.Center,
         ) {
             Text(
-                glyph, style = BonusMarkText, color = WordSiegeBonusStyle.Graphite,
+                glyph, style = BonusMarkText, color = ink,
                 fontSize = glyphSize, maxLines = 1, softWrap = false,
                 textAlign = TextAlign.Center,
             )
@@ -80,15 +81,14 @@ internal fun WordSiegeBonusMark(
     }
     Column(
         Modifier.fillMaxSize().then(
-            if (WordSiegeWalnutIvory.enabled || WordSiegeBoardSkins.active?.dark == true)
-                Modifier.background(Color(0xFFF3E8CD)) else Modifier,
+            if (inlaid) Modifier.background(wordSiegeCellBrush(wordSiegeLegendSurface(code), false, true)) else Modifier,
         ).padding(if (overview) 2.dp else 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        WordSiegeGoldEmblem(star, Modifier.weight(1f).fillMaxSize())
+        WordSiegeGoldEmblem(star, Modifier.weight(1f).fillMaxSize(), inlaid)
         if (star && !overview) {
-            Text("+25", style = BonusMarkText, color = WordSiegeBonusStyle.Graphite,
+            Text("+25", style = BonusMarkText, color = ink,
                 fontSize = 10.sp, lineHeight = 11.sp, maxLines = 1)
         }
     }
@@ -96,13 +96,13 @@ internal fun WordSiegeBonusMark(
 
 /** Vector metalwork stays crisp at both zoom levels and requires no idle animation. */
 @Composable
-private fun WordSiegeGoldEmblem(star: Boolean, modifier: Modifier) {
+private fun WordSiegeGoldEmblem(star: Boolean, modifier: Modifier, inlaid: Boolean) {
     androidx.compose.foundation.Canvas(modifier) {
         val radius = size.minDimension * .43f
         val gold = WordSiegeBonusStyle.SealGold
         drawCircle(
             androidx.compose.ui.graphics.Brush.radialGradient(
-                listOf(Color(0xFFFFF9E8), Color(0xFFE9D5A7)), center = center, radius = radius,
+                if (inlaid) listOf(Color(0xFF806638), Color(0xFF47351D)) else listOf(Color(0xFFFFF9E8), Color(0xFFE9D5A7)), center = center, radius = radius,
             ), radius = radius, center = center,
         )
         drawCircle(gold.copy(alpha = .65f), radius, center,
@@ -171,7 +171,14 @@ internal fun wordSiegeCellBrush(base: Color, raised: Boolean, walnut: Boolean): 
     }
 
 /** Light-board cell colours of each bonus, used to draw the tutorial's picture of the cell. */
-private fun wordSiegeLegendSurface(code: String): Color = when (code) {
+private fun wordSiegeLegendSurface(code: String): Color = if (WordSiegeWalnutIvory.enabled || WordSiegeBoardSkins.active?.dark == true) when (code) {
+    "2H" -> Color(0xFF235C58)
+    "3H" -> Color(0xFF174644)
+    "2K" -> Color(0xFF705124)
+    "3K" -> Color(0xFF65401F)
+    WordSiegeBoardSpec.CenterBonus -> Color(0xFF36475D)
+    else -> Color(0xFF695127)
+} else when (code) {
     "2H" -> Color(0xFFE0F3EF)
     "3H" -> Color(0xFFC3E7DF)
     "2K" -> Color(0xFFFFF0D3)
@@ -222,10 +229,10 @@ internal fun WordSiegeBonusLegend(compact: Boolean, modifier: Modifier = Modifie
                                 glyphSize = if (compact) 12.sp else 14.sp,
                             )
                         }
-                        Text("=", color = Color(0xFF3F554A), fontSize = if (compact) 13.sp else 15.sp, fontWeight = FontWeight.Black)
+                        Text("=", color = WordSiegeGameUi.Muted, fontSize = if (compact) 13.sp else 15.sp, fontWeight = FontWeight.Black)
                         Text(
                             wordSiegeBonusEquation(code, turkish),
-                            color = Color(0xFF17372C),
+                            color = WordSiegeGameUi.Text,
                             fontSize = if (compact) 10.sp else 11.sp,
                             lineHeight = if (compact) 12.sp else 13.sp,
                             fontWeight = FontWeight.Bold,

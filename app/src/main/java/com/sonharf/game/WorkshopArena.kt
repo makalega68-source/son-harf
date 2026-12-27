@@ -57,8 +57,8 @@ internal fun workshopPaceShare(mine: Int, rival: Int?): Float =
             run = WorkshopRun()
         }
     }
-    val accent = if (last) CircuitRed else CircuitGold
-    BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(CircuitInk, Color(0xFF103344), CircuitInk)))) {
+    val accent = if (last) CircuitOpponent else CircuitHeading
+    BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(CircuitBackground, CircuitRaised, CircuitBackground)))) {
         val space = maxHeight
         val compact = maxHeight < 605.dp
         val tiny = maxHeight < 485.dp
@@ -75,20 +75,20 @@ internal fun workshopPaceShare(mine: Int, rival: Int?): Float =
                         countdown > 0 -> sh("HAZIRLAN", "GET READY")
                         last -> sh("SON 10 SANİYE", "FINAL 10 SECONDS")
                         else -> sh("7 HARF  /  60 sn", "7 TILES  /  60 s")
-                    }, color = if (last) CircuitRed else Color(0xFFBCD5DF), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    }, color = if (last) CircuitOpponent else CircuitMuted, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val left = room.mySide
                     for (side in listOf(left, 1-left)) {
                         val own = side == left
-                        val tint = if (own) CircuitBlue else CircuitRed
+                        val tint = if (own) CircuitPlayer else CircuitOpponent
                         val name = room.players.firstOrNull { it.side == side }?.name.orEmpty()
                         Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
-                            .background(Brush.linearGradient(listOf(tint.copy(.14f), Color(0xFF0B2133))))
+                            .background(Brush.linearGradient(listOf(tint.copy(.12f), CircuitSurface)))
                             .border(1.dp, tint.copy(.54f), RoundedCornerShape(16.dp))
                             .padding(horizontal = 10.dp, vertical = if (compact) 4.dp else 8.dp)) {
-                            Text(name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                            Text(name, color = CircuitText, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(if (own) CircuitRules.displayScore(if (side == 0) room.score0 else room.score1) else "?",
@@ -96,28 +96,28 @@ internal fun workshopPaceShare(mine: Int, rival: Int?): Float =
                                 if (!own) Icon(Icons.Rounded.Lock, null, tint = tint, modifier = Modifier.padding(start = 5.dp).size(14.dp))
                             }
                             if (!tiny) Text(if (own) sh("Geçici puan","Provisional") else sh("Finalde açılır","At the finish"),
-                                color = Color(0xFFD0E4E9), fontSize = 10.sp, maxLines = 1)
+                                color = CircuitMuted, fontSize = 10.sp, maxLines = 1)
                         }
                         if (own) {
-                            Box(Modifier.size(if (compact) 62.dp else 76.dp).background(Color(0xFF081A2B), CircleShape),
+                            Box(Modifier.size(if (compact) 62.dp else 76.dp).background(CircuitSurface, CircleShape),
                                 contentAlignment = Alignment.Center) {
                                 Canvas(Modifier.fillMaxSize().padding(3.dp)) {
                                     val ring = Stroke(3.dp.toPx(), cap = StrokeCap.Round)
-                                    drawCircle(Color(0xFF234456), style = ring)
+                                    drawCircle(CircuitBorder, style = ring)
                                     drawArc(accent, -90f, 360f * (if (countdown > 0) 1f else (seconds/60f).coerceIn(0f,1f)),
                                         false, style = ring)
                                 }
                                 Text((if (countdown > 0) countdown else seconds).toString(), fontWeight = FontWeight.Black,
-                                    color = if (last || countdown > 0) accent else Color.White, fontSize = if (compact) 23.sp else 29.sp,
+                                    color = if (last || countdown > 0) accent else CircuitText, fontSize = if (compact) 23.sp else 29.sp,
                                     maxLines = 1)
                             }
                         }
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(sh("${mine.size} kelime", "${mine.size} words"), color = CircuitBlue, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    Text(sh("KELİME YARIŞI","WORD RACE"), color = Color(0xFFBDD3DD), fontSize = 10.sp, letterSpacing = 1.sp)
-                    Text(if (rival == null) "—" else sh("$rival kelime","$rival words"), color = CircuitRed, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(sh("${mine.size} kelime", "${mine.size} words"), color = CircuitPlayer, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(sh("KELİME YARIŞI","WORD RACE"), color = CircuitMuted, fontSize = 10.sp, letterSpacing = 1.sp)
+                    Text(if (rival == null) "—" else sh("$rival kelime","$rival words"), color = CircuitOpponent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
                 val balance = workshopPaceShare(mine.size, rival)
                 Canvas(Modifier.fillMaxWidth().height(7.dp)) {
@@ -135,24 +135,24 @@ internal fun workshopPaceShare(mine: Int, rival: Int?): Float =
                     countdown > 0 -> sh("Aynı 7 harf. Ortak kelimeler sıfır puan.", "Same 7 letters. Shared words score zero.")
                     seconds == 0 -> sh("Süre doldu · Sonuç doğrulanıyor","Time's up · Verifying the result")
                     else -> sh("Kelimeler süre bitene kadar gizli.","Words stay hidden until time is up.")
-                }, color = if (notice.isNotEmpty() && word.isNotEmpty()) CircuitRed else Color(0xFFC4E7ED),
+                }, color = if (notice.isNotEmpty() && word.isNotEmpty()) CircuitOpponent else CircuitMuted,
                     fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 15.sp,
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 if (mine.isNotEmpty()) {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         mine.forEach { move ->
-                            Text(circuitUpper(move.word, room.language) + "  +${move.points}", color = CircuitBlue,
+                            Text(circuitUpper(move.word, room.language) + "  +${move.points}", color = CircuitPlayer,
                                 fontWeight = FontWeight.Bold, fontSize = 12.sp,
-                                modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xFF134958)).padding(horizontal=11.dp,vertical=7.dp))
+                                modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(CircuitRaised).padding(horizontal=11.dp,vertical=7.dp))
                         }
                     }
                 } else if (!compact) {
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF102E40))
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(CircuitSurface)
                         .padding(10.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.AutoAwesome, null, tint = CircuitGold, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.AutoAwesome, null, tint = CircuitHeading, modifier = Modifier.size(16.dp))
                         Text(sh("  Harf başına 10  ·  Ortak kelime 0","  Unique words +10 per letter  ·  Shared 0"),
-                            color = CircuitGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            color = CircuitHeading, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 if (word.length >= 3 && notice.contains(sh("sözlüğ","dictionary"), ignoreCase = true))

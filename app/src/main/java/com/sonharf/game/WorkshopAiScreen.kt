@@ -106,19 +106,19 @@ private fun WorkshopAiLevel.label() = when (this) {
         }
     }
     BackHandler(onBack = onBack)
-    Column(Modifier.fillMaxSize().background(CircuitInk).statusBarsPadding().navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(CircuitBackground).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, sh("Atölyeye dön", "Back to workshop"), tint = CircuitGold) }
+            IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, sh("Atölyeye dön", "Back to workshop"), tint = CircuitHeading) }
             Column(Modifier.weight(1f)) {
-                Text(sh("ATÖLYE · AI RAKİP", "WORKSHOP · AI RIVAL"), color = CircuitGold,
+                Text(sh("ATÖLYE · AI RAKİP", "WORKSHOP · AI RIVAL"), color = CircuitHeading,
                     fontWeight = FontWeight.Black, fontSize = 15.sp)
                 val count = view?.rivalWordCount ?: 0
                 Text(if (duel == null) sh("Bilgisayara karşı Akıl Savaşı", "Battle of Wits against the computer")
                     else if (view?.finished == false) sh("AI · ${duel?.level?.label()} · 60 saniye", "AI · ${duel?.level?.label()} · 60 seconds")
                     else sh("AI · ${duel?.level?.label()} · $count kelime buldu", "AI · ${duel?.level?.label()} · $count words found"),
-                    color = Color(0xFFB8CFD5), fontSize = 11.sp)
+                    color = CircuitMuted, fontSize = 11.sp)
             }
-            Icon(Icons.Rounded.SmartToy, null, tint = CircuitBlue)
+            Icon(Icons.Rounded.SmartToy, null, tint = CircuitPlayer)
         }
         val current = duel
         val snapshot = view
@@ -126,18 +126,18 @@ private fun WorkshopAiLevel.label() = when (this) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 CircuitStudio(emotion = "Excited", modifier = Modifier.fillMaxWidth().height(180.dp))
-                Text(sh("YEDİ HARF. AYNI ŞANS.", "SEVEN LETTERS. THE SAME CHANCE."), color = CircuitGold,
+                Text(sh("YEDİ HARF. AYNI ŞANS.", "SEVEN LETTERS. THE SAME CHANCE."), color = CircuitHeading,
                     fontSize = 23.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
                 Text(sh("İkinize aynı 7 harf verilir. 60 saniyede en iyi kelimelerini bul. Ortak kelimeler 0; farklı kelimeler harf başına 10 puan.",
                     "Both sides receive the same 7 letters. Find your best words in 60 seconds. Shared words score 0; unique words score 10 per letter."),
-                    color = Color(0xFFBED1D7), textAlign = TextAlign.Center, fontSize = 14.sp, lineHeight = 21.sp)
+                    color = CircuitMuted, textAlign = TextAlign.Center, fontSize = 14.sp, lineHeight = 21.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     WorkshopAiLevel.entries.forEach { choice ->
                         FilterChip(selected = level == choice, onClick = { level = choice }, enabled = !starting,
                             label = { Text(choice.label(), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
                             modifier = Modifier.weight(1f),
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CircuitGold,
-                                selectedLabelColor = CircuitInk, labelColor = CircuitGold))
+                                selectedLabelColor = CircuitInk, labelColor = CircuitHeading))
                     }
                 }
                 Button(onClick = { start() }, enabled = dictionary != null && !starting,
@@ -146,9 +146,9 @@ private fun WorkshopAiLevel.label() = when (this) {
                     if (starting || dictionary == null && !loadingError) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     else Text(sh("AI MAÇINI BAŞLAT", "START AI MATCH"), fontWeight = FontWeight.Black)
                 }
-                if (loadingError) TextButton(onClick = { retry++ }) { Text(sh("Sözlüğü yeniden yükle", "Reload dictionary"), color = CircuitBlue) }
-                if (notice.isNotBlank()) Text(notice, color = CircuitRed)
-                Text(sh("AI antrenmanı · Sıralamaya etki etmez", "AI practice · Does not affect ranking"), color = Color(0xFF94B2BE), fontSize = 12.sp)
+                if (loadingError) TextButton(onClick = { retry++ }) { Text(sh("Sözlüğü yeniden yükle", "Reload dictionary"), color = CircuitPlayer) }
+                if (notice.isNotBlank()) Text(notice, color = CircuitOpponent)
+                Text(sh("AI antrenmanı · Sıralamaya etki etmez", "AI practice · Does not affect ranking"), color = CircuitMuted, fontSize = 12.sp)
             }
         } else {
             val room = workshopAiRoom(current, snapshot, generation, startWall, wallNow, playerName)

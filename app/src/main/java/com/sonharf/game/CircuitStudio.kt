@@ -37,6 +37,15 @@ internal val CircuitInk = Color(0xFF071B2B)
 internal val CircuitGold = Color(0xFFF3CC80)
 internal val CircuitBlue = Color(0xFF67E2EB)
 internal val CircuitRed = Color(0xFFFF9A82)
+internal val CircuitBackground get() = SonHarfTheme.Background
+internal val CircuitSurface get() = SonHarfTheme.Surface
+internal val CircuitRaised get() = SonHarfTheme.SurfaceSecondary
+internal val CircuitText get() = SonHarfTheme.TextPrimary
+internal val CircuitMuted get() = SonHarfTheme.TextSecondary
+internal val CircuitBorder get() = SonHarfTheme.Border
+internal val CircuitHeading get() = if (SonHarfTheme.IsDark) Color(0xFFFFD98B) else Color(0xFF79531C)
+internal val CircuitPlayer get() = if (SonHarfTheme.IsDark) Color(0xFF81E6C0) else Color(0xFF16673F)
+internal val CircuitOpponent get() = if (SonHarfTheme.IsDark) Color(0xFFFFA893) else Color(0xFF9F302B)
 
 /** The original articulated Obi rig; lightweight 3D scenery for castles and the letter press.
  * No gameplay depends on a renderer. Character identity comes from the authored mascot art.

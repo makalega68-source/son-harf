@@ -37,14 +37,14 @@ internal fun workshopRemoveLetter(word: String, index: Int): String =
     var order by remember(letters) { mutableStateOf(letters.indices.toList()) }
     val gap = if (compact) 5.dp else 9.dp
     val used = workshopUsedSlots(letters, word, language)
-    Surface(color = Color(0xFF102D3A), shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+    Surface(color = CircuitSurface, shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
         border = BorderStroke(1.dp, CircuitGold.copy(alpha = .35f))) {
         Column(Modifier.fillMaxWidth().padding(horizontal=13.dp, vertical=gap), verticalArrangement = Arrangement.spacedBy(gap)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(word.ifBlank { sh("KELİMENİ KUR", "BUILD YOUR WORD") }, color = CircuitGold,
+            Text(word.ifBlank { sh("KELİMENİ KUR", "BUILD YOUR WORD") }, color = CircuitHeading,
                 fontWeight = FontWeight.Black, fontSize = 16.sp, modifier = Modifier.weight(1f), maxLines = 1)
             Text(if (word.length >= 3) sh("Olası +${word.length*10}", "Up to +${word.length*10}") else sh("En az 3 harf", "3+ letters"),
-                fontSize = 12.sp, fontWeight = FontWeight.Bold, color = CircuitBlue)
+                fontSize = 12.sp, fontWeight = FontWeight.Bold, color = CircuitPlayer)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 repeat(7) { index ->
@@ -53,13 +53,13 @@ internal fun workshopRemoveLetter(word: String, index: Int): String =
                         onWord(workshopRemoveLetter(word, index)); SonHarfSoundFx.typingClick()
                     }, contentAlignment = Alignment.Center) {
                         if (glyph.isEmpty()) Surface(Modifier.fillMaxSize().padding(2.dp), shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFF1D404D), border = BorderStroke(1.dp, Color(0xFF46616A))) {}
+                            color = CircuitRaised, border = BorderStroke(1.dp, CircuitBorder)) {}
                         else DuelDie(glyph, CircuitBlue, CircuitInk, Modifier.fillMaxSize(), gold = false,
                             large = false, description = sh("Seçili harf ${index + 1} $glyph", "Selected letter ${index + 1} $glyph"), pitch = { 6f }, yaw = { 0f })
                     }
                 }
             }
-            Text(sh("Silmek için üstteki harfe dokun", "Tap a selected letter to remove it"), color = Color(0xFFADC4CD), fontSize = 11.sp)
+            Text(sh("Silmek için üstteki harfe dokun", "Tap a selected letter to remove it"), color = CircuitMuted, fontSize = 11.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 order.forEach { index ->
                     val ch = letters[index]
@@ -78,11 +78,11 @@ internal fun workshopRemoveLetter(word: String, index: Int): String =
                     val next = order.shuffled()
                     order = if (order == next) order.drop(1) + order.take(1) else next
                     SonHarfSoundFx.tap()
-                },enabled = enabled,modifier = Modifier.clip(CircleShape).background(Color(0xFF204858))) {
-                    Icon(Icons.Rounded.Shuffle, sh("Harfleri karıştır","Shuffle tiles"), tint = CircuitBlue)
+                },enabled = enabled,modifier = Modifier.clip(CircleShape).background(CircuitRaised)) {
+                    Icon(Icons.Rounded.Shuffle, sh("Harfleri karıştır","Shuffle tiles"), tint = CircuitPlayer)
                 }
                 OutlinedButton(onClick = { onWord("") }, enabled = enabled && word.isNotEmpty(), modifier = Modifier.weight(1f).height(48.dp), contentPadding = PaddingValues(horizontal=2.dp)) {
-                    Text(sh("TEMİZLE", "CLEAR"), color = CircuitGold, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(sh("TEMİZLE", "CLEAR"), color = CircuitHeading, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Button(onClick = onSubmit, enabled = enabled && word.length >= 3 && CircuitRules.fits(word, letters, language),
                     modifier = Modifier.weight(1.51f).height(48.dp), contentPadding = PaddingValues(horizontal=3.dp), colors = ButtonDefaults.buttonColors(containerColor = CircuitGold, contentColor = CircuitInk)) {

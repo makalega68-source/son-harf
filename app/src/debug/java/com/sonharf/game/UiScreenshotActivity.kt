@@ -64,6 +64,15 @@ class UiScreenshotActivity : ComponentActivity() {
         if (intent.getStringExtra("game_stage") == "expert") SonHarfCosmetics.gameThemeId = "theme_black"
         if (intent.hasExtra("review_stage")) SonHarfCosmetics.gameThemeId =
             if (intent.getStringExtra("review_stage").orEmpty().contains("dark")) "theme_black" else null
+        intent.getStringExtra("theme_review")?.let { theme ->
+            SonHarfCosmetics.menuPetrol = theme == "petrol"
+            SonHarfCosmetics.gameThemeId = when (theme) {
+                "black" -> "theme_black"
+                "walnut" -> WALNUT_IVORY_THEME_ID
+                else -> null
+            }
+            android.util.Log.i("ThemeQA", "theme=$theme dark=${SonHarfTheme.IsDark} active=${SonHarfCosmetics.activeThemeId}")
+        }
         setContent {
             if (intent.hasExtra("review_stage")) EntryAndStoreReview(intent.getStringExtra("review_stage").orEmpty())
             else if (intent.hasExtra("game_stage")) GameStageFixture(intent.getStringExtra("game_stage").orEmpty())

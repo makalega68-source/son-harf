@@ -17,7 +17,7 @@ internal object KelimeKusatmasiPalette {
     val MonsterPink = Color(0xFFE0A82E)
     val MonsterOrange = Color(0xFFE0A82E)
     val MonsterText: Color get() = if (SonHarfCosmetics.darkArenaTheme) Color(0xFFEEF2F6) else if (SonHarfCosmetics.petrolMenus) Color(0xFFF2F8F9) else if (SonHarfCosmetics.walnutTheme) Color(0xFF3A2417) else Color(0xFF243142)
-    val MonsterMuted: Color get() = if (SonHarfCosmetics.darkArenaTheme) Color(0xFFA3AFBD) else if (SonHarfCosmetics.petrolMenus) Color(0xFFA8C8CF) else if (SonHarfCosmetics.walnutTheme) Color(0xFF7A6650) else Color(0xFF6B7A8C)
+    val MonsterMuted: Color get() = if (SonHarfCosmetics.darkArenaTheme) Color(0xFFA3AFBD) else if (SonHarfCosmetics.petrolMenus) Color(0xFFC1DCE0) else if (SonHarfCosmetics.walnutTheme) Color(0xFF66523D) else Color(0xFF526477)
     val MonsterBorder: Color get() = if (SonHarfCosmetics.darkArenaTheme) Color(0xFF313A46) else if (SonHarfCosmetics.petrolMenus) Color(0xFF2A7486) else if (SonHarfCosmetics.walnutTheme) Color(0xFFCDB58E) else Color(0xFFD2DBE5)
 
     val Ivory = Color(0xFFFFFFFF)

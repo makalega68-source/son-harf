@@ -35,17 +35,17 @@ internal fun nextJourneyMission(all: List<UnifiedMissionDto>) =
             }
         }
     }
-    Surface(onClick=onProgress, shape=RoundedCornerShape(18.dp), color=Color(0xFF11394A),
+    Surface(onClick=onProgress, shape=RoundedCornerShape(18.dp), color=CircuitRaised,
         border=BorderStroke(1.dp,CircuitBlue.copy(.6f))) {
         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-            Text(sh("Görevler ve İlerleme","Missions & Progress"),color=CircuitBlue,fontSize=17.sp,fontWeight=FontWeight.Black)
+            Text(sh("Görevler ve İlerleme","Missions & Progress"),color=CircuitPlayer,fontSize=17.sp,fontWeight=FontWeight.Black)
             next?.let { goal ->
-                Text(sh(goal.titleTr,goal.titleEn),color=Color.White,fontSize=14.sp)
+                Text(sh(goal.titleTr,goal.titleEn),color=CircuitText,fontSize=14.sp)
                 LinearProgressIndicator(progress={ (goal.progress.toFloat()/goal.target.coerceAtLeast(1)).coerceIn(0f,1f) },
-                    modifier=Modifier.fillMaxWidth(),color=CircuitGold,trackColor=CircuitInk)
+                    modifier=Modifier.fillMaxWidth(),color=CircuitHeading,trackColor=CircuitInk)
                 Text((if(goal.completed) sh("Ödülünü al","Claim reward") else "${goal.progress} / ${goal.target}")+
-                    "   ·   +${goal.rewardCoins} "+goldUnit(),color=CircuitGold,fontWeight=FontWeight.Bold)
-            } ?: Text(sh("Hızlı eğitim  ·  Günlük hedefler  ·  Sezon","Quick training  ·  Daily goals  ·  Season"),color=Color.White,fontSize=13.sp)
+                    "   ·   +${goal.rewardCoins} "+goldUnit(),color=CircuitHeading,fontWeight=FontWeight.Bold)
+            } ?: Text(sh("Hızlı eğitim  ·  Günlük hedefler  ·  Sezon","Quick training  ·  Daily goals  ·  Season"),color=CircuitText,fontSize=13.sp)
         }
     }
     HomeDiscoveryCard(if (club == null) sh("Kulüp bul","Find a club") else sh("Kulübüm","My club"), club?.let {
@@ -69,12 +69,12 @@ internal fun nextJourneyMission(all: List<UnifiedMissionDto>) =
     var tab by remember { mutableIntStateOf(0) }
     BackHandler { if (tab != 0) tab = 0 else onBack() }
     Column(Modifier.fillMaxSize().background(if (tab == 0) LobbyPalette.Paper else CircuitInk)) {
-        Row(Modifier.fillMaxWidth().background(CircuitInk).horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),
+        Row(Modifier.fillMaxWidth().background(CircuitBackground).horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),
             horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
-            TextButton(onClick=onBack) { Text(sh("Geri","Back"),color=Color.White) }
+            TextButton(onClick=onBack) { Text(sh("Geri","Back"),color=CircuitText) }
             listOf(sh("Görevler","Goals"),sh("Hızlı eğitim","Training"),sh("Sezon","Season")).forEachIndexed { index, label ->
                 TextButton(onClick={tab=index},contentPadding=PaddingValues(5.dp)) {
-                    Text(label,color=if(tab==index) CircuitGold else CircuitBlue,fontWeight=FontWeight.Bold)
+                    Text(label,color=if(tab==index) CircuitHeading else CircuitPlayer,fontWeight=FontWeight.Bold)
                 }
             }
         }
@@ -95,22 +95,22 @@ internal fun nextJourneyMission(all: List<UnifiedMissionDto>) =
     var retry by remember(en) { mutableStateOf(false) }
     LaunchedEffect(step) { ArenaMetrics.record("training",step.toString()) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-        Text(sh("İlk düellon","Your first duel"),color=CircuitGold,fontSize=24.sp,fontWeight=FontWeight.Black)
-        LinearProgressIndicator(progress={step/2f},modifier=Modifier.fillMaxWidth(),color=CircuitBlue)
+        Text(sh("İlk düellon","Your first duel"),color=CircuitHeading,fontSize=24.sp,fontWeight=FontWeight.Black)
+        LinearProgressIndicator(progress={step/2f},modifier=Modifier.fillMaxWidth(),color=CircuitPlayer)
         when(step) {
             0 -> {
-                Text(sh("SON HARF   ·   KALEM","LAST LETTER   ·   TEAM"),color=Color.White,fontWeight=FontWeight.Bold,fontSize=22.sp)
-                Text(sh("Zinciri M ile başlayan bir kelimeyle sürdür.","Continue the chain with a word starting with M."),color=CircuitBlue)
+                Text(sh("SON HARF   ·   KALEM","LAST LETTER   ·   TEAM"),color=CircuitText,fontWeight=FontWeight.Bold,fontSize=22.sp)
+                Text(sh("Zinciri M ile başlayan bir kelimeyle sürdür.","Continue the chain with a word starting with M."),color=CircuitPlayer)
                 listOf(sh("ELMA","APPLE"),sh("MASA","MINT"),sh("KUŞ","BIRD")).forEachIndexed { i, choice ->
                     OutlinedButton(onClick={ retry=i!=1; if(!retry) { step=1; SonHarfSoundFx.tap() } },modifier=Modifier.fillMaxWidth()) {
-                        Text(choice,color=Color.White)
+                        Text(choice,color=CircuitText)
                     }
                 }
             }
             1 -> {
-                Text(sh("ATÖLYE   ·   ELMA","WORKSHOP   ·   TEAM"),color=Color.White,fontWeight=FontWeight.Bold,fontSize=22.sp)
+                Text(sh("ATÖLYE   ·   ELMA","WORKSHOP   ·   TEAM"),color=CircuitText,fontWeight=FontWeight.Bold,fontSize=22.sp)
                 Text(sh("Alttaki taşlarla ELMA yaz ve gönder. Ortak kelime sıfır, sadece sende varsa 40 puan.",
-                    "Build TEAM and send it. Shared words score zero. If only you found it, score 40."),color=CircuitBlue)
+                    "Build TEAM and send it. Shared words score zero. If only you found it, score 40."),color=CircuitPlayer)
                 WorkshopLetterComposer(if(en) "maetird" else "alemktr",word,if(en)"en" else "tr",true,
                     onWord={word=it;retry=false},onSubmit={
                         retry=word!=sh("ELMA","TEAM")
@@ -118,14 +118,14 @@ internal fun nextJourneyMission(all: List<UnifiedMissionDto>) =
                     })
             }
             else -> {
-                Text(sh("Hazırsın!","You’re ready!"),color=CircuitGold,fontWeight=FontWeight.Black,fontSize=28.sp)
+                Text(sh("Hazırsın!","You’re ready!"),color=CircuitHeading,fontWeight=FontWeight.Black,fontSize=28.sp)
                 Text(sh("Taht Savaşı’nda aynı rakibe karşı iki oyun kazan. İlk durak Son Harf.",
-                    "Win two games against the same rival in Throne War. Start with Last Letter."),color=Color.White)
+                    "Win two games against the same rival in Throne War. Start with Last Letter."),color=CircuitText)
                 Button(onClick=onArena,modifier=Modifier.fillMaxWidth()) { Text(sh("Taht Arenası’na git","Open Throne Arena")) }
-                TextButton(onClick={step=0;word=""}) { Text(sh("Yeniden dene","Try again"),color=CircuitBlue) }
+                TextButton(onClick={step=0;word=""}) { Text(sh("Yeniden dene","Try again"),color=CircuitPlayer) }
             }
         }
-        if(retry) Text(sh("Tekrar dene. Yukarıdaki örneğe bak.","Try again. Look at the example above."),color=CircuitRed)
+        if(retry) Text(sh("Tekrar dene. Yukarıdaki örneğe bak.","Try again. Look at the example above."),color=CircuitOpponent)
     }
 }
 

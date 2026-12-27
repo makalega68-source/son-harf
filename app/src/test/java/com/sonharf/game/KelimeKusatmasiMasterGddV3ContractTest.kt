@@ -17,7 +17,7 @@ class KelimeKusatmasiMasterGddV3ContractTest {
             "0xFFE0A82E", // Gold
             "0xFF3E9F4D", // Player green
             "0xFFD0514A", // Rival red
-            "0xFF6B7A8C", // Muted
+            "0xFF526477", // Muted, stronger small-text contrast
         ).forEach { token -> assertTrue("Missing current theme palette token $token", theme.contains(token)) }
 
         assertTrue(theme.contains("val IsDark: Boolean get() = alternateDark"))
