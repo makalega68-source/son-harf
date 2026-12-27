@@ -1,0 +1,126 @@
+package com.sonharf.game
+
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Rect
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.InputDevice
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.File
+
+/** Direct accessibility traversal avoids UiAutomator dump's idle wait during the live clock. */
+class PremierFinalDeviceTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val automation = instrumentation.uiAutomation
+    private val context = instrumentation.targetContext
+    private val evidence = File(context.filesDir, "qa-evidence").apply { mkdirs() }
+
+    private fun nodes(): List<AccessibilityNodeInfo> {
+        val root = automation.rootInActiveWindow ?: return emptyList()
+        val result = mutableListOf<AccessibilityNodeInfo>()
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            result.add(node)
+            repeat(node.childCount) { i -> node.getChild(i)?.let(queue::addLast) }
+        }
+        return result
+    }
+
+    private fun matches(node: AccessibilityNodeInfo, value: String): Boolean =
+        listOf(node.text?.toString(), node.contentDescription?.toString()).any {
+            it == value || (value == "GÖNDER" && it?.startsWith(value) == true)
+        }
+
+    private fun await(label: String, timeoutMs: Long = 8_000L, clickable: Boolean = false): AccessibilityNodeInfo {
+        val end = SystemClock.elapsedRealtime()+timeoutMs
+        var recent = emptyList<AccessibilityNodeInfo>()
+        do {
+            recent = nodes()
+            recent.firstOrNull { matches(it,label) && (!clickable || (it.isClickable && it.isEnabled)) }?.let { return it }
+            SystemClock.sleep(80L)
+        } while(SystemClock.elapsedRealtime()<end)
+        throw AssertionError("Missing '$label': "+recent.map { it.text?.toString() ?: it.contentDescription?.toString() })
+    }
+
+    private fun touch(label: String) {
+        val node = await(label, 2_000L, true)
+        val bounds = Rect().also(node::getBoundsInScreen)
+        assertTrue("Touch target outside screen: $label", bounds.width()>0 && bounds.height()>0)
+        val start = SystemClock.uptimeMillis()
+        val x=bounds.exactCenterX(); val y=bounds.exactCenterY()
+        val down=MotionEvent.obtain(start,start,MotionEvent.ACTION_DOWN,x,y,0)
+        val up=MotionEvent.obtain(start,start+40L,MotionEvent.ACTION_UP,x,y,0)
+        down.source = InputDevice.SOURCE_TOUCHSCREEN
+        up.source = InputDevice.SOURCE_TOUCHSCREEN
+        try {
+            assertTrue(automation.injectInputEvent(down,true))
+            SystemClock.sleep(45L)
+            assertTrue(automation.injectInputEvent(up,true))
+        } finally { down.recycle(); up.recycle() }
+        SystemClock.sleep(90L)
+    }
+
+    private fun capture(name: String) {
+        val bitmap = requireNotNull(automation.takeScreenshot())
+        try { File(evidence,"Game-final-$name-Android.png").outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it)) } }
+        finally { bitmap.recycle() }
+    }
+
+    private fun launch(theme: String, ai: Boolean): Activity =
+        instrumentation.startActivitySync(Intent(context,UiScreenshotActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            putExtra("review_stage",if(ai)"simultaneous-final-ai" else "simultaneous-final")
+            putExtra("theme_review",theme)
+        })
+
+    private fun close(activity: Activity) {
+        instrumentation.runOnMainSync { activity.finish() }
+        SystemClock.sleep(350L)
+    }
+
+    private fun hidden() {
+        assertFalse(nodes().any { n -> listOf(n.text,n.contentDescription).any { it?.contains("MUM (3)") == true || it?.contains("MERAK (5)") == true } })
+    }
+
+    private fun play(theme: String, ai: Boolean) {
+        val activity=launch(theme,ai)
+        try {
+            await("ÖLÜM KALIM FİNALİ")
+            await("FİNALE HAZIRLAN")
+            assertFalse(nodes().any { matches(it,"GÖNDER") && it.isClickable && it.isEnabled })
+            hidden();capture("prep-$theme")
+            await("HER İKİ OYUNCU AYNI ANDA",12_000L)
+            capture("live-$theme")
+            "MASA".forEach { touch(it.toString()) }
+            touch("GÖNDER")
+            await("Kelimen güvenle kilitlendi",4_000L)
+            assertFalse(nodes().any { matches(it,"GÖNDER") && it.isClickable && it.isEnabled })
+            hidden();capture("locked-$theme")
+            await(if(ai)"KAYBETTİN" else "KAZANDIN!",14_000L)
+            await("Sen · MASA (4)")
+            await(if(ai)"Rakip · MERAK (5)" else "Rakip · MUM (3)")
+            capture("result-$theme")
+        } finally { close(activity) }
+    }
+
+    @Test fun humanAndAiFinalAndSevenThemes() {
+        play("black",false)
+        play("walnut",true)
+        for(theme in listOf("classic","petrol","aurora","neon","blue-white")) {
+            val activity=launch(theme,false)
+            try {
+                await("FİNALE HAZIRLAN")
+                capture("prep-$theme")
+                await("HER İKİ OYUNCU AYNI ANDA",12_000L)
+                hidden();capture("live-$theme")
+            } finally { close(activity) }
+        }
+    }
+}

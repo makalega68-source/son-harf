@@ -6,6 +6,8 @@ on:
       - 'app/src/main/java/com/sonharf/game/PremierWordDuelScreen.kt'
       - 'app/src/main/java/com/sonharf/game/MainSettingsVipScreen.kt'
       - 'app/src/debug/**'
+      - 'app/src/androidTest/**'
+      - 'app/build.gradle.kts'
       - 'scripts/verify_audio_settings.py'
       - 'scripts/verify_sonharf_final.py'
       - '.github/workflows/stabilization-device-qa.yml'
@@ -32,7 +34,7 @@ jobs:
         with:
           validate-wrappers: false
       - name: Compile test-only debug APK
-        run: ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process :app:testDebugUnitTest :app:assembleDebug --stacktrace
+        run: ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
       - name: Enable emulator hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -54,7 +56,8 @@ jobs:
             adb install -r -t app/build/outputs/apk/debug/app-debug.apk
             adb shell settings put global hide_error_dialogs 1 || true
             adb shell settings put global animator_duration_scale 0
-            python3 scripts/verify_audio_settings.py; audio_status=$?; python3 scripts/verify_sonharf_final.py; final_status=$?; test "$audio_status" = 0 && test "$final_status" = 0
+            adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            python3 scripts/verify_audio_settings.py; audio_status=$?; adb shell am instrument -w -r -e class com.sonharf.game.PremierFinalDeviceTest com.sonharf.game.test/androidx.test.runner.AndroidJUnitRunner | tee final-instrumentation.txt; grep -Fq 'OK (1 test)' final-instrumentation.txt; final_status=$?; adb exec-out run-as com.sonharf.game tar -C files -cf - qa-evidence | tar -xf -; test "$audio_status" = 0 && test "$final_status" = 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -64,6 +67,8 @@ jobs:
             Game-revision-audio-*.xml
             Game-revision-audio-*.png
             Mascot-arena-last.xml
+            qa-evidence/*.png
+            final-instrumentation.txt
             app/build/test-results/testDebugUnitTest/*.xml
           if-no-files-found: warn
           retention-days: 7

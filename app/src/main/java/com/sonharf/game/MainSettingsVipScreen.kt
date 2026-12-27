@@ -4,6 +4,8 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -506,7 +508,18 @@ private fun MainToggleSetting(
     automationId: String? = null,
     onChange: (Boolean) -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+    // The entire labeled row is one accessible Switch. A separate clickable thumb can
+    // expose a checkable node without its label on Android accessibility services.
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            .then(if (automationId != null) Modifier.testTag(automationId) else Modifier)
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+            .semantics {
+                contentDescription = title
+                if (automationId != null) testTagsAsResourceId = true
+            },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Icon(icon, null, tint = LobbyPalette.Ink, modifier = Modifier.size(30.dp))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -515,12 +528,7 @@ private fun MainToggleSetting(
         }
         Switch(
             checked = checked,
-            onCheckedChange = onChange,
-            modifier = Modifier.then(if (automationId != null) Modifier.testTag(automationId) else Modifier)
-                .semantics {
-                    contentDescription = title
-                    if (automationId != null) testTagsAsResourceId = true
-                },
+            onCheckedChange = null,
             enabled = enabled,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,

@@ -35,8 +35,9 @@ def switches():
                 for label, tag in TAGS.items():
                     desc = (n.get("content-desc") or "").strip()
                     resource = (n.get("resource-id") or "").split("/")[-1]
-                    if resource == tag or desc == label:
-                        assert label in desc, (label, desc, resource)
+                    text = (n.get("text") or "").strip()
+                    if resource == tag or label in desc or label in text:
+                        assert label in desc or label in text, (label, desc, text, resource)
                         found[label] = n
             if set(found) == set(LABELS):
                 return found
