@@ -195,6 +195,17 @@ begin
  for i in 1..10 loop perform set_config('request.jwt.claim.sub',u[i]::text,true);v:=public.tahti_arena_rematch_v1(rid);end loop;
  rid:=(v->>'id')::uuid;perform tahti_competition.finish(rid,0);v:=public.tahti_arena_state_v1(rid);
  if v->>'reward_reason'<>'participation' then raise exception 'empty_forfeit_reward';end if;
+ -- A single prolific player cannot satisfy the five-member participation requirement.
+ for i in 1..10 loop perform set_config('request.jwt.claim.sub',u[i]::text,true);v:=public.tahti_arena_rematch_v1(rid);end loop;
+ rid:=(v->>'id')::uuid;
+ insert into tahti_competition.moves(room_id,user_id,round_no,phase_no,phase,word,points,request_id)
+ select rid,u[1],1,1,'castles','test-a-'||g,30,gen_random_uuid()from generate_series(1,5)g
+ union all
+ select rid,u[6],1,1,'castles','test-b-'||g,30,gen_random_uuid()from generate_series(1,5)g;
+ perform tahti_competition.finish(rid,1);v:=public.tahti_arena_state_v1(rid);
+ if v->>'reward_reason'<>'participation' then raise exception 'club_single_player_farmed_participation';end if;
+ if exists(select 1 from tahti_competition.war_results where room_id=rid)then raise exception 'invalid_club_war_awarded';end if;
+ raise notice 'PASS: five moves by one member per side cannot qualify a club for territory or war rewards';
  perform set_config('request.jwt.claim.sub',u[11]::text,true);
  v:=public.tahti_arena_open_v1('mind','tr',false,4);rid:=(v->>'id')::uuid;roomcode:=v->>'code';
  perform set_config('request.jwt.claim.sub',u[10]::text,true);v:=public.tahti_arena_join_v1(roomcode);
