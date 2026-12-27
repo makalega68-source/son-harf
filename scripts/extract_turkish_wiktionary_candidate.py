@@ -52,6 +52,20 @@ FORM_GLOSS = re.compile(
     re.IGNORECASE,
 )
 
+# Some proper names are mislabeled as nouns in the source. Filter explicit
+# name glosses, not ordinary lower-case homonyms (e.g. veli, murat).
+NAME_GLOSS = re.compile(
+    r"^\s*(?:bir\s+)?(?:erkek|kadın|kız|kişi|şahıs)\s+(?:adı|ismi)\b",
+    re.IGNORECASE,
+)
+PLACE_GLOSS = re.compile(
+    r"\b(?:iline|ilçesine|beldesine)\s+bağlı\s+(?:bir\s+)?(?:köy|mahalle|belde)\b",
+    re.IGNORECASE,
+)
+
+def is_proper_gloss(raw, gloss):
+    return bool(NAME_GLOSS.search(gloss)) or (raw[:1].isupper() and bool(PLACE_GLOSS.search(gloss)))
+
 def is_form_gloss(gloss):
     return bool(FORM_GLOSS.search(gloss.strip()))
 
@@ -76,7 +90,7 @@ def independent(entry):
         glosses = [gloss for gloss in sense.get("glosses", []) if isinstance(gloss, str) and gloss.strip()]
         # Wiktextract may include multiple ancestor glosses. A form-defining
         # gloss in the same sense invalidates that sense, not other senses.
-        if glosses and not any(is_form_gloss(gloss) for gloss in glosses):
+        if glosses and not any(is_form_gloss(gloss) or is_proper_gloss(raw, gloss) for gloss in glosses):
             return (word, raw), "accepted"
     return None, "no-independent-sense"
 
@@ -139,7 +153,7 @@ def main():
              "previous_length_distribution": dict(sorted(collections.Counter(map(len, previous)).items()))}
     report.update({"rejection_counts": counts, "required_sample_size": len(REQUIRED),
                    "source_archive_sha256": manifest["source_archive_sha256"],
-                   "proper_name_review": "POS filter only, manual review remains required",
+                   "proper_name_review": "POS, explicit proper-name gloss and location filters; manual review remains required",
                    "definition_and_inflection_review": "Not activated; independent sense headword filter only",
                    "manual_review_hits": sorted(REVIEW_WORDS & origins.keys()),
                    "review_sample_size": len(REVIEW_WORDS)})

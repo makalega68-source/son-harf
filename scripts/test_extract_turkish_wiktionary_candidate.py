@@ -19,6 +19,13 @@ class ExtractCandidateTest(unittest.TestCase):
         self.assertIsNotNone(independent(self.entry(senses=[{"form_of": [{"word":"other"}]},
             {"glosses": ["Independent noun sense"]}]))[0])
 
+    def test_mislabeled_proper_name_does_not_remove_lexical_homonym(self):
+        self.assertIsNone(independent(self.entry(word="Veli", senses=[{"glosses":["Bir erkek adı."]}]))[0])
+        self.assertIsNone(independent(self.entry(word="Murat", senses=[{"glosses":["Ağrı ili Merkez ilçesine bağlı bir köy."]}]))[0])
+        self.assertEqual(("veli", "veli"), independent(self.entry(word="veli",
+            senses=[{"glosses":["öğrencinin yasal sorumluluğunu üstlenen kişi"]}]))[0])
+        self.assertIsNotNone(independent(self.entry(word="isim", senses=[{"glosses":["bir kişinin adı"]}]))[0])
+
     def test_unstructured_form_gloss_is_not_a_headword(self):
         inflection = {"glosses": ["örnek sözünün açıklaması", "bakmak sözcüğünün ikinci çoğul şahıs şimdiki zaman çekimi."]}
         self.assertIsNone(independent(self.entry(word="bakıyorsunuz", pos="verb", senses=[inflection]))[0])
