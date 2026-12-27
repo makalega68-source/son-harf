@@ -6,6 +6,7 @@ on:
       - integration/final-unified-20260827
       - main
       - claude/mascot-animations-behavior-31rof9
+      - codex/kelime-tahti-stabilization
   pull_request:
     branches:
       - main
@@ -27,7 +28,7 @@ jobs:
       - name: Respect source-only request
         shell: bash
         run: |
-          if git log -1 --format=%B | grep -Fq '[no apk]'; then
+          if [ "$GITHUB_REF_NAME" = 'codex/kelime-tahti-stabilization' ] || git log -1 --format=%B | grep -Fq '[no apk]'; then
             echo "NO_APK=true" >> "$GITHUB_ENV"
           else
             echo "NO_APK=false" >> "$GITHUB_ENV"
