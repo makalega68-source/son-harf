@@ -26,6 +26,11 @@ class ExtractCandidateTest(unittest.TestCase):
             senses=[{"glosses":["öğrencinin yasal sorumluluğunu üstlenen kişi"]}]))[0])
         self.assertIsNotNone(independent(self.entry(word="isim", senses=[{"glosses":["bir kişinin adı"]}]))[0])
 
+    def test_english_source_filters_forms_and_explicit_names(self):
+        for gloss in ["a masculine given name", "plural of kitap", "alternative spelling of example"]:
+            self.assertIsNone(independent(self.entry(word="Kitap",senses=[{"glosses":[gloss]}]),"en")[0])
+        self.assertEqual(("kitap","kitap"),independent(self.entry(word="kitap",senses=[{"glosses":["book"]}]),"en")[0])
+
     def test_unstructured_form_gloss_is_not_a_headword(self):
         inflection = {"glosses": ["örnek sözünün açıklaması", "bakmak sözcüğünün ikinci çoğul şahıs şimdiki zaman çekimi."]}
         self.assertIsNone(independent(self.entry(word="bakıyorsunuz", pos="verb", senses=[inflection]))[0])

@@ -21,6 +21,8 @@ EXCLUDED_TAGS = {"abbreviation", "initialism", "acronym", "proper-noun", "form-o
 SOURCE_PAGE = "https://kaikki.org/trwiktionary/rawdata.html"
 SOURCE_URL = "https://kaikki.org/trwiktionary/raw-wiktextract-data.jsonl.gz"
 SOURCE_REVISION = "trwiktionary 2026-12-02; extraction 2026-12-19; wiktextract 859b685,76598f8"
+EN_SOURCE_URL = "https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz"
+EN_SOURCE_REVISION = "enwiktionary 2026-10-01; extraction 2026-10-30; wiktextract 19f9a30,6f96ddf"
 
 # Independent smoke sample of basic and less common Turkish vocabulary; not copied from TDK.
 REQUIRED = """ad ak al an ar as at av ay az bal bel ben bez bilge boya bıçak çam çay çiçek
@@ -63,13 +65,19 @@ PLACE_GLOSS = re.compile(
     re.IGNORECASE,
 )
 
-def is_proper_gloss(raw, gloss):
+EN_NAME_GLOSS = re.compile(r"^\s*(?:a|an|the)?\s*(?:(?:male|female|unisex|masculine|feminine)\s+)?(?:given name|surname|family name|personal name)\b", re.IGNORECASE)
+EN_PLACE_GLOSS = re.compile(r"^\s*(?:a|an|the)?\s*(?:village|town|city|district|province|municipality)\s+(?:in|of)\b", re.IGNORECASE)
+EN_FORM_GLOSS = re.compile(r"^\s*(?:plural|singular|inflection|alternative form|alternative spelling|conjugation|declension|misspelling|abbreviation|initialism)\s+of\b", re.IGNORECASE)
+
+def is_proper_gloss(raw, gloss, edition="tr"):
+    if edition == "en":
+        return bool(EN_NAME_GLOSS.search(gloss)) or (raw[:1].isupper() and bool(EN_PLACE_GLOSS.search(gloss)))
     return bool(NAME_GLOSS.search(gloss)) or (raw[:1].isupper() and bool(PLACE_GLOSS.search(gloss)))
 
-def is_form_gloss(gloss):
-    return bool(FORM_GLOSS.search(gloss.strip()))
+def is_form_gloss(gloss, edition="tr"):
+    return bool((EN_FORM_GLOSS if edition == "en" else FORM_GLOSS).search(gloss.strip()))
 
-def independent(entry):
+def independent(entry, edition="tr"):
     if entry.get("lang_code") != "tr":
         return None, "language"
     if entry.get("pos") not in LEXICAL_POS:
@@ -90,7 +98,7 @@ def independent(entry):
         glosses = [gloss for gloss in sense.get("glosses", []) if isinstance(gloss, str) and gloss.strip()]
         # Wiktextract may include multiple ancestor glosses. A form-defining
         # gloss in the same sense invalidates that sense, not other senses.
-        if glosses and not any(is_form_gloss(gloss) or is_proper_gloss(raw, gloss) for gloss in glosses):
+        if glosses and not any(is_form_gloss(gloss, edition) or is_proper_gloss(raw, gloss, edition) for gloss in glosses):
             return (word, raw), "accepted"
     return None, "no-independent-sense"
 
@@ -105,16 +113,23 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--edition", choices=("tr","en"), default="tr", help="Raw Wiktionary source edition")
     parser.add_argument("--baseline", type=Path, help="Existing game corpus; aggregate comparison only")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     counts = collections.Counter()
     origins = collections.defaultdict(set)
     review_rows = collections.defaultdict(list)
-    with gzip.open(args.source, "rt", encoding="utf-8") as stream:
+    # The raw English edition is very large. Scan each compressed line first;
+    # only potential Turkish lexical entries require JSON decoding.
+    lang_marker = re.compile(rb'"lang_code"\s*:\s*"tr"')
+    with gzip.open(args.source, "rb") as stream:
         for line in stream:
+            if args.edition == "en" and not lang_marker.search(line):
+                counts["language-prefilter"] += 1
+                continue
             entry = json.loads(line)
-            value, reason = independent(entry)
+            value, reason = independent(entry, args.edition)
             counts[reason] += 1
             if entry.get("lang_code") == "tr" and isinstance(entry.get("word"), str):
                 check_word = canonical(entry["word"])
@@ -123,23 +138,24 @@ def main():
                          "decision": reason, "entry_tags": entry.get("tags", []),
                          "sense_tags": [sense.get("tags", []) for sense in entry.get("senses", []) if isinstance(sense, dict)],
                          "glosses": [gloss[:240] for sense in entry.get("senses", []) if isinstance(sense, dict) for gloss in sense.get("glosses", []) if isinstance(gloss, str)][:4],
-                         "source_page": "https://tr.wiktionary.org/wiki/" + quote(entry["word"], safe="")})
+                         "source_page": "https://" + args.edition + ".wiktionary.org/wiki/" + quote(entry["word"], safe="")})
             if value is not None:
                 word, raw = value
                 origins[word].add(raw)
     if not origins:
         raise ValueError("Source yielded no Turkish lexical entries")
+    wiki_prefix = "https://" + args.edition + ".wiktionary.org/wiki/"
     candidate = args.output / "candidate.txt"
     candidate.write_text("".join(word + "\n" for word in sorted(origins)), encoding="utf-8")
-    manifest = {"source_url": SOURCE_URL, "source_revision": SOURCE_REVISION,
+    manifest = {"source_url": EN_SOURCE_URL if args.edition == "en" else SOURCE_URL, "source_revision": EN_SOURCE_REVISION if args.edition == "en" else SOURCE_REVISION,
                 "license": "CC-BY-SA-4.0", "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
-                "attribution": "Turkish Wiktionary contributors, extracted by Wiktextract/Kaikki. Filtered, deduplicated and normalized; see page URLs in attribution.tsv.",
+                "attribution": ("English" if args.edition == "en" else "Turkish") + " Wiktionary contributors, extracted by Wiktextract/Kaikki. Filtered, deduplicated and normalized; see page URLs in attribution.tsv.",
                 "sha256": digest(candidate), "source_archive_sha256": digest(args.source)}
     (args.output / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
     with (args.output / "attribution.tsv").open("w", encoding="utf-8") as out:
         for word in sorted(origins):
             for page in sorted(origins[word]):
-                out.write(word + "\t" + "https://tr.wiktionary.org/wiki/" + quote(page, safe="") + "\n")
+                out.write(word + "\t" + wiki_prefix + quote(page, safe="") + "\n")
     report = audit(candidate, manifest, REQUIRED)
     report["candidate_length_distribution"] = dict(sorted(collections.Counter(map(len, origins)).items()))
     if args.baseline:

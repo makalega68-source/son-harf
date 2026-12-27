@@ -1,0 +1,50 @@
+name: Independent Turkish Dictionary Coverage Audit
+on:
+  push:
+    branches: [codex/kelime-tahti-stabilization]
+    paths: ['scripts/audit_dictionary_union.py','scripts/test_audit_dictionary_union.py','.github/workflows/dictionary-union-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate both source filters and non-activating union
+        run: |
+          python3 -m unittest discover -s scripts -p 'test_*dictionary*.py'
+      - name: Fetch dated raw dumps without merged third-party data
+        run: |
+          set -euo pipefail
+          curl --fail --location --max-time 45 https://kaikki.org/trwiktionary/rawdata.html -o /tmp/tr-source.html
+          grep -Fq '2026-12-02' /tmp/tr-source.html
+          grep -Fq '2026-12-19' /tmp/tr-source.html
+          curl --fail --location --max-time 180 --max-filesize 100000000 https://kaikki.org/trwiktionary/raw-wiktextract-data.jsonl.gz -o /tmp/tr.jsonl.gz
+          echo '853023b51d546005fa23ea2d09d28aa6eede4d6e6fca8452734a3ac546faa26f  /tmp/tr.jsonl.gz' | sha256sum -c -
+          curl --fail --location --max-time 45 https://kaikki.org/dictionary/rawdata.html -o /tmp/en-source.html
+          grep -Fq '2026-10-01' /tmp/en-source.html
+          grep -Fq '2026-10-30' /tmp/en-source.html
+          grep -Fq 'raw-wiktextract-data.jsonl.gz' /tmp/en-source.html
+          curl --fail --location --max-time 900 --max-filesize 3500000000 https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz -o /tmp/en.jsonl.gz
+          sha256sum /tmp/en.jsonl.gz
+      - name: Inspect raw Turkish and English editions
+        run: |
+          set -euo pipefail
+          python3 scripts/extract_turkish_wiktionary_candidate.py /tmp/tr.jsonl.gz /tmp/tr-audit --baseline app/src/main/assets/dictionary/tr.txt
+          python3 scripts/extract_turkish_wiktionary_candidate.py /tmp/en.jsonl.gz /tmp/en-audit --edition en --baseline app/src/main/assets/dictionary/tr.txt
+          python3 scripts/audit_dictionary_union.py /tmp/tr-audit /tmp/en-audit app/src/main/assets/dictionary/tr.txt /tmp/union-report.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Turkish-Dictionary-Union-Review
+          path: |
+            /tmp/tr-audit/report.json
+            /tmp/en-audit/report.json
+            /tmp/tr-audit/manifest.json
+            /tmp/en-audit/manifest.json
+            /tmp/tr-audit/lexical-review.json
+            /tmp/en-audit/lexical-review.json
+            /tmp/union-report.json
+          if-no-files-found: error
+          retention-days: 7
