@@ -1,0 +1,27 @@
+name: Son Harf Timeout Compatibility Acceptance
+on:
+  push:
+    branches: [codex/kelime-tahti-stabilization, claude/mascot-animations-behavior-31rof9]
+    paths: ['supabase/migrations/20261227153000_sonharf_timeout_compatibility.sql','supabase/tests/sonharf_timeout_*','.github/workflows/sonharf-timeout-compatibility.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sql-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_PASSWORD: timeout-local-only
+          POSTGRES_DB: timeout
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test turn expiry compatibility without touching live player records
+        env:
+          CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          cat supabase/tests/sonharf_timeout_fixture.sql supabase/migrations/20261227153000_sonharf_timeout_compatibility.sql supabase/tests/sonharf_timeout_test.sql > /tmp/timeout.sql
+          docker exec -i "$CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d timeout < /tmp/timeout.sql
