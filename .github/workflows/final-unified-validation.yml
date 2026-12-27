@@ -82,6 +82,9 @@ jobs:
           grep -q 'competitive_booster_disabled' supabase/migrations/20260909113000_restore_premier_fair_play_v1.sql
           grep -q "'ranked_live_assist', false" supabase/migrations/20260909113000_restore_premier_fair_play_v1.sql
 
+      - name: Validate shipped sound effect format and headroom
+        run: python3 scripts/verify_game_audio.py
+
       - name: Unit tests and debug APK
         run: |
           tasks=(:app:testDebugUnitTest)

@@ -8,9 +8,9 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 
-/** Soft word-game palette rendered offline by scripts/generate_word_game_sfx.py: wooden tile taps,
- * bubble pops for accepted words and bonuses, warm rounded tones for wins, soft low bonks for
- * mistakes. All synthesised from scratch; SoundPool playback only.
+/** Playback of the bundled v68 wooden feedback palette (18 short PCM cues).
+ * The older 44.1 kHz generation scripts are not the source of the current 24 kHz files.
+ * scripts/verify_game_audio.py checks the shipped bytes; it does not replace listening QA.
  */
 object SonHarfSoundFx {
     private val gate = AudioCueGate()
