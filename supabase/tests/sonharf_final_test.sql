@@ -50,6 +50,8 @@ BEGIN
  EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'simultaneous_final_only' THEN RAISE; END IF; END;
  BEGIN PERFORM public.switch_turn_after_failure(rid,'invalid_word'); RAISE EXCEPTION 'legacy failure tolerated';
  EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'simultaneous_final_only' THEN RAISE; END IF; END;
+ BEGIN PERFORM private.claim_last_letter_fair_hint_v1(rid,0); RAISE EXCEPTION 'final hint tolerated';
+ EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'final_hints_disabled' THEN RAISE; END IF; END;
  payload:=public.submit_sonharf_final_v1(rid,letter||'aaa');
  IF payload->>'reason'<>'word_already_used' THEN RAISE EXCEPTION 'duplicate history word accepted'; END IF;
  payload:=public.submit_sonharf_final_v1(rid,'zzzzz');
@@ -84,7 +86,7 @@ BEGIN
  PERFORM set_config('test.user_id',h::text,true);
  PERFORM public.submit_sonharf_final_v1(rid,letter||'eeee');
  PERFORM private.shift_test_final(rid,interval '-11 seconds',interval '-1 second');
- r:=public.claim_turn_timeout(rid);
+ r:=public.forfeit_room(rid);
  IF r.status<>'finished' OR r.winner_id IS NOT NULL OR r.winner_is_bot OR r.host_rounds<>1 OR r.guest_rounds<>1 THEN RAISE EXCEPTION 'equal length must draw'; END IF;
  payload:=public.submit_sonharf_final_v1(rid,letter||'oooooo');
  IF (payload->>'accepted')::boolean THEN RAISE EXCEPTION 'late final word accepted'; END IF;
@@ -95,6 +97,10 @@ BEGIN
  UPDATE public.game_rooms SET round_no=3 WHERE id=rid RETURNING * INTO r;
  deadline:=r.turn_deadline;
  IF (SELECT guest_word FROM private.sonharf_final_v1 WHERE room_id=rid) IS NULL OR r.final_v1_guest_word IS NOT NULL THEN RAISE EXCEPTION 'AI commitment missing or exposed'; END IF;
+ PERFORM set_config('test.user_id',o::text,true);
+ BEGIN PERFORM public.forfeit_room(rid); RAISE EXCEPTION 'outsider forfeited bot room';
+ EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'not_participant' THEN RAISE; END IF; END;
+ PERFORM set_config('test.user_id',h::text,true);
  r:=public.resume_premier_bot_match_v1(rid);
  IF r.turn_deadline<>deadline THEN RAISE EXCEPTION 'AI resume extended deadline'; END IF;
  r:=public.bot_take_turn(rid);

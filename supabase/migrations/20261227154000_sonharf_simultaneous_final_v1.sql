@@ -543,3 +543,54 @@ begin
  return r;
 end $function$
 ;
+
+-- Forfeit and hint endpoints cannot bypass the shared-window result.
+CREATE OR REPLACE FUNCTION public.forfeit_room(p_room_id uuid)
+ RETURNS game_rooms
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare r public.game_rooms; me uuid:=auth.uid(); winner uuid; winbot boolean:=false;
+begin
+ select * into r from public.game_rooms where id=p_room_id for update;
+ if r.id is null or me is null or (me<>r.host_id and me is distinct from r.guest_id) then raise exception 'not_participant'; end if;
+ if r.final_v1_start_at is not null and r.status='sudden_death' and r.turn_deadline<=clock_timestamp() then
+   return private.sonharf_final_resolve_v1(r.id);
+ end if;
+ if r.status not in ('playing','final','sudden_death','paused','quiz') or (not r.is_bot and r.guest_id is null) then return r; end if;
+ if r.is_bot and me=r.host_id then winner:=null; winbot:=true; else winner:=case when me=r.host_id then r.guest_id else r.host_id end; end if;
+ return public.sonharf_finish_room(r.id,winner,winbot,'forfeit');
+end $function$
+;
+CREATE OR REPLACE FUNCTION private.claim_last_letter_fair_hint_v1(p_room_id uuid, p_min_used integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_me uuid := auth.uid();
+  v_room public.game_rooms%rowtype;
+  v_used integer;
+  v_min integer := greatest(0,least(3,coalesce(p_min_used,0)));
+begin
+  if v_me is null then raise exception 'not_authenticated'; end if;
+  select * into v_room from public.game_rooms where id=p_room_id for update;
+  if not found or (v_me <> v_room.host_id and v_me is distinct from v_room.guest_id) then
+    raise exception 'not_room_member';
+  end if;
+  if v_room.final_v1_start_at is not null and v_room.status='sudden_death' then raise exception 'final_hints_disabled'; end if;
+  if v_room.is_bot then raise exception 'bot_hint_uses_existing_entitlement'; end if;
+  if v_room.status not in ('playing','final','sudden_death') or v_room.current_player_id is distinct from v_me
+    or v_room.turn_deadline is null or v_room.turn_deadline <= clock_timestamp() then raise exception 'not_your_turn'; end if;
+  if v_min >= 3 then raise exception 'hint_limit_reached'; end if;
+  insert into public.last_letter_hint_usage(room_id,user_id,used) values(p_room_id,v_me,v_min+1)
+    on conflict(room_id,user_id) do update set used=greatest(public.last_letter_hint_usage.used,v_min)+1
+      where greatest(public.last_letter_hint_usage.used,v_min)<3
+    returning used into v_used;
+  if v_used is null then raise exception 'hint_limit_reached'; end if;
+  return jsonb_build_object('used',v_used,'left',3-v_used);
+end;
+$function$
+;

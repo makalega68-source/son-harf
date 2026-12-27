@@ -56,3 +56,5 @@ $$ BEGIN RAISE EXCEPTION 'legacy_bot_reached'; END $$;
 INSERT INTO public.dictionary_words
 SELECT 'tr',letter||suffix,true FROM unnest(ARRAY['a','b','d','k','m','s','t']) AS letter
 CROSS JOIN unnest(ARRAY['aaa','eeee','iiiii','oooooo']) AS suffix;
+
+CREATE TABLE public.last_letter_hint_usage(room_id uuid,user_id uuid,used int,PRIMARY KEY(room_id,user_id));
