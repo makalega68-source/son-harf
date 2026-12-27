@@ -34,6 +34,7 @@ class DailyDeckVersionTest {
                 for (entry in today) {
                     assertTrue("Repeated ${entry.word}", seen.add(entry.word))
                     assertTrue(entry.clue.isNotBlank())
+                    assertTrue("Unsupported puzzle length: ${entry.word}", entry.word.length in 3..8)
                     assertTrue(entry.word.all { it in if (english) "ABCDEFGHIJKLMNOPQRSTUVWXYZ" else "ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ" })
                 }
             }

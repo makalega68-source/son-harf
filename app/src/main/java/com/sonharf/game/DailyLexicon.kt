@@ -124,7 +124,7 @@ SÜMBÜL|Salkım çiçekleri ve kokusuyla tanınır|LILAC|A garden shrub with fr
 ZEYTİN|Yağı da elde edilen küçük çekirdekli meyve|OLIVE|A small fruit pressed for oil
 KAYISI|Turuncu, yumuşak etli çekirdekli meyve|APRICOT|A soft orange fruit with a stone
 KAVUN|Kalın kabuklu, hoş kokulu yaz meyvesi|MELON|A large fruit with juicy flesh
-KARPUZ|İçi kırmızı ve sulu, yeşil kabuklu meyve|WATERMELON|A juicy red fruit with a green rind
+KARPUZ|İçi kırmızı ve sulu, yeşil kabuklu meyve|MANGO|A sweet tropical fruit with a large stone
 NAR|Çok sayıda kırmızı tanesi olan meyve|PLUM|A smooth-skinned fruit with a pit
 AYVA|Sert etli, sarı ve kokulu meyve|QUINCE|A firm yellow fruit often cooked
 FINDIK|Küçük, yuvarlak kabuklu yemiş|HAZELNUT|A round nut from a shrub
@@ -169,7 +169,7 @@ TESTERE|Tahtayı kesen dişli araç|SAW|A toothed tool for cutting wood
 MATKAP|Malzemede yuvarlak delik açan araç|DRILL|A tool for boring holes
 VİDA|Yivli gövdesiyle parçaları birleştirir|SCREW|A fastener with a spiral thread
 SOMUN|Cıvataya takılan dişli küçük parça|NUT|A threaded piece that fits a bolt
-ZIMPARA|Yüzeyi aşındırarak pürüzsüzleştirir|SANDPAPER|Paper with abrasive grit
+ZIMPARA|Yüzeyi aşındırarak pürüzsüzleştirir|EMERY|A dark abrasive mineral
 MENGENE|İşlenen parçayı sıkıca tutan araç|VISE|A tool with jaws that hold a workpiece
 FIRIN|Isıyla yemek veya malzeme pişirir|OVEN|A heated enclosed cooking space
 OCAK|Tencerenin altında ısı üreten düzenek|STOVE|An appliance for heating and cooking
@@ -186,7 +186,7 @@ YAYLA|Yüksekte bulunan geniş ve düz alan|PLATEAU|A flat area at higher elevat
 KIYI|Karayla suyun birleştiği şerit|SHORE|Land beside a body of water
 ADACIK|Çok küçük kara parçası, suyla çevrilidir|ISLET|A very small island
 KÖRFEZ|Denizin karaya doğru genişçe girdiği bölüm|GULF|A large inlet of the sea
-ŞELALE|Yüksekten aşağı akan doğal su|WATERFALL|Water flowing over a steep edge
+ŞELALE|Yüksekten aşağı akan doğal su|CASCADE|Water falling over a series of steps
 MAĞARA|Kaya içinde oluşan doğal boşluk|CAVE|A natural hollow in rock
 ÇÖL|Yağışın çok az olduğu geniş bölge|DESERT|A region with very little rain
 RÜZGAR|Havanın bir yönde hareketi|WIND|Moving air
@@ -198,7 +198,7 @@ GEZEGEN|Bir yıldızın çevresinde dolanan gök cismi|PLANET|A large body orbit
 YÖRÜNGE|Bir cismin başka bir cisim çevresindeki yolu|ORBIT|A path around another body
 MERCEK|Işığı kırıp odaklayabilen saydam parça|LENS|A curved transparent piece focusing light
 PRİZMA|Işığı renklerine ayırabilen optik cisim|PRISM|A solid that can split light into colors
-MİKROFON|Sesi elektrik işaretine dönüştüren araç|MICROPHONE|A device that captures sound
+MİKROFON|Sesi elektrik işaretine dönüştüren araç|RECORDER|A device that records sounds
 HOPARLÖR|Elektrik işaretinden ses oluşturan araç|SPEAKER|A device that produces sound
 PİL|Kimyasal enerjiyle elektrik sağlayan araç|BATTERY|A source of stored electrical energy
 KÜTLE|Cismin madde miktarını anlatan büyüklük|MASS|The amount of matter in an object
