@@ -84,6 +84,25 @@ class KelimeAtolyesiEngineTest {
         }
     }
 
+    @Test fun indexedRackMatchesFullDictionaryScanIncludingDuplicatesAndTurkishLetters() {
+        for ((language, dictionary) in listOf("tr" to TR_WORDS, "en" to EN_WORDS)) {
+            val engine = KelimeAtolyesiEngine(dictionary, language, Random(19))
+            val alphabet = if (language == "tr") KelimeAtolyesiEngine.TR_ALPHABET else KelimeAtolyesiEngine.EN_ALPHABET
+            val valid = dictionary.filter { it.length in 3..7 && it.all { c -> c in alphabet } }.sorted()
+            val r = Random(82)
+            val racks = valid.shuffled(r).take(180).map { it.toList() } +
+                listOf("aaaaaaa".toList(), "çığişüö".toList(), "kalemmm".toList(), "aa".toList(),
+                    "abcdefghijk".toList(), listOf('a', 'b', 'c', '?'))
+            for (rack in racks) {
+                val used = valid.shuffled(r).take(4).toSet()
+                val expected = valid.filter { word ->
+                    word !in used && word.groupingBy { it }.eachCount().all { (c, n) -> rack.count { it == c } >= n }
+                }
+                assertEquals("language=$language rack=$rack", expected, engine.formable(rack, used))
+            }
+        }
+    }
+
     @Test fun turkishRoundsArePlayableEndToEnd() = playRounds("tr", TR_WORDS)
 
     @Test fun twoMinuteRoundsHaveMoreTaskSets() {

@@ -98,8 +98,12 @@ internal class KelimeAtolyesiEngine(
         dictionary.filterTo(hashSetOf()) { it.length in MIN_WORD..POOL_SIZE && it.all { c -> c in alphabet } }
     // Sorted so a seeded round picks the same letters on every device (hash-set order is not a contract).
     private val index: List<Pair<String, IntArray>> = words.sorted().map { it to counts(it) }
+    // A seven-tile rack has at most 128 subsets. Index by sorted letters so normal
+    // gameplay does not rescan tens of thousands of dictionary entries on every refill.
+    private val bySignature: Map<String, List<String>> = words.groupBy { it.toCharArray().sorted().joinToString("") }
     private val seeds: List<String> = index.map { it.first }.filter { it.length == POOL_SIZE }
         .ifEmpty { index.map { it.first }.filter { it.length >= POOL_SIZE - 2 } }
+    private val variedSeeds = seeds.filter { it.toSet().size >= POOL_SIZE - 1 }
     private val weights: List<Pair<Char, Double>> =
         (if (this.language == "en") EN_FREQUENCY else TR_FREQUENCY).filter { it.first in alphabet }
 
@@ -211,8 +215,24 @@ internal class KelimeAtolyesiEngine(
 
     /** Words that can be built from [letters] and have not been played yet. */
     fun formable(letters: List<Char>, used: Set<String>): List<String> {
-        val pool = counts(letters.joinToString(""))
-        return index.filter { (word, wc) -> word !in used && fits(wc, pool) }.map { it.first }
+        val sorted = letters.filter { it in alphabet }.sorted()
+        if (sorted.size < MIN_WORD) return emptyList()
+        if (sorted.size > POOL_SIZE) {
+            val pool = counts(sorted.joinToString(""))
+            return index.filter { (word, wc) -> word !in used && fits(wc, pool) }.map { it.first }
+        }
+        val signatures = HashSet<String>()
+        val result = ArrayList<String>()
+        for (mask in 1 until (1 shl sorted.size)) {
+            if (Integer.bitCount(mask) < MIN_WORD) continue
+            val key = buildString {
+                for (i in sorted.indices) if (mask and (1 shl i) != 0) append(sorted[i])
+            }
+            if (signatures.add(key)) bySignature[key]?.forEach { if (it !in used) result.add(it) }
+        }
+        // Preserve the old index ordering and therefore deterministic seeded task selection.
+        result.sort()
+        return result
     }
 
     /** True when every open task has at least one unplayed word buildable from [letters]. */
@@ -243,9 +263,12 @@ internal class KelimeAtolyesiEngine(
     private fun seedLetters(): List<Char>? {
         // Skip seed words used lately; a 7-letter seed with no repeated letters is preferred, so a
         // fresh pool is not three A's in a row.
-        val fresh = seeds.filter { it !in recentSeeds }.ifEmpty { seeds }
-        val varied = fresh.filter { it.toSet().size >= POOL_SIZE - 1 }.ifEmpty { fresh }
-        val seed = varied.randomOrNull(random) ?: return null
+        val freshVaried = variedSeeds.filter { it !in recentSeeds }
+        val eligible = if (freshVaried.isNotEmpty()) freshVaried else {
+            val fresh = seeds.filter { it !in recentSeeds }
+            if (fresh.isNotEmpty()) fresh else variedSeeds.ifEmpty { seeds }
+        }
+        val seed = eligible.randomOrNull(random) ?: return null
         recentSeeds.addLast(seed)
         while (recentSeeds.size > RECENT_SEEDS) recentSeeds.removeFirst()
         val letters = seed.toMutableList()
