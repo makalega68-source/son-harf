@@ -13,7 +13,7 @@ The Wordscapes [App Store feedback](https://apps.apple.com/us/app/wordscapes-wor
 
 ## Club contribution acceptance
 
-Existing live code counts five moves per side, which one player can satisfy. The candidate in `supabase/pending/circuit_club_participation.sql` requires five distinct players per side. Contribution before an intentional or accidental departure still counts. Previous war results and earned entitlements are unchanged. The isolated PostgreSQL acceptance test must pass *before* production application. This is not a claim of live deployment. After safe deployment, the Turkish and English result/help copy must match the new participation rule.
+Existing live code counts five moves per side, which one player can satisfy. The deployed migration `20261227131311_circuit_distinct_club_participation.sql` requires five distinct players per side. Contribution before an intentional or accidental departure still counts. Previous war results and earned entitlements are unchanged. Isolated PostgreSQL run 52113664864 passed before application. The migration was applied with a no-active-club-match guard, and a read-only live function check verified the distinct-contributor rule and lack of direct anon/authenticated execute permission. A full live ten-account test and Android text validation remain separate gates.
 
 ## Verification discipline
 

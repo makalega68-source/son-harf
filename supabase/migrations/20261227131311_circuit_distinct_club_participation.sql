@@ -1,4 +1,14 @@
--- Candidate only: apply to isolated CI before the production migration is generated.
+-- Reject rollout if an existing club match would be affected.
+set local lock_timeout = '3s';
+lock table tahti_competition.rooms in share row exclusive mode;
+do $guard$
+begin
+  if exists(select 1 from tahti_competition.rooms where format='clubs'
+      and (status='playing' or (status='waiting' and created_at>now()-interval '15 minutes'))) then
+    raise exception 'club_play_active_retry_migration';
+  end if;
+end $guard$;
+-- Verified in isolated PostgreSQL acceptance run 52113664864.
 -- Five distinct contributors per team; a player who contributed before leaving still counts.
 -- No existing records are rewritten and no purchase or wallet logic is changed.
 create or replace function tahti_competition.finish(p_id uuid,p_winner integer) returns void

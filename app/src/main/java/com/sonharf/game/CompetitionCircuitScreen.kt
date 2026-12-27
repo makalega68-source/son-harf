@@ -259,6 +259,11 @@ private fun circuitError(error: Throwable): String {
                     keyboardOptions=KeyboardOptions(capitalization=KeyboardCapitalization.Characters),
                     colors=OutlinedTextFieldDefaults.colors(focusedTextColor=CircuitText,unfocusedTextColor=CircuitText,focusedLabelColor=CircuitHeading,unfocusedLabelColor=CircuitPlayer),
                     trailingIcon={IconButton(onClick={request{CompetitionCircuit.join(code)}},enabled=!busy&&code.length==8){Icon(Icons.Rounded.Login,sh("Odaya katıl","Join room"),tint=CircuitHeading)}},modifier=Modifier.fillMaxWidth()) }
+                if (mode == CircuitMode.CLUBS) item {
+                    Text(sh("Kupa ve bölge için her takımdaki 5 oyuncunun da en az bir geçerli kelime göndermesi gerekir.",
+                        "For trophies and territory, each of the five members on both teams must submit a valid word."),
+                        color=CircuitMuted,fontSize=12.sp,lineHeight=17.sp)
+                }
                 item { Text(sh("Katılım ücretsiz. Herkes aynı kurallarla oynar. Klasik oyunlar ana menüde devam eder.","Free entry. The same rules for everyone. Classic games remain on the main menu."),color=CircuitMuted,fontSize=11.sp,lineHeight=17.sp) }
                 item { Text(sh("MÜCADELENİ SEÇ","CHOOSE YOUR CHALLENGE"),color=CircuitHeading,fontWeight=FontWeight.Black,fontSize=12.sp,letterSpacing=2.sp) }
                 items(CircuitMode.entries.sortedBy { if(it==CircuitMode.THRONE) 0 else 1 }) { item ->
@@ -518,7 +523,7 @@ internal fun circuitUpper(value:String,language:String)=value.uppercase(if(langu
         if(room.format=="clubs")item{Text(when(room.rewardReason){
             "awarded"->if(won)sh("Kulübüne +3 kupa!","+3 trophies for your club!")else sh("Kulübüne +1 kupa.","+1 trophy for your club.")
             "weekly_limit"->sh("Bu rakiple haftalık savaş ödülü daha önce alındı.","The weekly war reward for this rival has already been earned.")
-            else->sh("Kupa için iki takım da en az 5 geçerli kelime üretmeli.","Both teams must submit at least 5 valid words to earn trophies.")
+            else->sh("Kupa için iki takımda da 5 ayrı oyuncu en az bir geçerli kelime üretmeli.","All five players on each team must submit a valid word to qualify for trophies.")
         },color=CircuitPlayer,fontSize=12.sp)}
         items(room.history){r->Text("${r.round}. ${when(r.phase){"mind"->sh("Akıl Savaşı","Battle of Wits");"castles"->sh("Üç Kale","Three Castles");"final"->sh("Eşzamanlı final","Simultaneous final");else->sh("Ölüm Kalım","Sudden Death")}}  ·  ${r.score0} – ${r.score1}",color=CircuitMuted,fontSize=13.sp)}
         item{Button(onClick=onRematch,enabled=!busy&&!voted,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=CircuitGold,contentColor=CircuitInk)){
