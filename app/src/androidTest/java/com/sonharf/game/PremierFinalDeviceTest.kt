@@ -78,20 +78,23 @@ class PremierFinalDeviceTest {
         SystemClock.sleep(90L)
     }
 
-    private fun capture(name: String) {
+    private fun capture(name: String, prefix: String = "Game-final") {
         val bitmap = requireNotNull(automation.takeScreenshot())
-        try { File(evidence,"Game-final-$name-Android.png").outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it)) } }
+        try { File(evidence,"$prefix-$name-Android.png").outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it)) } }
         finally { bitmap.recycle() }
     }
 
-    private fun launch(theme: String, ai: Boolean): Activity {
+    private fun launch(theme: String, ai: Boolean): Activity =
+        launchStage(theme, if(ai) "simultaneous-final-ai" else "simultaneous-final", "review_stage")
+
+    private fun launchStage(theme: String, stage: String, extra: String): Activity {
         // startActivitySync waits for main-loop idleness, potentially only after the
         // continuously animated 20-second fixture has completed. Observe creation instead.
         val monitor = instrumentation.addMonitor(UiScreenshotActivity::class.java.name, null, false)
         return try {
             context.startActivity(Intent(context, UiScreenshotActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                putExtra("review_stage", if(ai) "simultaneous-final-ai" else "simultaneous-final")
+                putExtra(extra,stage)
                 putExtra("theme_review", theme)
             })
             requireNotNull(monitor.waitForActivityWithTimeout(8_000L)) { "Final fixture activity did not launch" }
@@ -128,6 +131,26 @@ class PremierFinalDeviceTest {
             await("Sen · MASA (4)")
             await(if(ai)"Rakip · MERAK (5)" else "Rakip · MUM (3)")
             capture("result-$theme")
+        } finally { close(activity) }
+    }
+
+    @Test fun clubThroneShowsClubOwnerAndVacancyInProductionCard() {
+        for(theme in listOf("black","classic","petrol","walnut","aurora","neon","blue-white")) {
+            val activity=launchStage(theme,"throne","game_stage")
+            try {
+                await("KULÜP TAHTI")
+                await("Kuzey Kalesi")
+                await("KULÜBÜN TAHTI SAVUNUYOR")
+                assertFalse(nodes().any { matches(it,"Ümit") || matches(it,"HAFTANIN HÜKÜMDARI") })
+                capture("owner-$theme","Game-club-throne")
+            } finally { close(activity) }
+        }
+        val activity=launchStage("black","throne-vacant","game_stage")
+        try {
+            await("Taht çekişmeli")
+            await("Henüz geçerli kulüp galibiyeti yok.")
+            assertFalse(nodes().any { matches(it,"Kuzey Kalesi") })
+            capture("contested","Game-club-throne")
         } finally { close(activity) }
     }
 

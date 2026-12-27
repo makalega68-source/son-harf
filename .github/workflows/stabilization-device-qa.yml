@@ -5,6 +5,10 @@ on:
     paths:
       - 'app/src/main/java/com/sonharf/game/PremierWordDuelScreen.kt'
       - 'app/src/main/java/com/sonharf/game/MainSettingsVipScreen.kt'
+      - 'app/src/main/java/com/sonharf/game/ThroneExperience.kt'
+      - 'app/src/main/java/com/sonharf/game/ThronePremium.kt'
+      - 'app/src/main/java/com/sonharf/game/data/CompetitionCircuit.kt'
+      - 'app/src/main/java/com/sonharf/game/CompetitionCircuitScreen.kt'
       - 'app/src/debug/**'
       - 'app/src/androidTest/**'
       - 'app/build.gradle.kts'
@@ -57,7 +61,7 @@ jobs:
             adb shell settings put global hide_error_dialogs 1 || true
             adb shell settings put global animator_duration_scale 0
             adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            python3 scripts/verify_audio_settings.py; audio_status=$?; adb shell am instrument -w -r -e class com.sonharf.game.PremierFinalDeviceTest com.sonharf.game.test/androidx.test.runner.AndroidJUnitRunner | tee final-instrumentation.txt; grep -Fq 'OK (1 test)' final-instrumentation.txt; final_status=$?; adb exec-out run-as com.sonharf.game tar -C files -cf - qa-evidence | tar -xf -; test "$audio_status" = 0 && test "$final_status" = 0
+            python3 scripts/verify_audio_settings.py; audio_status=$?; adb shell am instrument -w -r -e class com.sonharf.game.PremierFinalDeviceTest com.sonharf.game.test/androidx.test.runner.AndroidJUnitRunner | tee final-instrumentation.txt; grep -Fq 'OK (2 tests)' final-instrumentation.txt; final_status=$?; adb exec-out run-as com.sonharf.game tar -C files -cf - qa-evidence | tar -xf -; test "$audio_status" = 0 && test "$final_status" = 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
