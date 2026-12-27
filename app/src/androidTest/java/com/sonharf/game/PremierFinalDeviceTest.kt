@@ -73,12 +73,19 @@ class PremierFinalDeviceTest {
         finally { bitmap.recycle() }
     }
 
-    private fun launch(theme: String, ai: Boolean): Activity =
-        instrumentation.startActivitySync(Intent(context,UiScreenshotActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            putExtra("review_stage",if(ai)"simultaneous-final-ai" else "simultaneous-final")
-            putExtra("theme_review",theme)
-        })
+    private fun launch(theme: String, ai: Boolean): Activity {
+        // startActivitySync waits for main-loop idleness, potentially only after the
+        // continuously animated 20-second fixture has completed. Observe creation instead.
+        val monitor = instrumentation.addMonitor(UiScreenshotActivity::class.java.name, null, false)
+        return try {
+            context.startActivity(Intent(context, UiScreenshotActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                putExtra("review_stage", if(ai) "simultaneous-final-ai" else "simultaneous-final")
+                putExtra("theme_review", theme)
+            })
+            requireNotNull(monitor.waitForActivityWithTimeout(8_000L)) { "Final fixture activity did not launch" }
+        } finally { instrumentation.removeMonitor(monitor) }
+    }
 
     private fun close(activity: Activity) {
         instrumentation.runOnMainSync { activity.finish() }

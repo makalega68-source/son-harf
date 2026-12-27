@@ -37,7 +37,10 @@ def switches():
                     resource = (n.get("resource-id") or "").split("/")[-1]
                     text = (n.get("text") or "").strip()
                     if resource == tag or label in desc or label in text:
-                        assert label in desc or label in text, (label, desc, text, resource)
+                        if label not in desc and label not in text:
+                            Path("Game-revision-audio-failure.xml").write_bytes(ET.tostring(root, encoding="utf-8"))
+                            print(ET.tostring(root, encoding="unicode")[:14000], flush=True)
+                            raise AssertionError((label, desc, text, resource))
                         found[label] = n
             if set(found) == set(LABELS):
                 return found

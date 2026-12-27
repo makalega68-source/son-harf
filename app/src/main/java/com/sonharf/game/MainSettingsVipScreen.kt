@@ -22,6 +22,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -514,8 +520,12 @@ private fun MainToggleSetting(
         Modifier.fillMaxWidth().heightIn(min = 56.dp)
             .then(if (automationId != null) Modifier.testTag(automationId) else Modifier)
             .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
-            .semantics {
+            .clearAndSetSemantics {
                 contentDescription = title
+                role = Role.Switch
+                toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
+                onClick(label = title) { if (enabled) { onChange(!checked); true } else false }
+                if (!enabled) disabled()
                 if (automationId != null) testTagsAsResourceId = true
             },
         verticalAlignment = Alignment.CenterVertically,
