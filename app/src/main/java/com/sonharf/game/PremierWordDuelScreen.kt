@@ -58,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.onClick
@@ -3346,9 +3347,11 @@ private fun PremierBackspaceKey(enabled: Boolean, modifier: Modifier, keyHeight:
     Box(
         modifier
             .height(keyHeight)
-            .semantics {
+            .clearAndSetSemantics {
+                contentDescription = erase
                 role = Role.Button
                 if (enabled) onClick(label = erase) { deleteNow(current.dropLast(1)); true }
+                else disabled()
             }
             .graphicsLayer {
                 translationY = if (pressed && palette.keyImage == null) 2.dp.toPx() else 0f
@@ -3394,7 +3397,7 @@ private fun PremierBackspaceKey(enabled: Boolean, modifier: Modifier, keyHeight:
 private fun PremierKey(label: String, enabled: Boolean, modifier: Modifier, keyHeight: Dp, alt: Boolean = false, action: Boolean = false, onClick: () -> Unit) {
     val palette = SonHarfCosmetics.keyboardPalette
     val kind = when { action -> KeyKind.ACTION; alt -> KeyKind.ALT; else -> KeyKind.LETTER }
-    SkinKey(kind, enabled, 6.dp, modifier.height(keyHeight), onClick) {
+    SkinKey(kind, enabled, 6.dp, modifier.height(keyHeight), onClick, accessibilityLabel = label) {
         Text(label, color = palette.labelColor(kind, enabled), fontSize = if (label.length > 5) 11.sp else 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }

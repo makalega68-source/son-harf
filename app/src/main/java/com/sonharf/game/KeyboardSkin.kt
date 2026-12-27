@@ -42,6 +42,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -268,6 +273,7 @@ internal fun SkinKey(
     onClick: () -> Unit,
     palette: WordKeyboardPalette = SonHarfCosmetics.keyboardPalette,
     interactive: Boolean = true,
+    accessibilityLabel: String? = null,
     content: @Composable () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -288,8 +294,19 @@ internal fun SkinKey(
         base.shadow(if (!enabled) 0.dp else if (kind == KeyKind.ACTION) 5.dp else 1.5.dp, RoundedCornerShape(radius), clip = false)
             .keyFace(palette, kind, enabled, radius, pressed = pressed)
     }
+    val clickableFace = if (interactive) faced.clickable(
+        interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick,
+    ) else faced
+    // The painted key and its label form one accessible button, not a clickable
+    // unlabeled parent with an unrelated text child. Preview keys stay non-interactive.
+    val accessibleFace = if (interactive && accessibilityLabel != null) clickableFace.clearAndSetSemantics {
+        contentDescription = accessibilityLabel
+        role = Role.Button
+        onClick(label = accessibilityLabel) { if (enabled) { onClick(); true } else false }
+        if (!enabled) disabled()
+    } else clickableFace
     Box(
-        if (interactive) faced.clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick) else faced,
+        accessibleFace,
         contentAlignment = Alignment.Center,
     ) {
         content()
