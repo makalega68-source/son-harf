@@ -203,6 +203,12 @@ suspend fun OnlineGameBackend.transferClubOwner(userId: String) {
     )
 }
 
+suspend fun OnlineGameBackend.manageClubMember(userId: String, action: String) {
+    SupabaseProvider.client.postgrest.rpc("manage_my_club_member_v1", buildJsonObject {
+        put("p_user_id",userId); put("p_action",action)
+    })
+}
+
 suspend fun OnlineGameBackend.getClubMessages(clubId: String): List<ClubMessageDto> =
     SupabaseProvider.client.from("club_messages")
         .select { filter { eq("club_id", clubId); gte("created_at", java.time.Instant.now().minusSeconds(15L * 86400).toString()) } }

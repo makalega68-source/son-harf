@@ -86,6 +86,8 @@ internal fun ClubCompetitionTab() {
     var myClub by remember { mutableStateOf<MyClubDto?>(null) }
     var clubEmblem by remember { mutableStateOf<ClubEmblem?>(null) }
     var emblemOpen by remember { mutableStateOf(false) }
+    var manageMember by remember { mutableStateOf<ClubMemberDto?>(null) }
+    var manageAction by remember { mutableStateOf<String?>(null) }
     var directory by remember { mutableStateOf<List<ClubDirectoryRowDto>>(emptyList()) }
     var members by remember { mutableStateOf<List<ClubMemberDto>>(emptyList()) }
     var memberProfiles by remember { mutableStateOf<Map<String, ProfileDto?>>(emptyMap()) }
@@ -433,20 +435,12 @@ internal fun ClubCompetitionTab() {
                             Text("${member.leagueName} • ${member.rating} rating", color = SonHarfMuted, fontSize = 9.sp)
                         }
                         Text("+${member.weeklyPoints}", color = SonHarfGreen, fontWeight = FontWeight.Black, fontSize = 12.sp)
-                        if (club.role == "owner" && member.role != "owner") {
-                            TextButton(
-                                onClick = {
-                                    scope.launch {
-                                        busy = true
-                                        runCatching { backend?.transferClubOwner(member.userId) }
-                                            .onSuccess { notice = sh("Kulüp sahipliği devredildi.", "Club ownership transferred."); reload() }
-                                            .onFailure { notice = friendlyCompetitionError(it.message.orEmpty()) }
-                                        busy = false
-                                    }
-                                },
-                                enabled = !busy,
-                                contentPadding = PaddingValues(horizontal = 5.dp),
-                            ) { Text("👑", fontSize = 14.sp) }
+                        if ((club.role == "owner" && member.role != "owner") ||
+                            (club.role == "moderator" && member.role == "member")) {
+                            TextButton(onClick={manageMember=member;manageAction=null},enabled=!busy,
+                                contentPadding=PaddingValues(horizontal=6.dp)) {
+                                Text(sh("Yönet","Manage"),fontSize=11.sp)
+                            }
                         }
                     }
                 }
@@ -511,6 +505,45 @@ internal fun ClubCompetitionTab() {
             }
         }
         item { Spacer(Modifier.height(10.dp)) }
+    }
+
+    manageMember?.let { target ->
+        val action=manageAction
+        val owner=myClub?.role=="owner"
+        fun actionName(value:String)=when(value) {
+            "promote"->sh("Yardımcı yap","Promote to deputy")
+            "demote"->sh("Üye yap","Set as member")
+            "transfer"->sh("Başkanlığı devret","Transfer ownership")
+            else->sh("Kulüpten çıkar","Remove from club")
+        }
+        AlertDialog(onDismissRequest={if(!busy){manageMember=null;manageAction=null}},
+            title={Text(if(action==null)target.displayName else actionName(action))},
+            text={
+                if(action==null) Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                    if(owner) {
+                        OutlinedButton(onClick={manageAction=if(target.role=="moderator")"demote" else "promote"},modifier=Modifier.fillMaxWidth()) { Text(actionName(if(target.role=="moderator")"demote" else "promote")) }
+                        OutlinedButton(onClick={manageAction="transfer"},modifier=Modifier.fillMaxWidth()) { Text(actionName("transfer")) }
+                    }
+                    OutlinedButton(onClick={manageAction="remove"},modifier=Modifier.fillMaxWidth()) { Text(actionName("remove"),color=SonHarfPink) }
+                } else Text(when(action){
+                    "transfer"->sh("${target.displayName} yeni başkan olacak. Mevcut başkan üyeliğe döner.","${target.displayName} will become president. The current president becomes a member.")
+                    "remove"->sh("${target.displayName} kulüpten çıkarılacak. Hesabı, ödülleri ve maç geçmişi korunur.","${target.displayName} will be removed from the club. Their account, rewards and match history remain intact.")
+                    else->sh("${target.displayName} için rol değişikliğini onayla.","Confirm the role change for ${target.displayName}.")
+                })
+            },
+            confirmButton={
+                if(action!=null) Button(enabled=!busy,onClick={
+                    scope.launch {
+                        busy=true
+                        runCatching { requireNotNull(backend).manageClubMember(target.userId,action) }
+                            .onSuccess { manageMember=null;manageAction=null;notice=sh("Kulüp üyeliği güncellendi.","Club membership updated.");reload() }
+                            .onFailure { notice=friendlyCompetitionError(it.message.orEmpty());manageMember=null;manageAction=null }
+                        busy=false
+                    }
+                }) { Text(sh("ONAYLA","CONFIRM")) }
+            },
+            dismissButton={TextButton(enabled=!busy,onClick={if(action!=null)manageAction=null else manageMember=null}){Text(sh("VAZGEÇ","CANCEL"))}}
+        )
     }
 
     if(emblemOpen) {
@@ -1168,6 +1201,10 @@ private fun friendlyCompetitionError(raw: String): String = when {
     "club_name_or_tag_taken" in raw -> sh("Bu kulüp adı veya etiketi kullanılıyor.", "That club name or tag is already used.")
     "already_in_club" in raw -> sh("Zaten bir kulüptesin.", "You are already in a club.")
     "club_full" in raw -> sh("Kulüp dolu.", "The club is full.")
+    "club_member_active_war" in raw -> sh("Önce ilgili kulüp savaşından ayrılın.","Leave the active club war first.")
+    "club_history_requires_successor" in raw -> sh("Kulüp savaş geçmişini korumak için önce yeni bir başkan belirle.","Choose a successor to preserve club war history.")
+    "club_management_forbidden" in raw -> sh("Bu üye için yönetim yetkin yok.","You cannot manage this member.")
+    "target_not_member" in raw -> sh("Oyuncu artık kulüp üyesi değil.","The player is no longer a club member.")
     "owner_required" in raw -> sh("Bu işlem için kulüp sahibi olmalısın.", "Club owner permission is required.")
     "transfer_owner_before_leaving" in raw -> sh("Ayrılmadan önce kulüp sahipliğini devret.", "Transfer club ownership before leaving.")
     "reward_already_claimed" in raw -> sh("Bu kupa ödülünü zaten aldın.", "You already claimed this cup reward.")

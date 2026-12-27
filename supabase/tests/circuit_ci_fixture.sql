@@ -6,7 +6,7 @@ create schema auth;
 create table auth.users(id uuid primary key,aud text,role text,email text,raw_app_meta_data jsonb,raw_user_meta_data jsonb,created_at timestamptz,updated_at timestamptz);
 create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
 create table public.profiles(id uuid primary key references auth.users(id) on delete cascade,display_name text not null,diamonds integer not null default 0,rating integer not null default 1000,wins integer not null default 0,losses integer not null default 0);
-create table public.clubs(id uuid primary key default gen_random_uuid(),name text not null,tag text not null,owner_id uuid references public.profiles(id) on delete cascade,max_members integer not null default 30);
+create table public.clubs(id uuid primary key default gen_random_uuid(),name text not null,tag text not null,owner_id uuid references public.profiles(id) on delete cascade,max_members integer not null default 30,updated_at timestamptz not null default now());
 create table public.club_members(club_id uuid references public.clubs(id) on delete cascade,user_id uuid unique references public.profiles(id) on delete cascade,role text,primary key(club_id,user_id));
 create table public.dictionary_words(language text,normalized_word text,active boolean default true,game_allowed boolean default true,is_abbreviation boolean default false,is_proper_noun boolean default false);
 insert into public.dictionary_words(language,normalized_word)values('tr','kalem'),('tr','elma'),('tr','kalemlik'),('tr','merak'),('tr','kira'),('tr','masal');
