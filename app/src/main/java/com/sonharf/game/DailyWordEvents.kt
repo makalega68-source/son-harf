@@ -20,8 +20,7 @@ import kotlin.random.Random
 
 internal enum class DailyWordEvent { MIX, MISSING, MEMORY }
 internal data class EventWord(val word:String,val clue:String)
-internal fun dailyEventWords(day:String,english:Boolean,event:DailyWordEvent,version:Int=dailyDeckVersion(day,null,false)):List<EventWord> {
-    val words=if(english)listOf(
+internal fun dailyBaseWords(english:Boolean):List<String> = if(english)listOf(
         "APPLE|A fruit", "OCEAN|A very large sea", "TIGER|A striped big cat", "CLOUD|It floats in the sky",
         "BREAD|A baked food", "CHAIR|You sit on it", "CLOCK|It tells the time", "HORSE|An animal you can ride",
         "LEMON|A sour yellow fruit", "MOUSE|A small rodent", "PIANO|An instrument with keys", "RIVER|Flowing water",
@@ -38,8 +37,8 @@ internal fun dailyEventWords(day:String,english:Boolean,event:DailyWordEvent,ver
         "ÜZÜM|Salkım halinde yetişen meyve", "KALP|Kanı pompalar", "ORMAN|Ağaçlarla kaplı geniş alan", "IŞIK|Karanlığı aydınlatır",
         "GECE|Günün karanlık bölümü", "ARMUT|Altı geniş, üstü dar meyve", "KOYUN|Yün veren hayvan", "TOPRAK|Bitkilerin yetiştiği zemin",
         "YAĞMUR|Buluttan düşen su damlaları", "BUĞDAY|Un yapılan tahıl")
-    return dailyDeck(day,english,event,words,version)
-}
+internal fun dailyEventWords(day:String,english:Boolean,event:DailyWordEvent,version:Int=dailyDeckVersion(day,null,false)):List<EventWord> =
+    dailyDeck(day,english,event,dailyBaseWords(english),version)
 internal fun dailyEventDay():String=LocalDate.now(ZoneId.of("Europe/Istanbul")).toString()
 internal fun dailyEventTitle(event:DailyWordEvent):String=when(event) {
     DailyWordEvent.MIX->sh("Harf Karışıklığı","Letter Shuffle")
@@ -55,13 +54,13 @@ internal fun eventProgressKey(user:String,day:String,english:Boolean,event:Daily
 internal fun eventScore(answers:String)=answers.take(5).count { it=='1' }*20
 
 @Composable
-internal fun DailyWordEventScreen(event:DailyWordEvent,user:String,archiveDay:String?=null,onExit:()->Unit) {
+internal fun DailyWordEventScreen(event:DailyWordEvent,user:String,archiveDay:String?=null,special:SpecialDayWindow?=null,onExit:()->Unit) {
     val context=LocalContext.current
     val english=SonHarfUiState.isEnglish
     val day=remember(archiveDay) { archiveDay ?: dailyEventDay() }
     val prefs=remember { context.getSharedPreferences("daily_word_events_v1",0) }
-    val seed="$day:$english:${event.name}"
-    val key=eventProgressKey(user,day,english,event) + if(archiveDay!=null) ":practice" else ""
+    val seed=special?.let { "${it.event.id}:${it.date}:$english" } ?: "$day:$english:${event.name}"
+    val key=special?.let { specialEventProgressKey(user,english,it) } ?: (eventProgressKey(user,day,english,event) + if(archiveDay!=null) ":practice" else "")
     val versionKey = "$user:$day:$english:deck_version"
     val deckVersion = remember(user, day, english) {
         val pinned = prefs.getInt(versionKey, 0).takeIf { it == 1 || it == 2 }
@@ -72,7 +71,9 @@ internal fun DailyWordEventScreen(event:DailyWordEvent,user:String,archiveDay:St
         }
         dailyDeckVersion(day, pinned, legacyProgress)
     }
-    val words=remember(key, deckVersion) { dailyEventWords(day,english,event,deckVersion) }
+    val words=remember(key, deckVersion) { special?.event?.words(english) ?: dailyEventWords(day,english,event,deckVersion) }
+    val journal=remember(context,user,english){ LearningJournal(context,user,english) }
+    var saved by remember(key){ mutableStateOf(journal.entries().map { it.word }.toSet()) }
     var answers by remember(key) { mutableStateOf(prefs.getString(key,"").orEmpty().take(5)) }
     var round by remember(key) { mutableIntStateOf(answers.length) }
     var picked by remember(key,round) { mutableStateOf<List<Int>>(emptyList()) }
@@ -91,16 +92,16 @@ internal fun DailyWordEventScreen(event:DailyWordEvent,user:String,archiveDay:St
     val answer=picked.joinToString("") { letters[it].toString() }
     val revealed=event==DailyWordEvent.MEMORY && countdown>0
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
-        MainScreenHeader(dailyEventTitle(event),archiveDay?.let { sh("$it · Alıştırma","$it · Practice") } ?: sh("Günün 5 bulmacası","Today's 5 puzzles"),onBack=onExit)
+        MainScreenHeader(special?.event?.title(english) ?: dailyEventTitle(event),if(special!=null) sh("Özel gün · Ücretsiz alıştırma","Special day · Free practice") else archiveDay?.let { sh("$it · Alıştırma","$it · Practice") } ?: sh("Günün 5 bulmacası","Today's 5 puzzles"),onBack=onExit)
         if(word==null) {
             LobbyCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(28.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)) {
                     Text(sh("Tur tamamlandı!","Round complete!"),fontSize=24.sp,fontWeight=FontWeight.Bold)
                     Text("${eventScore(answers)} / 100",fontSize=36.sp,fontWeight=FontWeight.Black,color=LobbyPalette.Accent)
-                    Text(if (archiveDay == null) sh("Yarın 5 yeni bulmacayla tekrar oyna.","Come back tomorrow for 5 new puzzles.") else sh("Arşiv alıştırması tamamlandı.","Archive practice complete."),textAlign=TextAlign.Center,color=LobbyPalette.Muted)
+                    Text(if(special!=null) sh("Özel gün alıştırması tamamlandı. Kelimelerini defterinden tekrar edebilirsin.","Special day practice complete. Review words in your journal.") else if (archiveDay == null) sh("Yarın 5 yeni bulmacayla tekrar oyna.","Come back tomorrow for 5 new puzzles.") else sh("Arşiv alıştırması tamamlandı.","Archive practice complete."),textAlign=TextAlign.Center,color=LobbyPalette.Muted)
                 }
             }
-            if(archiveDay==null) ShareScoreButton(dailyEventTitle(event), "${eventScore(answers)} / 100", day)
+            if(archiveDay==null && special==null) ShareScoreButton(dailyEventTitle(event), "${eventScore(answers)} / 100", day)
             Button(onClick=onExit,modifier=Modifier.fillMaxWidth()) { Text(sh("Etkinliklere dön","Back to events")) }
         } else {
             Text("${round+1} / 5",color=LobbyPalette.Muted,fontWeight=FontWeight.Bold)
@@ -132,11 +133,15 @@ internal fun DailyWordEventScreen(event:DailyWordEvent,user:String,archiveDay:St
                             val correct=answer==if(event==DailyWordEvent.MISSING)word.word[missing].toString() else word.word
                             if (feedback != null) return@Button
                             if (correct) SonHarfSoundFx.puzzleSuccess() else SonHarfSoundFx.puzzleError()
-                            feedback=correct;answers+=(if(correct)"1" else "0");prefs.edit().putString(key,answers).putInt(versionKey,deckVersion).apply()
+                            feedback=correct;answers+=(if(correct)"1" else "0");prefs.edit().putString(key,answers).apply {
+                                if(special==null) putInt(versionKey,deckVersion)
+                            }.apply()
                         },enabled=answer.length==(if(event==DailyWordEvent.MISSING)1 else word.word.length),modifier=Modifier.weight(1f)) { Text(sh("Kontrol et","Check")) }
                     }
                 } else {
                     Text(if(feedback==true)sh("Doğru! +20 puan","Correct! +20 points") else sh("Doğru kelime: ${word.word}","The word was: ${word.word}"),color=if(feedback==true)LobbyPalette.Accent else Hf.Red,fontSize=18.sp)
+                    Text(word.clue,color=LobbyPalette.Muted)
+                    OutlinedButton(onClick={ if(journal.add(word.word,word.clue)) saved=journal.entries().map { it.word }.toSet() },enabled=word.word !in saved && saved.size<LEARNING_LIMIT,modifier=Modifier.fillMaxWidth()) { Text(if(word.word in saved)sh("Defterde kayıtlı","Saved in journal") else if(saved.size>=LEARNING_LIMIT)sh("Defter dolu","Journal full")else sh("Kelime defterine ekle","Save to word journal")) }
                     Button(onClick={round=answers.length},modifier=Modifier.fillMaxWidth()) { Text(if(round==4)sh("Sonucu gör","See result")else sh("Sonraki","Next")) }
                 }
             }

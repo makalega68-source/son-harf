@@ -255,3 +255,10 @@ internal fun dailyDeck(day: String, english: Boolean, mode: DailyWordEvent, base
     val today = deck.subList(start, start + 15).shuffled(Random(epoch))
     return today.drop(mode.ordinal * 5).take(5).sortedBy { it.word.length }
 }
+
+/** All authored clues are available for offline learning; this never changes rated validation. */
+internal fun offlineStudyWords(english: Boolean): List<EventWord> {
+    val offset = if (english) 2 else 0
+    return (dailyBaseWords(english).map { EventWord(it.substringBefore('|'),it.substringAfter('|')) } +
+        (dailyPairs+dailyPairsV2).map { EventWord(it[offset],it[offset+1]) }).distinctBy { it.word }
+}

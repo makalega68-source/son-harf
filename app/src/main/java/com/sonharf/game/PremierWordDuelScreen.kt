@@ -3306,10 +3306,7 @@ private fun PremierKeyboard(language: String, value: String, required: String, e
                     if (last) Spacer(Modifier.weight((widest - row.size - 1.6f).coerceAtLeast(.1f)))
                     row.forEach { key ->
                         val guide = if (key.firstOrNull() == guided) Modifier
-                            .border(2.dp, Color(0xFFFFBE36), RoundedCornerShape(6.dp))
-                            .semantics {
-                                stateDescription = pt(language, "Sıradaki harf", "Next letter")
-                            } else Modifier
+                            .border(2.dp, Color(0xFFFFBE36), RoundedCornerShape(6.dp)) else Modifier
                         PremierKey(key, enabled && value.length < 30, Modifier.weight(1f).then(guide), keyHeight = keyHeight, keyDescription = pt(language, "Harf $key", "Letter $key")) {
                             SonHarfSoundFx.typingClick()
                             onInput((value + key).take(30))

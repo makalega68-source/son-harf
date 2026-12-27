@@ -35,18 +35,31 @@ class PremierFinalDeviceTest {
 
     private fun matches(node: AccessibilityNodeInfo, value: String): Boolean =
         listOf(node.text?.toString(), node.contentDescription?.toString()).any {
-            it == value || (value == "GÖNDER" && it?.startsWith(value) == true)
+            it == value || (value == "GÖNDER" && it?.startsWith(value) == true) || (value.startsWith("Harf ") && it?.startsWith("$value,") == true)
         }
+
+    // Prefer direct framework search, and stop traversal at the first exact match.
+    // A full snapshot of a live keyboard can take a large part of a ten-second match.
+    private fun findNode(label:String,enabled:Boolean=false,clickable:Boolean=false):AccessibilityNodeInfo? {
+        val root=automation.rootInActiveWindow ?: return null
+        fun acceptable(n:AccessibilityNodeInfo)=matches(n,label) && (!enabled || n.isEnabled) && (!clickable || n.isClickable)
+        runCatching { root.findAccessibilityNodeInfosByText(label) }.getOrDefault(emptyList()).firstOrNull(::acceptable)?.let { return it }
+        val queue=ArrayDeque<AccessibilityNodeInfo>();queue.add(root)
+        while(queue.isNotEmpty()) {
+            val node=queue.removeFirst()
+            if(acceptable(node))return node
+            repeat(node.childCount){i->node.getChild(i)?.let(queue::addLast)}
+        }
+        return null
+    }
 
     private fun await(label: String, timeoutMs: Long = 8_000L, clickable: Boolean = false): AccessibilityNodeInfo {
         val end = SystemClock.elapsedRealtime()+timeoutMs
-        var recent = emptyList<AccessibilityNodeInfo>()
         do {
-            recent = nodes()
-            recent.firstOrNull { matches(it,label) && (!clickable || (it.isClickable && it.isEnabled)) }?.let { return it }
+            findNode(label,enabled=clickable,clickable=clickable)?.let { return it }
             SystemClock.sleep(80L)
         } while(SystemClock.elapsedRealtime()<end)
-        throw AssertionError("Missing '$label': "+recent.map { it.text?.toString() ?: it.contentDescription?.toString() })
+        throw AssertionError("Missing '$label': "+nodes().map { it.text?.toString() ?: it.contentDescription?.toString() })
     }
 
     private fun touch(label: String) {
@@ -54,8 +67,7 @@ class PremierFinalDeviceTest {
         val end=SystemClock.elapsedRealtime()+2_000L
         var candidate: AccessibilityNodeInfo? = null
         do {
-            candidate = nodes().filter { matches(it,label) && it.isEnabled }
-                .maxByOrNull { Rect().also(it::getBoundsInScreen).bottom }
+            candidate = findNode(label,enabled=true)
             if(candidate!=null) break
             SystemClock.sleep(60L)
         } while(SystemClock.elapsedRealtime()<end)
@@ -140,6 +152,7 @@ class PremierFinalDeviceTest {
                 await("KULÜP TAHTI")
                 await("Kuzey Kalesi")
                 await("KULÜBÜN TAHTI SAVUNUYOR")
+                await("Kulüp arması: Kale · Orman")
                 assertFalse(nodes().any { matches(it,"Ümit") || matches(it,"HAFTANIN HÜKÜMDARI") })
                 capture("owner-$theme","Game-club-throne")
             } finally { close(activity) }
@@ -151,6 +164,23 @@ class PremierFinalDeviceTest {
             assertFalse(nodes().any { matches(it,"Kuzey Kalesi") })
             capture("contested","Game-club-throne")
         } finally { close(activity) }
+    }
+
+    @Test fun specialDayAndWordJournalUseProductionScreens() {
+        val special=launchStage("classic","special-day","game_stage")
+        try {
+            await("Yeni Yıl Kelimeleri")
+            await("Özel gün · Ücretsiz alıştırma")
+            capture("new-year","Game-special-day")
+        } finally { close(special) }
+        val learning=launchStage("walnut","learning","game_stage")
+        try {
+            await("Kelime Defterim")
+            touch("Anlamını göster")
+            touch("Deftere ekle")
+            await("Kayıtlı")
+            capture("saved-word","Game-learning")
+        } finally { close(learning) }
     }
 
     @Test fun humanAndAiFinalAndSevenThemes() {

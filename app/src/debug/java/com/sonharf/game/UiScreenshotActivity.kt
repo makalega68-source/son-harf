@@ -141,6 +141,8 @@ private fun WalnutIvoryScreenshotFixture() {
  when(stage) {
   "circuit-mind", "circuit-castles", "circuit-final", "circuit-result", "circuit-obi" -> CircuitReview(stage)
   "workshop-ai" -> WorkshopAiScreen(onBack = {})
+  "learning" -> LearningJournalScreen("qa-learning",onBack={})
+  "special-day" -> DailyWordEventScreen(DailyWordEvent.MIX,"qa-learning",special=SpecialDayWindow(specialDayCatalog.first(),java.time.LocalDate.parse("2027-01-01")),onExit={})
   "premium-board" -> PremiumSiegeReview()
   "sculpted-board" -> SculptedSiegeReview()
   "fallback"->FallbackRuntimeFixture()
@@ -166,11 +168,11 @@ private fun WalnutIvoryScreenshotFixture() {
   else->Column(Modifier.fillMaxSize().background(SonHarfTheme.Background).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
    when(stage) {
     "throne","throne-vacant" -> {
-      val owner=if(stage=="throne")ClubThroneOwner("preview-club","Kuzey Kalesi","KK",4,3,"2026-09-21")else null
+      val owner=if(stage=="throne")ClubThroneOwner("preview-club","Kuzey Kalesi","KK",4,3,"2026-09-21","castle","forest")else null
       ClubThroneCard(ClubThroneState("2026-09-28","2026-09-21","2026-10-04T21:00:00Z","2026-10-02T09:34:00Z",
        myClubId=if(owner!=null)"preview-club"else null,owner=owner,state=if(owner!=null)"crowned"else "contested",
-       standings=if(owner!=null)listOf(ClubThroneStanding("preview-club","Kuzey Kalesi","KK",2,2,1L))else emptyList(),
-       history=if(owner!=null)listOf(ClubThroneHistory("2026-09-21","preview-club","Kuzey Kalesi","KK",4,3,"crowned"))else emptyList()),false,now,{})
+       standings=if(owner!=null)listOf(ClubThroneStanding("preview-club","Kuzey Kalesi","KK",2,2,1L,"bolt","ocean"))else emptyList(),
+       history=if(owner!=null)listOf(ClubThroneHistory("2026-09-21","preview-club","Kuzey Kalesi","KK",4,3,"crowned","castle","forest"))else emptyList()),false,now,{})
     }
     "atelier"->{AtelierTournamentPanel(event,false,onJoin={});AtelierLobby(true,null,false,false,null,null,false,180,{}, {}, {}, {}, {})}
     else->{PremiumOtherGames({},{});TournamentHomeStage(event,now,onOpen={});GameWeeklyPodium(players)}

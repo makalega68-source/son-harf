@@ -26,12 +26,19 @@ internal fun WordDefinitionDialog(
     language: String,
     onDismiss: () -> Unit,
 ) {
+    val context=androidx.compose.ui.platform.LocalContext.current
+    val english=language.lowercase()!="tr"
+    val user=remember { com.sonharf.game.data.OnlineGameBackend().currentUserId() ?: "guest" }
+    val journal=remember(context,user,english){LearningJournal(context,user,english)}
+    var saved by remember(word,journal){mutableStateOf(journal.entries().any { it.word==studyWord(word,english) })}
     var loading by remember(word, language) { mutableStateOf(true) }
     var definition by remember(word, language) { mutableStateOf<DictionaryDefinition?>(null) }
 
     LaunchedEffect(word, language) {
         loading = true
-        definition = runCatching { DictionaryDefinitionService.lookup(word, language) }.getOrNull()
+        val local=offlineStudyMeaning(word,english)
+        definition = if(local!=null) DictionaryDefinition(studyWord(word,english),listOf(local),sh("Kelime Tahtı · özgün öğrenme notu","Kelime Tahtı · original learning note"))
+            else runCatching { DictionaryDefinitionService.lookup(word, language) }.getOrNull()
         loading = false
     }
 
@@ -126,6 +133,7 @@ internal fun WordDefinitionDialog(
             }
         },
         confirmButton = {
+            TextButton(onClick={saved=journal.add(word)},enabled=!saved && journal.entries().size<LEARNING_LIMIT) { Text(if(saved)sh("Defterde","Saved")else sh("Deftere ekle","Save to journal")) }
             TextButton(onClick = onDismiss) {
                 Text(sh("Kapat", "Close"), fontWeight = FontWeight.Bold)
             }

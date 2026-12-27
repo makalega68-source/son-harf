@@ -31,11 +31,14 @@ internal fun atelierCalendar(now: Long): List<Pair<Long, Double>> {
 @Composable
 internal fun EventsCalendarScreen(onBack: () -> Unit, onAtelier: () -> Unit, onThrone: () -> Unit) {
     var archiveDay by remember { mutableStateOf<String?>(null) }
+    var special by remember { mutableStateOf<SpecialDayWindow?>(null) }
+    var study by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<DailyWordEvent?>(null) }
     val context=androidx.compose.ui.platform.LocalContext.current
     val user=remember { OnlineGameBackend().currentUserId() ?: "guest" }
+    if(study) { LearningJournalScreen(user){study=false};return }
     if(selected!=null) {
-        DailyWordEventScreen(requireNotNull(selected),user,archiveDay) { selected=null; archiveDay=null }
+        DailyWordEventScreen(requireNotNull(selected),user,archiveDay,special) { selected=null; archiveDay=null;special=null }
         return
     }
     val prefs=remember { context.getSharedPreferences("daily_word_events_v1",0) }
@@ -67,6 +70,31 @@ internal fun EventsCalendarScreen(onBack: () -> Unit, onAtelier: () -> Unit, onT
     val now = if (server > 0L) server + (elapsed - loadedAt).coerceAtLeast(0L) else 0L
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { MainScreenHeader(sh("Etkinlikler", "Events"), sh("Türkiye saati", "Istanbul time"), onBack = onBack) }
+        if(GameAvailability.dailyPuzzles) item {
+            ActivityTile(sh("Kelime Defterim","My Word Journal")) {
+                Text(sh("Yeni kelime öğren, anlamını keşfet ve sana uygun aralıklarla tekrar et.","Discover new words and review them at spaced intervals."),color=LobbyPalette.Muted)
+                Button(onClick={study=true}){Text(sh("Defterimi aç","Open journal"))}
+            }
+        }
+        if(GameAvailability.dailyPuzzles) item {
+            val today=java.time.LocalDate.parse(day)
+            val windows=remember(day){specialDayWindows(today)}
+            val active=windows.filter { it.active(today) }
+            val english=SonHarfUiState.isEnglish
+            ActivityTile(sh("Özel gün etkinlikleri","Special day events")) {
+                active.forEach { window->
+                    val answers=prefs.getString(specialEventProgressKey(user,english,window),"").orEmpty()
+                    Text(window.event.title(english),color=LobbyPalette.Ink,fontWeight=FontWeight.Bold)
+                    Text(sh("${answers.length.coerceAtMost(5)}/5 bulmaca · Ücretsiz, sıralamasız","${answers.length.coerceAtMost(5)}/5 puzzles · Free, unranked"),color=LobbyPalette.Muted)
+                    Button(onClick={special=window;selected=DailyWordEvent.MIX}) { Text(if(answers.length>=5)sh("Sonucun","Your result")else if(answers.isEmpty())sh("Katıl","Play")else sh("Devam et","Continue")) }
+                }
+                val upcoming=windows.firstOrNull{it.start>today}
+                upcoming?.let { window->
+                    Text(sh("Sıradaki: ","Next: ")+window.event.title(english),color=LobbyPalette.Ink,fontWeight=FontWeight.Bold)
+                    Text("${window.start.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"))} – ${window.end.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"))}",color=LobbyPalette.Muted)
+                }
+            }
+        }
         item { ActivityTile(sh("Taht Saati", "Throne Hour")) {
             Text(sh("Her akşam 19.00–22.00", "Every evening, 19:00–22:00"), color = LobbyPalette.Ink, fontWeight = FontWeight.Bold)
             Text(if (GameAvailability.wordWorkshop) sh("Kuşatma, Son Harf ve Atölye'de ×2 XP. Atölye bonusuyla birleşmez.", "×2 XP in Siege, Last Letter and Workshop. It does not stack with the Workshop bonus.")

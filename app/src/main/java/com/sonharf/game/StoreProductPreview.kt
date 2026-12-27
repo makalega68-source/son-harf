@@ -18,6 +18,11 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,8 +45,13 @@ internal fun StoreProductPreview(
     expanded: Boolean = false,
 ) {
     val shape = RoundedCornerShape(if (expanded) 20.dp else 16.dp)
+    // Only the expanded product animates; off-screen store rows never run animation loops.
+    val reveal=remember(item.id,expanded){Animatable(if(expanded)0f else 1f)}
+    LaunchedEffect(item.id,expanded){if(expanded)reveal.animateTo(1f,tween(480))}
     Box(
-        modifier = modifier.clip(shape),
+        modifier = modifier.clip(shape).graphicsLayer {
+            if(expanded){ val progress=reveal.value; alpha=.65f+.35f*progress; scaleX=.92f+.08f*progress; scaleY=scaleX; rotationY=(1f-progress)*14f; cameraDistance=12f*density }
+        },
         contentAlignment = Alignment.Center,
     ) {
         when {
