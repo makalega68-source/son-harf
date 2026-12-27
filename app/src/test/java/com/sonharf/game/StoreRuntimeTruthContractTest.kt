@@ -11,7 +11,8 @@ class StoreRuntimeTruthContractTest {
         val cosmetics = projectFile("app/src/main/java/com/sonharf/game/CosmeticRuntime.kt").readText()
         val economy = projectFile("app/src/main/java/com/sonharf/game/data/EconomyStore.kt").readText()
 
-        assertTrue(cosmetics.contains("theme_black"))
+        assertTrue("theme_black" in BlackGameThemeIds)
+        assertTrue(cosmetics.contains("activeThemeId in BlackGameThemeIds"))
         listOf(
             "keyboard_crystal",
             "keyboard_obsidian",

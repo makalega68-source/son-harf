@@ -24,6 +24,8 @@ class DeviceFeedbackBatchContractTest {
     @Test fun onlyTheTappedCollectionCardShowsProgress() {
         val profile = repoFile("app/src/main/java/com/sonharf/game/ProfileOwnedThemesSection.kt")
         assertTrue(profile.contains("pending = pendingId == item.id"))
+        assertTrue(profile.contains("pending = pendingId == product.id"))
+        assertTrue(profile.contains("pending = pendingId == \"default_theme\""))
         assertFalse(profile.contains("enabled = !loading && !busy,"))
     }
 

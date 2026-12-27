@@ -64,10 +64,12 @@ class StoreCanvaArtworkContractTest {
         val owned = repoFile("app/src/main/java/com/sonharf/game/OwnedStylePolicy.kt").readText()
 
         listOf("theme_black", "theme_dark_arena").forEach { id ->
-            assertTrue(runtime.contains("\"$id\""))
+            assertTrue(id in BlackGameThemeIds)
+            assertTrue(id in SupportedOwnedGameThemeIds)
             assertTrue(catalog.contains("\"$id\""))
             assertTrue(store.contains("\"$id\""))
-            assertTrue(owned.contains("\"$id\""))
+            assertTrue(runtime.contains("activeThemeId in BlackGameThemeIds"))
+            assertTrue(owned.contains("id in SupportedOwnedGameThemeIds"))
         }
 
         listOf(

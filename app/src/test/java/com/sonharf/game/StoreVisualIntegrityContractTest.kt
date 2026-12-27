@@ -26,7 +26,8 @@ class StoreVisualIntegrityContractTest {
         assertTrue(preview.contains("R.drawable.store_art_victory_crown"))
         assertTrue(preview.contains("R.drawable.store_art_emoji_vip"))
         assertTrue(runtime.contains("fun keyboardPaletteFor(themeId: String?)"))
-        assertTrue(runtime.contains("activeThemeId in setOf(\"theme_black\", \"theme_dark_arena\")"))
+        assertTrue(runtime.contains("activeThemeId in BlackGameThemeIds"))
+        assertTrue(setOf("theme_black", "theme_dark_arena").all { it in BlackGameThemeIds })
 
         assertFalse(economy.contains("Text(\"A\""))
         assertFalse(economy.contains("👑  ⚡  😎  🔥"))

@@ -226,6 +226,7 @@ internal fun ProfileOwnedThemesSection(backend: OnlineGameBackend, category: Str
                         subtitle = sh("Varsayılan görünüm • Ücretsiz", "Default look • Free"),
                         active = SonHarfCosmetics.gameThemeId == null,
                         enabled = true,
+                        pending = pendingId == "default_theme",
                         blackVariant = false,
                         modifier = m,
                         onClick = { equipStyle(null) },
@@ -237,6 +238,7 @@ internal fun ProfileOwnedThemesSection(backend: OnlineGameBackend, category: Str
                         subtitle = sh("Koleksiyonunda", "In your collection"),
                         active = darkActive,
                         enabled = true,
+                        pending = pendingId == ownedDarkThemeId,
                         blackVariant = true,
                         modifier = m,
                         preview = {
@@ -266,7 +268,8 @@ internal fun ProfileOwnedThemesSection(backend: OnlineGameBackend, category: Str
                             title = sh(product.nameTr, product.nameEn),
                             subtitle = sh("Koleksiyonunda", "In your collection"),
                             active = SonHarfCosmetics.gameThemeId == product.id,
-                            enabled = !loading && !busy,
+                            enabled = true,
+                            pending = pendingId == product.id,
                             blackVariant = false,
                             modifier = m,
                             preview = {
@@ -274,7 +277,15 @@ internal fun ProfileOwnedThemesSection(backend: OnlineGameBackend, category: Str
                                     Brush.linearGradient(listOf(palette.ground, palette.surface, palette.elevated)),
                                     RoundedCornerShape(12.dp),
                                 ), contentAlignment = Alignment.Center) {
-                                    Text("A  B  C", color = palette.ink, fontSize = 18.sp, fontWeight = FontWeight.Black)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        listOf("A", "B", "C").forEach { letter ->
+                                            Surface(shape = RoundedCornerShape(4.dp), color = palette.surface,
+                                                border = BorderStroke(1.dp, palette.edge), shadowElevation = 2.dp) {
+                                                Text(letter, Modifier.padding(horizontal = 5.dp, vertical = 4.dp),
+                                                    color = palette.ink, fontSize = 14.sp, fontWeight = FontWeight.Black)
+                                            }
+                                        }
+                                    }
                                 }
                             },
                             onClick = { equipStyle(product.id) },
@@ -352,12 +363,13 @@ private fun ProfileThemeCard(
     active: Boolean,
     enabled: Boolean,
     blackVariant: Boolean,
+    pending: Boolean = false,
     modifier: Modifier = Modifier,
     preview: (@Composable BoxScope.() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     Surface(
-        modifier = modifier.clickable(enabled = enabled && !active, onClick = onClick),
+        modifier = modifier.clickable(enabled = enabled && !active && !pending, onClick = onClick),
         shape = Hf.CardShape,
         color = Hf.Ground,
         border = BorderStroke(if (active) 2.dp else 1.5.dp, if (active) Hf.Green else Hf.Gold.copy(alpha = .75f)),
@@ -374,7 +386,9 @@ private fun ProfileThemeCard(
                 ),
             ) {
                 preview?.invoke(this)
-                if (active) {
+                if (pending) {
+                    CircularProgressIndicator(Modifier.align(Alignment.TopEnd).padding(7.dp).size(22.dp), strokeWidth = 2.dp, color = Hf.GreenLight)
+                } else if (active) {
                     Icon(
                         Icons.Rounded.CheckCircle,
                         null,
@@ -386,7 +400,7 @@ private fun ProfileThemeCard(
             Text(title, color = Hf.Text, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Text(subtitle, color = Hf.TextMuted, fontSize = 10.sp, lineHeight = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Spacer(Modifier.weight(1f))
-            ProfileUseButton(active = active, enabled = enabled, onClick = onClick)
+            ProfileUseButton(active = active, enabled = enabled && !pending, onClick = onClick)
         }
     }
 }
