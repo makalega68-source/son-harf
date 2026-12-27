@@ -7,6 +7,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WordSiegeBoardSpecTest {
+    @Test fun `both opening racks contain vowels consonants and a real short-word pattern`() {
+        for (language in listOf("tr", "en")) {
+            val expected = WordSiegeBoardSpec.canonicalBag(language).toList().sorted()
+            repeat(1000) { seed ->
+                val deal = WordSiegeBoardSpec.openingDeal(language, Random(seed))
+                assertEquals(expected, deal.toList().sorted())
+                assertTrue("first rack $language $seed", WordSiegeBoardSpec.healthyOpeningRack(deal.take(7), language))
+                assertTrue("second rack $language $seed", WordSiegeBoardSpec.healthyOpeningRack(deal.substring(7, 14), language))
+            }
+        }
+    }
+
     @Test
     fun `board has 225 cells and center is gold 4K`() {
         assertEquals(15, WordSiegeBoardSpec.Size)

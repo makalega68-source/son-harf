@@ -100,6 +100,49 @@ internal object WordSiegeBoardSpec {
     fun shuffledBag(language: String, random: Random = Random.Default): String =
         canonicalBag(language).toMutableList().apply { shuffle(random) }.joinToString("")
 
+    private fun openingVowels(language: String) = if (language.equals("en", true)) "AEIOU" else "AEIİOÖUÜ"
+    private fun openingWords(language: String) = if (language.equals("en", true))
+        listOf("AN","AT","IN","ON","TO","IS","IT","AS","BE","BY","DO","GO","HE","IF","ME","MY","NO","OF","OR","SO","UP","US","WE")
+    else listOf("AD","AK","AL","AN","AR","AS","AT","AV","AY","AZ","EL","EV","İL","İP","İŞ","İZ","OK","OT","SU","UN","ÜN")
+
+    private fun containsOpeningWord(rack: String, language: String): Boolean =
+        openingWords(language).any { word ->
+            val first = rack.indexOf(word[0])
+            first >= 0 && (if (word[0] == word[1]) rack.indexOf(word[1], first + 1) >= 0 else word[1] in rack)
+        }
+
+    internal fun healthyOpeningRack(rack: String, language: String): Boolean =
+        rack.length == RackSize && rack.count { it in openingVowels(language) } in 2..5 &&
+            containsOpeningWord(rack, language)
+
+    /** Only new games. Both opening racks are conditioned equally; no tile is created or lost.
+     * The rest of the bag, subsequent draws, exchanges and existing matches stay unchanged. */
+    fun openingDeal(language: String, random: Random = Random.Default): String {
+        repeat(64) {
+            val shuffled = shuffledBag(language, random)
+            if (healthyOpeningRack(shuffled.take(RackSize), language) &&
+                healthyOpeningRack(shuffled.drop(RackSize).take(RackSize), language)) return shuffled
+        }
+        // Bounded fallback for exceptionally unlucky shuffles. Seed an ordinary two-letter
+        // opening in each rack and fill the rest from the very same finite bag.
+        val pool = canonicalBag(language).toMutableList().apply { shuffle(random) }
+        val vowels = openingVowels(language)
+        fun deal(): String {
+            val word = openingWords(language).shuffled(random).first { candidate ->
+                val remaining = pool.toMutableList()
+                candidate.all { remaining.remove(it) }
+            }
+            val rack = word.toMutableList()
+            word.forEach { check(pool.remove(it)) }
+            while (rack.count { it in vowels } < 2) rack.add(pool.removeAt(pool.indexOfFirst { it in vowels }))
+            while (rack.count { it !in vowels } < 2) rack.add(pool.removeAt(pool.indexOfFirst { it !in vowels }))
+            while (rack.size < RackSize) rack.add(pool.removeAt(0))
+            return rack.shuffled(random).joinToString("")
+        }
+        val racks = listOf(deal(), deal()).shuffled(random)
+        return racks.joinToString("") + pool.joinToString("")
+    }
+
     /** High-value siege lanes: deliberately avoid the classic corner and mid-edge pattern. */
     private val SiegeMajorZones = setOf(
         1 to 7, 7 to 1, 7 to 13, 13 to 7,

@@ -46,7 +46,7 @@ internal object WordSiegePracticeEngine {
     private const val PracticeInactivityBagThreshold = 20
     fun newGame(language: String = "tr", random: Random = Random.Default): WordSiegePracticeState {
         val lang = SharedDictionaryService.canonicalLanguage(language)
-        val shuffled = WordSiegeBoardSpec.shuffledBag(lang, random)
+        val shuffled = WordSiegeBoardSpec.openingDeal(lang, random)
         val bonuses = WordSiegeBoardSpec.newGameBonuses(random)
         return WordSiegePracticeState(
             board = List(WordSiegeBoardSpec.CellCount) { index ->
