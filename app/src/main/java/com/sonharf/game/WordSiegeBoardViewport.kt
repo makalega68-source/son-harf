@@ -1,13 +1,21 @@
 package com.sonharf.game
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.positionChange
 import kotlin.math.floor
 
 /**
  * Kuşatma board viewport policy.
- * Close mode keeps a Kelimelik-style mobile overview: more cells are visible at once while
+ * Close mode keeps a mobile overview: more cells are visible at once while
  * preserving readable letters and free 2D panning. Fit mode shows the complete 15x15 board.
- * Double-tap toggles between the two modes.
+ * A two-finger pinch switches between the two modes.
  */
 internal enum class WordSiegeBoardViewportMode { CLOSE, FIT }
 
@@ -15,14 +23,17 @@ internal enum class WordSiegeBoardTapAction { PLACE, TOGGLE_VIEWPORT }
 
 internal const val WORD_SIEGE_DESIRED_SCREEN_BORDER_DP = 1.3f
 internal const val WORD_SIEGE_MIN_SCREEN_BORDER_DP = 1f
-internal const val WORD_SIEGE_ONLINE_ZOOM_FACTOR = 1.85f
-internal const val WORD_SIEGE_ONLINE_MAX_CLOSE_SCALE = 1f
+internal const val WORD_SIEGE_ONLINE_ZOOM_FACTOR = 2.00f
+internal const val WORD_SIEGE_ONLINE_MAX_CLOSE_SCALE = 1.12f
 internal const val WORD_SIEGE_PRACTICE_CLOSE_SCALE = 0.68f
+internal const val WORD_SIEGE_PRACTICE_DOUBLE_TAP_SCALE = 1.0f
 internal const val WORD_SIEGE_PRACTICE_MIN_SCALE = 0.62f
 internal const val WORD_SIEGE_PRACTICE_MAX_SCALE = 1.24f
 internal const val WORD_SIEGE_LAST_MOVE_ENTER_MS = 180
 internal const val WORD_SIEGE_LAST_MOVE_HOLD_MS = 1_200
 internal const val WORD_SIEGE_LAST_MOVE_EXIT_MS = 200
+/** The last word stays clearly marked after its flash, until the next move. */
+internal const val WORD_SIEGE_LAST_MOVE_REST_ALPHA = .8f
 
 internal fun WordSiegeBoardViewportMode.toggle(): WordSiegeBoardViewportMode =
     if (this == WordSiegeBoardViewportMode.CLOSE) WordSiegeBoardViewportMode.FIT
@@ -227,4 +238,75 @@ internal fun wordSiegeBoardIndexAt(
     val column = floor(boardX / cellSizePx).toInt()
     val row = floor(boardY / cellSizePx).toInt()
     return WordSiegeBoardSpec.index(row, column)
+}
+
+/**
+ * Board gestures: one finger pans (after the touch slop, so taps and tile drags still reach the
+ * cells), two fingers pinch-zoom and pan. The pinch is read before the cells see the touch, because
+ * a cell takes the second finger's press for itself, which used to cancel the pinch mid-way and
+ * left the board stuck zoomed in.
+ */
+internal suspend fun PointerInputScope.detectWordSiegeBoardGestures(
+    onEnd: () -> Unit = {},
+    onTransform: (centroid: Offset, pan: Offset, zoom: Float) -> Unit,
+) = awaitEachGesture {
+    // Enter the event scope synchronously on the very first DOWN. A child launch
+    // may start after that dispatch and then miss the whole opening pinch.
+    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+    var pinched = false
+    var panning = false
+    var distance = Offset.Zero
+    val slop = viewConfiguration.touchSlop
+    try {
+        while (true) {
+            val initial = awaitPointerEvent(PointerEventPass.Initial)
+            val fingers = initial.changes.count { it.pressed }
+            if (fingers >= 2) {
+                pinched = true
+                val zoom = initial.calculateZoom()
+                val pan = initial.calculatePan()
+                if (zoom.isFinite() && zoom > 0f && (zoom != 1f || pan != Offset.Zero)) {
+                    val center = initial.calculateCentroid(useCurrent = false)
+                    if (center != Offset.Unspecified) onTransform(center, pan, zoom)
+                }
+                initial.changes.forEach { it.consume() }
+            } else if (pinched) {
+                // Suppress a stray tap as the second finger lifts. Keep the
+                // remaining finger in control until both leave the glass.
+                if (fingers == 1) {
+                    val finger = initial.changes.first { it.pressed }
+                    val delta = finger.positionChange()
+                    if (delta != Offset.Zero) onTransform(finger.previousPosition, delta, 1f)
+                }
+                initial.changes.forEach { it.consume() }
+            } else if (fingers == 1) {
+                // Give a placed tile first refusal on a one-finger drag.
+                val main = awaitPointerEvent(PointerEventPass.Main)
+                val finger = main.changes.firstOrNull { it.pressed } ?: break
+                if (finger.isConsumed) break
+                val delta = finger.positionChange()
+                distance += delta
+                if (!panning && distance.getDistance() > slop) panning = true
+                if (panning && delta != Offset.Zero) {
+                    onTransform(finger.previousPosition, delta, 1f)
+                    finger.consume()
+                }
+            }
+            if (fingers == 0) break
+        }
+    } finally {
+        if (pinched || panning) onEnd()
+    }
+}
+
+/** During a drag cache only the grid, inside the non-clipped outer frame.
+ * Bound the extra RGBA layer to 16 MiB and skip it on memory-constrained devices. */
+@androidx.compose.runtime.Composable
+internal fun rememberSiegeGridCacheAllowed(boardPx: Float): Boolean {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return androidx.compose.runtime.remember(context, boardPx) {
+        val memory = context.getSystemService(android.app.ActivityManager::class.java)
+        boardPx > 0f && boardPx <= 2048f && memory != null && !memory.isLowRamDevice &&
+            memory.memoryClass >= 192
+    }
 }

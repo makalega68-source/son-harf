@@ -17,4 +17,4 @@ suspend fun fetchPremierTurnClock(roomId: String): PremierTurnClockDto =
     SupabaseProvider.client.postgrest.rpc(
         "get_premier_turn_clock_v1",
         buildJsonObject { put("p_room_id", roomId) },
-    ).decodeSingle()
+    ).decodeObjectRpc()

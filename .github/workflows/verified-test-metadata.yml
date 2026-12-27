@@ -1,0 +1,48 @@
+name: Verified test download metadata
+on:
+  push:
+    branches: ['claude/mascot-animations-behavior-31rof9']
+    paths: ['.github/workflows/verified-test-metadata.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  metadata:
+    if: contains(github.event.head_commit.message, '[verified-test-metadata:027c0872]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 8
+      - name: Verify source, completed acceptance and uploaded binary identity
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git diff --exit-code 027c08728fcee859be0bc39a168ac85e62f322ad HEAD -- app build.gradle.kts settings.gradle.kts gradle.properties gradle gradlew gradlew.bat
+          gh api repos/$GITHUB_REPOSITORY/actions/runs/51941980745 > acceptance.json
+          gh api repos/$GITHUB_REPOSITORY/actions/runs/51941980763 > signed-build.json
+          gh api repos/$GITHUB_REPOSITORY/releases/tags/branch-test > release.json
+          python3 - <<'PY'
+          import json,os
+          from pathlib import Path
+          source='027c08728fcee859be0bc39a168ac85e62f322ad'
+          digest='4d0627dedd26b4bd4861bc70e9dcf7f6077af424a32ca7b3a0f3f6b8a6bfbeff'
+          for name in ('acceptance.json','signed-build.json'):
+              r=json.loads(Path(name).read_text())
+              assert r['head_sha']==source and r['conclusion']=='success',name
+          assets={a['name']:a for a in json.loads(Path('release.json').read_text())['assets']}
+          for name in ('Kelime-Tahti-Imzali-Test.apk','Kelime-Tahti-Test.apk'):
+              a=assets[name]
+              assert a['state']=='uploaded' and a['size']==63383897 and a['digest']=='sha256:'+digest,name
+          info={'source':source,'validation_workflow_source':source,'publication_workflow_source':os.environ['GITHUB_SHA'],'version_name':'1.0.27','version_code':64,'file':'Kelime-Tahti-Imzali-Test.apk','bytes':63383897,'sha256':digest,'certificate_sha1':'B4:E7:23:C8:82:55:6B:95:18:E9:AE:59:2C:AB:02:D4:93:20:0F:6A','test_ads':True,'unit_tests':513,'android_api':35,'validation_run':51941980745}
+          Path('Kelime-Tahti-Test-Metadata.json').write_text(json.dumps(info,indent=2))
+          Path('verified-notes.md').write_text('Kelime Tahtı 1.0.27 (64). Sabit imzalı test APK.\n\nAtölye: klavyesiz harf alanı ve dokunarak silme. Kuşatma: dik taşlar, yumuşak gölgeler ve hafifletilmiş çizim. Son Harf ve Arena: sunucu yanıt okuma düzeltmeleri. Kulüp Merkezi ve kozmetik/PRO girişleri.\n\n513 birim testi ve Android emülatör kontrolleri geçti. Fiziksel telefon performansı ve gerçek hesaplarla 10 oyunculu savaş henüz uçtan uca doğrulanmadı.\n\nKaynak: '+source+'\nAndroid doğrulama: https://github.com/makalega68-source/son-harf/actions/runs/51941980745\n')
+          print(json.dumps(info))
+          PY
+      - name: Update verified release description and metadata
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release edit branch-test --notes-file verified-notes.md
+          gh release upload branch-test Kelime-Tahti-Test-Metadata.json --clobber

@@ -33,12 +33,12 @@ class ProfileOwnedStyleCollectionContractTest {
 
         assertTrue(profile.contains("private const val BlackThemeId = \"theme_black\""))
         assertTrue(profile.contains("private const val LegacyDarkArenaThemeId = \"theme_dark_arena\""))
-        assertTrue(profile.contains("private val DarkThemeIds = setOf(BlackThemeId, LegacyDarkArenaThemeId)"))
+        assertTrue(profile.contains("private val DarkThemeIds = BlackGameThemeIds"))
         assertTrue(profile.contains("SonHarfCosmetics.gameThemeId?.takeIf { it in DarkThemeIds }"))
         assertTrue(profile.contains("BlackThemeId in owned -> BlackThemeId"))
         assertTrue(profile.contains("title = \"Black Theme\""))
         assertTrue(profile.contains("onClick = { equipStyle(ownedDarkThemeId ?: BlackThemeId) }"))
-        assertTrue(profile.contains("collection.filter { it.id !in DarkThemeIds && it.isSupportedOwnedStyle() }"))
+        assertTrue(profile.contains("collection.filter { it.kind != \"game_theme\" && it.isSupportedOwnedStyle() }"))
         assertFalse(profile.contains("title = sh(\"Gece Arenası\", \"Night Arena\")"))
         assertFalse(profile.contains("SonHarfCosmetics.gameThemeId == DarkArenaThemeId"))
     }

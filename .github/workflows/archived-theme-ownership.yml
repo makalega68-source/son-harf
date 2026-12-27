@@ -1,0 +1,27 @@
+name: Archived Theme Ownership Acceptance
+on:
+  push:
+    branches: [codex/kelime-tahti-stabilization, claude/mascot-animations-behavior-31rof9]
+    paths: ['supabase/migrations/20261227145600_restore_archived_theme_equipment.sql','supabase/tests/archived_theme_*','.github/workflows/archived-theme-ownership.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sql-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_PASSWORD: theme-local-only
+          POSTGRES_DB: theme
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test archived equipment without touching live player records
+        env:
+          CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          cat supabase/tests/archived_theme_fixture.sql supabase/migrations/20261227145600_restore_archived_theme_equipment.sql supabase/tests/archived_theme_test.sql > /tmp/theme.sql
+          docker exec -i "$CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d theme < /tmp/theme.sql

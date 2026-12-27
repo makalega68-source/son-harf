@@ -113,6 +113,8 @@ fun SonHarfTopAdBanner(
                 view.adListener = object : AdListener() {
                     override fun onAdLoaded() {
                         loaded = true
+                    }
+                    override fun onAdImpression() {
                         SonHarfBannerAnalytics.onImpressionReady()
                     }
 
@@ -163,8 +165,8 @@ fun SonHarfTopAdBanner(
     }
 }
 
-/** Clean hooks; wire these into the product analytics provider when one is selected. */
+/** Count impressions only when the SDK confirms display. */
 internal object SonHarfBannerAnalytics {
-    fun onImpressionReady() = Unit
-    fun onClick() = Unit
+    fun onImpressionReady() = ArenaMetrics.record("ad_impression","banner")
+    fun onClick() = ArenaMetrics.record("ad_click","banner")
 }

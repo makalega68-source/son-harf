@@ -33,7 +33,10 @@ object SonHarfPreferences {
     private const val DISMISSED_MATCH_SUMMARY_ID = "dismissed_match_summary_id"
 
     fun soundEnabled(context: Context): Boolean = prefs(context).getBoolean(SOUND, true)
-    fun musicEnabled(context: Context): Boolean = prefs(context).getBoolean(MUSIC, soundEnabled(context))
+    fun musicEnabled(context: Context): Boolean {
+        val saved = prefs(context)
+        return independentMusicPreference(if (saved.contains(MUSIC)) saved.getBoolean(MUSIC, true) else null, soundEnabled(context))
+    }
     fun vibrationEnabled(context: Context): Boolean = prefs(context).getBoolean(VIBRATION, true)
     fun darkModeEnabled(context: Context): Boolean = false
     fun language(context: Context): String = prefs(context).getString(LANGUAGE, "tr")?.takeIf { it in setOf("tr", "en") } ?: "tr"
@@ -48,7 +51,12 @@ object SonHarfPreferences {
     fun systemNotificationsEnabled(context: Context): Boolean = prefs(context).getBoolean(SYSTEM_NOTIFICATIONS, prefs(context).getBoolean(NOTIFICATIONS, true))
 
     fun setSoundEnabled(context: Context, value: Boolean) {
-        prefs(context).edit().putBoolean(SOUND, value).apply()
+        val saved = prefs(context)
+        val edit = saved.edit().putBoolean(SOUND, value)
+        // Freeze the legacy effective music choice before changing sound. Subsequent
+        // changes to either switch cannot silently affect the other.
+        if (!saved.contains(MUSIC)) edit.putBoolean(MUSIC, musicEnabled(context))
+        edit.apply()
         SonHarfSoundFx.setEnabled(value)
     }
     fun setMusicEnabled(context: Context, value: Boolean) {
@@ -131,6 +139,8 @@ object SonHarfPreferences {
     }
 
     fun syncSound(context: Context) {
+        val saved = prefs(context)
+        if (!saved.contains(MUSIC)) saved.edit().putBoolean(MUSIC, musicEnabled(context)).apply()
         SonHarfSoundFx.setEnabled(soundEnabled(context))
         SonHarfBackgroundMusic.setEnabled(context, musicEnabled(context))
     }
@@ -144,7 +154,7 @@ object SonHarfPreferences {
         if (!vibrationEnabled(context)) return
         runCatching {
             val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) context.getSystemService(VibratorManager::class.java).defaultVibrator else @Suppress("DEPRECATION") (context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) vibrator.vibrate(VibrationEffect.createOneShot(12L, 28)) else @Suppress("DEPRECATION") vibrator.vibrate(12L)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) vibrator.vibrate(VibrationEffect.createOneShot(20L, 90)) else @Suppress("DEPRECATION") vibrator.vibrate(12L)
         }
     }
 

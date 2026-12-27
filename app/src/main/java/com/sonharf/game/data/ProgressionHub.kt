@@ -35,10 +35,10 @@ suspend fun OnlineGameBackend.setPreferredGameMode(mode: String): String =
     SupabaseProvider.client.postgrest.rpc(
         "set_game_mode_v1",
         buildJsonObject { put("p_mode", if (mode == "expert") "expert" else "normal") },
-    ).decodeSingle()
+    ).decodeAs()
 
 suspend fun OnlineGameBackend.getPreferredGameMode(): String =
-    SupabaseProvider.client.postgrest.rpc("get_game_mode_v1").decodeSingle()
+    SupabaseProvider.client.postgrest.rpc("get_game_mode_v1").decodeAs()
 
 suspend fun OnlineGameBackend.getGoals(): List<GoalRowDto> =
     SupabaseProvider.client.postgrest.rpc("get_goals_v1").decodeList()
@@ -47,7 +47,7 @@ suspend fun OnlineGameBackend.claimGoal(goalId: String): Int =
     SupabaseProvider.client.postgrest.rpc(
         "claim_goal_v1",
         buildJsonObject { put("p_goal_id", goalId) },
-    ).decodeSingle()
+    ).decodeAs()
 
 suspend fun OnlineGameBackend.getAppNews(): List<AppNewsDto> =
     SupabaseProvider.client.from("app_news").select().decodeList<AppNewsDto>()

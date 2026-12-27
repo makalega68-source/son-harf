@@ -41,7 +41,7 @@ suspend fun OnlineGameBackend.claimUnifiedMission(missionId: String): UnifiedMis
             "claim_unified_mission_v1",
             buildJsonObject { put("p_mission_id", missionId) },
         )
-        .decodeSingle()
+        .decodeAs()
 
 suspend fun OnlineGameBackend.logUnifiedEvent(name: String, value: String? = null) {
     SupabaseProvider.client.postgrest.rpc(

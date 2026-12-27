@@ -43,22 +43,22 @@ suspend fun OnlineGameBackend.getPremierBoosterStatus(roomId: String): PremierBo
     SupabaseProvider.client.postgrest.rpc(
         "get_premier_booster_status_v1",
         buildJsonObject { put("p_room_id", roomId) },
-    ).decodeSingle()
+    ).decodeObjectRpc()
 
 suspend fun OnlineGameBackend.usePremierHint(roomId: String): PremierHintResultDto =
     SupabaseProvider.client.postgrest.rpc(
         "use_premier_hint_v1",
         buildJsonObject { put("p_room_id", roomId) },
-    ).decodeSingle()
+    ).decodeObjectRpc()
 
 suspend fun OnlineGameBackend.usePremierSwap(roomId: String): PremierSwapResultDto =
     SupabaseProvider.client.postgrest.rpc(
         "use_premier_swap_v1",
         buildJsonObject { put("p_room_id", roomId) },
-    ).decodeSingle()
+    ).decodeObjectRpc()
 
 suspend fun OnlineGameBackend.usePremierMultiplier(roomId: String): PremierMultiplierResultDto =
     SupabaseProvider.client.postgrest.rpc(
         "use_premier_multiplier_v1",
         buildJsonObject { put("p_room_id", roomId) },
-    ).decodeSingle()
+    ).decodeObjectRpc()

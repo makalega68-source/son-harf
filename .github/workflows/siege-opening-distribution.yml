@@ -1,0 +1,27 @@
+name: Siege Opening Distribution Acceptance
+on:
+  push:
+    branches: [codex/kelime-tahti-stabilization, claude/mascot-animations-behavior-31rof9]
+    paths: ['supabase/migrations/20261227142711_word_siege_balanced_opening_deal.sql','supabase/tests/siege_opening_distribution_*','.github/workflows/siege-opening-distribution.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sql-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_PASSWORD: siege-local-only
+          POSTGRES_DB: siege
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify actual migration function, rollback all fixtures
+        env:
+          CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          cat supabase/tests/siege_opening_distribution_fixture.sql supabase/migrations/20261227142711_word_siege_balanced_opening_deal.sql supabase/tests/siege_opening_distribution_test.sql > /tmp/siege.sql
+          docker exec -i "$CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d siege < /tmp/siege.sql

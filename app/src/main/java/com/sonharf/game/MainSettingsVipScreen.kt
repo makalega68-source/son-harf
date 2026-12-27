@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -36,13 +38,14 @@ internal fun MainSettingsScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var profile by remember { mutableStateOf<ProfileDto?>(null) }
-    var music by remember { mutableStateOf(SonHarfPreferences.musicEnabled(context)) }
-    var sound by remember { mutableStateOf(SonHarfPreferences.soundEnabled(context)) }
-    var vibration by remember { mutableStateOf(SonHarfPreferences.vibrationEnabled(context)) }
+    var profile by remember { mutableStateOf<ProfileDto?>(OwnProfile.snapshot()) }
+    val displayPrefs = remember(context) { context.getSharedPreferences("arena_visuals",0) }
+    var measure by remember { mutableStateOf(displayPrefs.getBoolean("measure",false)) }
+    var light by remember { mutableStateOf(lightEffectsPreference(context)) }
     var gameInvites by remember { mutableStateOf(SonHarfPreferences.gameInviteNotificationsEnabled(context)) }
     var friendRequests by remember { mutableStateOf(SonHarfPreferences.friendRequestNotificationsEnabled(context)) }
     var systemNotifications by remember { mutableStateOf(SonHarfPreferences.systemNotificationsEnabled(context)) }
+    var reminders by remember { mutableStateOf(ReminderNotifications.enabled(context)) }
     var profileVisible by remember { mutableStateOf(true) }
     var visibilityBusy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
@@ -63,53 +66,54 @@ internal fun MainSettingsScreen(
         item {
             MainScreenHeader(
                 title = sh("Ayarlar", "Settings"),
-                subtitle = sh("Ses, dil, bildirim, gizlilik ve hesap", "Audio, language, notifications, privacy and account"),
+                subtitle = "",
                 onBack = onBack,
             )
         }
 
         item {
-            MainSettingsGroup(sh("SES VE DOKUNUŞ", "AUDIO & HAPTICS")) {
-                MainToggleSetting(
-                    icon = Icons.Rounded.MusicNote,
-                    title = sh("Müzik", "Music"),
-                    subtitle = "Warm Beginnings",
-                    checked = music,
-                ) {
-                    music = it
-                    SonHarfPreferences.setMusicEnabled(context, it)
+            MainSettingsGroup(sh("GÖRÜNTÜ", "DISPLAY")) {
+                MainToggleSetting(icon = Icons.Rounded.Bolt, title = sh("Hafif efektler", "Reduced effects"),
+                    subtitle = sh("Arenada daha az hareket ve grafik yükü", "Less motion and graphics work in the arena"),
+                    checked = light) {
+                    light = it
+                    displayPrefs.edit().putBoolean("light",it).apply()
                 }
-                HorizontalDivider(color = MainUi.Border)
-                MainToggleSetting(
-                    icon = Icons.Rounded.VolumeUp,
-                    title = sh("Ses efektleri", "Sound effects"),
-                    subtitle = sh("Butonlar ve oyun geri bildirimleri", "Buttons and game feedback"),
-                    checked = sound,
-                ) {
-                    sound = it
-                    SonHarfPreferences.setSoundEnabled(context, it)
-                    if (it) SonHarfSoundFx.tap()
+                val games = mapOf("LAST_LETTER" to sh("Son Harf","Last Letter"),"SIEGE" to sh("Kuşatma","Siege"),
+                    "WORD_WORKSHOP" to sh("Atölye","Workshop"),"CIRCUIT" to sh("Arena","Arena"))
+                MainToggleSetting(icon=Icons.Rounded.Speed, title=sh("Akıcılığı ölç","Measure rendering"),
+                    subtitle=sh("Son oyunun kare sürelerini bu telefonda tutar. Kapatınca silinir.",
+                        "Frame times stay on this device. Turn off to clear."), checked=measure) { enabled ->
+                    measure = enabled
+                    val edit = displayPrefs.edit().putBoolean("measure",enabled)
+                    if (!enabled) games.keys.forEach { edit.remove("frames_$it") }
+                    edit.apply()
                 }
-                HorizontalDivider(color = MainUi.Border)
-                MainToggleSetting(
-                    icon = Icons.Rounded.Vibration,
-                    title = sh("Titreşim", "Vibration"),
-                    subtitle = sh("Kısa ve hafif dokunsal geri bildirim", "Short and light haptic feedback"),
-                    checked = vibration,
-                ) {
-                    vibration = it
-                    SonHarfPreferences.setVibrationEnabled(context, it)
-                    if (it) SonHarfPreferences.hapticTap(context)
+                if(measure) {
+                    Text(sh("Bir maçtan sonra buraya dön. p95, karelerin %95’inin tamamlandığı süre. Δ alınamayan rapor sayısı.",
+                        "Return after playing. p95 is the time within which 95% of frames finished. Δ counts missed reports."),
+                        color=LobbyPalette.Muted,fontSize=12.sp)
+                    games.forEach { (key,label) ->
+                        displayPrefs.getString("frames_$key",null)?.let { Text("$label  ·  $it",color=LobbyPalette.Ink,fontSize=12.sp) }
+                    }
                 }
             }
         }
-
-        item {
-            ProfileOwnedThemesSection(backend)
-        }
+        item { MainAudioSettingsGroup() }
 
         item {
             MainSettingsGroup(sh("BİLDİRİMLER", "NOTIFICATIONS")) {
+                // One switch for all notifications; the detailed ones only show while it is on.
+                val anyOn = gameInvites || friendRequests || systemNotifications || reminders
+                MainToggleSetting(Icons.Rounded.Notifications, sh("Bildirimler", "Notifications"),
+                    if (anyOn) sh("Açık · aşağıdan tek tek seçebilirsin", "On · choose each kind below") else sh("Kapalı · hiç bildirim gelmez", "Off · no notifications at all"),
+                    anyOn) {
+                    gameInvites = it; friendRequests = it; systemNotifications = it; reminders = it
+                    SonHarfPreferences.setNotificationsEnabled(context, it)
+                    ReminderNotifications.setEnabled(context, it)
+                }
+                if (anyOn) {
+                HorizontalDivider(color = MainUi.Border)
                 MainToggleSetting(Icons.Rounded.SportsEsports, sh("Oyun davetleri", "Game invitations"), sh("Arkadaşların düelloya çağırdığında", "When friends invite you to a duel"), gameInvites) {
                     gameInvites = it
                     SonHarfPreferences.setGameInviteNotificationsEnabled(context, it)
@@ -120,9 +124,15 @@ internal fun MainSettingsScreen(
                     SonHarfPreferences.setFriendRequestNotificationsEnabled(context, it)
                 }
                 HorizontalDivider(color = MainUi.Border)
-                MainToggleSetting(Icons.Rounded.Notifications, sh("Sistem duyuruları", "System announcements"), sh("Ödül, bakım ve önemli haberler", "Rewards, maintenance and important news"), systemNotifications) {
+                MainToggleSetting(Icons.Rounded.Notifications, sh("Maç bildirimleri", "Match notifications"), sh("Sıra sende ve maç sonuçları", "Your turn and match results"), systemNotifications) {
                     systemNotifications = it
                     SonHarfPreferences.setSystemNotificationsEnabled(context, it)
+                }
+                HorizontalDivider(color = MainUi.Border)
+                MainToggleSetting(Icons.Rounded.Alarm, sh("Hatırlatmalar", "Reminders"), sh("Turnuva, seri uyarısı ve Obi'nin mesajları", "Tournament, streak alerts and notes from Obi"), reminders) {
+                    reminders = it
+                    ReminderNotifications.setEnabled(context, it)
+                }
                 }
             }
         }
@@ -151,7 +161,7 @@ internal fun MainSettingsScreen(
                 }
                 Text(
                     sh("Gizli olduğunda fotoğraf yerine adının baş harfi görünür.", "When hidden, your initial appears instead of the photo."),
-                    color = MainUi.Muted,
+                    color = SettingsMutedInk,
                     fontSize = 9.sp,
                 )
             }
@@ -178,8 +188,41 @@ internal fun MainSettingsScreen(
         item {
             MainSettingsGroup(sh("HESAP", "ACCOUNT")) {
                 val email = runCatching { com.sonharf.game.data.SupabaseProvider.client.auth.currentUserOrNull()?.email }.getOrNull().orEmpty()
+                var guest by remember { mutableStateOf(PlayerAccount.isGuest()) }
+                var linking by remember { mutableStateOf(false) }
                 if (email.isNotBlank()) {
-                    Text(email, color = MainUi.Text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(email, color = LobbyPalette.Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(3.dp))
+                } else if (guest) {
+                    // A guest account lives on this phone only: offer to keep it with Google.
+                    Text(sh("Misafir hesap", "Guest account"), color = LobbyPalette.Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        sh("İlerlemen bu telefonda. Telefon değişirse ya da uygulama silinirse kaybolmaması için Google hesabına bağla.",
+                            "Your progress is on this phone. Link Google so it isn't lost if you change phones or delete the app."),
+                        color = MainUi.Muted, fontSize = 11.sp,
+                    )
+                    if (PlayerAccount.googleAvailable) {
+                        Spacer(Modifier.height(6.dp))
+                        Button(
+                            onClick = {
+                                if (linking) return@Button
+                                linking = true
+                                scope.launch {
+                                    runCatching { PlayerAccount.linkGoogle(context) }
+                                        .onSuccess { complete ->
+                                            if (!complete) return@onSuccess
+                                            guest = PlayerAccount.isGuest()
+                                            notice = sh("Hesabın Google'a bağlandı. İlerlemen artık güvende.", "Your account is linked to Google. Your progress is safe.")
+                                        }
+                                        .onFailure { error -> PlayerAccount.friendlyError(error.toString()).takeIf { it.isNotBlank() }?.let { notice = it } }
+                                    linking = false
+                                }
+                            },
+                            enabled = !linking,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = MainUi.Green),
+                        ) { Text(sh("GOOGLE HESABINA BAĞLA", "LINK GOOGLE ACCOUNT"), fontWeight = FontWeight.Black) }
+                    }
                     Spacer(Modifier.height(3.dp))
                 }
                 MainSettingsLink(Icons.Rounded.ManageAccounts, sh("Hesap ve gizlilik", "Account & privacy"), sh("Engellenenler ve hesap silme", "Blocked users and account deletion"), onAccount)
@@ -198,7 +241,7 @@ internal fun MainSettingsScreen(
 
         item {
             Text(
-                "Kelime Kuşatması ${BuildConfig.VERSION_NAME} • Android",
+                "Kelime Tahtı ${BuildConfig.VERSION_NAME} • Android",
                 Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 color = MainUi.Muted,
                 fontSize = 9.sp,
@@ -228,7 +271,14 @@ internal fun MainSettingsScreen(
         AlertDialog(
             onDismissRequest = { logoutDialog = false },
             title = { Text(sh("Çıkış yapılsın mı?", "Sign out?"), fontWeight = FontWeight.Black) },
-            text = { Text(sh("Bu cihazdaki Kelime Kuşatması oturumu kapatılacak.", "Your Word Siege session on this device will end.")) },
+            text = {
+                Text(
+                    if (PlayerAccount.isGuest()) sh(
+                        "Misafir hesaptasın: çıkış yaparsan bu hesaba bir daha giremezsin ve ilerlemen kaybolur. Önce Google hesabına bağlaman önerilir.",
+                        "You're on a guest account: if you sign out you can't get back into it and your progress is lost. Link Google first.",
+                    ) else sh("Bu cihazdaki Kelime Tahtı oturumu kapatılacak.", "Your Kelime Tahtı session on this device will end."),
+                )
+            },
             dismissButton = { TextButton(onClick = { logoutDialog = false }) { Text(sh("VAZGEÇ", "CANCEL")) } },
             confirmButton = {
                 Button(
@@ -236,8 +286,10 @@ internal fun MainSettingsScreen(
                         scope.launch {
                             runCatching { backend.setPresence("offline") }
                             runCatching { com.sonharf.game.data.SupabaseProvider.client.auth.signOut() }
+                            MatchNotifications.signedOut(context)
                             RememberedCredentialVault.clear(context)
                             SonHarfPreferences.setRememberLogin(context, false)
+                            AccountCaches.signedOut(context)
                             logoutDialog = false
                             onSignedOut()
                         }
@@ -256,7 +308,7 @@ internal fun MainVipScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var profile by remember { mutableStateOf<ProfileDto?>(null) }
+    var profile by remember { mutableStateOf<ProfileDto?>(OwnProfile.snapshot()) }
     var loading by remember { mutableStateOf(true) }
     var showPurchase by remember { mutableStateOf(false) }
 
@@ -289,7 +341,7 @@ internal fun MainVipScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
-                color = MainUi.Blue,
+                color = SonHarfTheme.HeroMiddle,
             ) {
                 Column(
                     Modifier.fillMaxWidth().padding(20.dp),
@@ -323,7 +375,6 @@ internal fun MainVipScreen(
                     MainVipBenefit(Icons.Rounded.Block, sh("Reklamsız deneyim", "Ad-free experience"), sh("Maç dışında da sade ve kesintisiz", "Clean and uninterrupted outside matches"))
                     MainVipBenefit(Icons.Rounded.Verified, sh("VIP profil rozeti", "VIP profile badge"), sh("Profil ve sosyal alanlarda görünür", "Visible on profile and social surfaces"))
                     MainVipBenefit(Icons.Rounded.Checkroom, sh("Özel Style içerikleri", "Exclusive Style content"), sh("Profil çerçevesi ve kişiselleştirme", "Profile frames and personalization"))
-                    MainVipBenefit(Icons.Rounded.History, sh("Kelime geçmişi", "Word history"), sh("Düelloda son kelimeleri gör", "See recent words during a duel"))
                     MainVipBenefit(Icons.Rounded.Insights, sh("Gelişmiş istatistikler", "Advanced statistics"), sh("Performansını daha ayrıntılı incele", "Review performance in more detail"))
                     MainVipBenefit(Icons.Rounded.Lock, sh("Özel oda oluşturma", "Create private rooms"), sh("Arkadaşlarınla kodlu oda aç", "Open coded rooms with friends"))
                     MainVipBenefit(Icons.Rounded.Storefront, sh("VIP Style görünümü", "VIP Style view"), sh("Üyelere özel ürünleri keşfet", "Discover member-only items"))
@@ -337,8 +388,8 @@ internal fun MainVipScreen(
                     Text(sh("PRO OYUN YARDIMLARI", "PRO GAME HELPERS"), color = MainUi.Green, fontSize = 10.sp, fontWeight = FontWeight.Black)
                     Text(
                         sh(
-                            "PRO; İpucu, Harf Değiştirici ve 2x Skor dahil sunucu doğrulamalı oyun yardımcıları sunar.",
-                            "PRO includes server-validated gameplay helpers such as Hint, Letter Swap and 2x Score.",
+                            "PRO: Hamle Önizleme ve Kalan Harfler.",
+                            "PRO: Move Preview and Letters Left.",
                         ),
                         color = MainUi.Text,
                         fontSize = 11.sp,
@@ -349,26 +400,12 @@ internal fun MainVipScreen(
         }
 
         item {
-            if (active) {
-                OutlinedButton(
-                    onClick = {
-                        val url = "https://play.google.com/store/account/subscriptions?package=${BuildConfig.APPLICATION_ID}"
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-                    },
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, MainUi.Blue.copy(alpha = .40f)),
-                ) {
-                    Icon(Icons.Rounded.OpenInNew, null, tint = MainUi.Blue)
-                    Spacer(Modifier.width(7.dp))
-                    Text(sh("GOOGLE PLAY'DE YÖNET", "MANAGE ON GOOGLE PLAY"), color = MainUi.Blue, fontWeight = FontWeight.Black)
-                }
-            } else {
+            if (!active) {
                 Button(
                     onClick = { showPurchase = true },
                     modifier = Modifier.fillMaxWidth().height(56.dp),
                     shape = RoundedCornerShape(17.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MainUi.Blue),
+                    colors = ButtonDefaults.buttonColors(containerColor = MainUi.Blue, contentColor = androidx.compose.ui.graphics.Color.White),
                 ) {
                     Text(sh("VIP PLANLARINI GÖR", "VIEW VIP PLANS"), fontWeight = FontWeight.Black)
                     Spacer(Modifier.width(7.dp))
@@ -397,15 +434,62 @@ internal fun MainVipScreen(
     }
 }
 
+/** Local audio preferences, shared by the full settings page and debug device tests. */
+@Composable
+internal fun MainAudioSettingsGroup() {
+    val context = LocalContext.current
+    var music by remember(context) { mutableStateOf(SonHarfPreferences.musicEnabled(context)) }
+    var sound by remember(context) { mutableStateOf(SonHarfPreferences.soundEnabled(context)) }
+    var vibration by remember(context) { mutableStateOf(SonHarfPreferences.vibrationEnabled(context)) }
+    MainSettingsGroup(sh("SES", "AUDIO")) {
+        MainToggleSetting(
+            icon = Icons.Rounded.MusicNote,
+            title = sh("Müzik", "Music"),
+            subtitle = "Warm Beginnings",
+            checked = music,
+        ) {
+            music = it
+            SonHarfPreferences.setMusicEnabled(context, it)
+        }
+        HorizontalDivider(color = MainUi.Border)
+        MainToggleSetting(
+            icon = Icons.Rounded.VolumeUp,
+            title = sh("Ses efektleri", "Sound effects"),
+            subtitle = sh("Butonlar ve oyun geri bildirimleri", "Buttons and game feedback"),
+            checked = sound,
+        ) {
+            sound = it
+            SonHarfPreferences.setSoundEnabled(context, it)
+            if (it) SonHarfSoundFx.tap()
+        }
+        HorizontalDivider(color = MainUi.Border)
+        MainToggleSetting(
+            icon = Icons.Rounded.Vibration,
+            title = sh("Titreşim", "Vibration"),
+            subtitle = sh("Harfler ve oyun hareketleri", "Letter and game haptics"),
+            checked = vibration,
+        ) {
+            vibration = it
+            SonHarfPreferences.setVibrationEnabled(context, it)
+            if (it) SonHarfPreferences.hapticTap(context)
+        }
+    }
+
+}
+
 @Composable
 private fun MainSettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Surface(shape = RoundedCornerShape(20.dp), color = MainUi.Surface, border = BorderStroke(1.dp, MainUi.Border)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, color = MainUi.Blue, fontSize = 10.sp, fontWeight = FontWeight.Black)
-            content()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, color = LobbyPalette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = .6.sp, modifier = Modifier.padding(start = 4.dp))
+        Surface(shape = Hf.CardShape, color = LobbyPalette.Paper, contentColor = LobbyPalette.Ink, border = BorderStroke(1.dp, LobbyPalette.Line)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                content()
+            }
         }
     }
 }
+
+private val SettingsMutedInk: Color get() = LobbyPalette.Muted
 
 @Composable
 private fun MainToggleSetting(
@@ -416,16 +500,27 @@ private fun MainToggleSetting(
     enabled: Boolean = true,
     onChange: (Boolean) -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Surface(shape = RoundedCornerShape(12.dp), color = MainUi.BlueSoft) {
-            Icon(icon, null, tint = MainUi.Blue, modifier = Modifier.padding(8.dp).size(19.dp))
-        }
-        Spacer(Modifier.width(10.dp))
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = LobbyPalette.Ink, modifier = Modifier.size(30.dp))
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, color = MainUi.Text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text(subtitle, color = MainUi.Muted, fontSize = 8.5.sp)
+            Text(title, color = LobbyPalette.Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = SettingsMutedInk, fontSize = 12.sp)
         }
-        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            modifier = Modifier.semantics { contentDescription = title },
+            enabled = enabled,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = LobbyPalette.Green,
+                checkedBorderColor = LobbyPalette.Green,
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = LobbyPalette.Ground,
+                uncheckedBorderColor = LobbyPalette.Line,
+            ),
+        )
     }
 }
 
@@ -436,16 +531,14 @@ private fun MainSettingsLink(
     subtitle: String,
     onClick: () -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-        Surface(shape = RoundedCornerShape(12.dp), color = MainUi.BlueSoft) {
-            Icon(icon, null, tint = MainUi.Blue, modifier = Modifier.padding(8.dp).size(19.dp))
-        }
-        Spacer(Modifier.width(10.dp))
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = LobbyPalette.Ink, modifier = Modifier.size(30.dp))
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, color = MainUi.Text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text(subtitle, color = MainUi.Muted, fontSize = 8.5.sp)
+            Text(title, color = LobbyPalette.Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = SettingsMutedInk, fontSize = 12.sp)
         }
-        Icon(Icons.Rounded.ChevronRight, null, tint = MainUi.Muted)
+        Icon(Icons.Rounded.ChevronRight, null, tint = Hf.GoldDeep, modifier = Modifier.size(28.dp))
     }
 }
 
