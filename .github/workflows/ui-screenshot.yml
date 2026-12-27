@@ -34,7 +34,7 @@ jobs:
   build:
     if: "!contains(github.event.head_commit.message, '[reuse-apk:e948d04]')"
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       REUSE_VERIFIED_ARENA_APK: ${{ contains(github.event.head_commit.message, '[verify-apk:4888dd48]') || contains(github.event.head_commit.message, '[verify-apk:dd94a73b]') || contains(github.event.head_commit.message, '[verify-apk:8e92906e]') || contains(github.event.head_commit.message, '[verify-apk:a2fb0d28]') || contains(github.event.head_commit.message, '[verify-apk:7b3e0458]') || contains(github.event.head_commit.message, '[verify-apk:57f9cd04]') || contains(github.event.head_commit.message, '[verify-apk:880acc7f]') }}
       ARENA_REUSE_SHA: ${{ contains(github.event.head_commit.message, '[verify-apk:4888dd48]') && '4888dd4834614a0b7df6680079abe7d610222b9d' || contains(github.event.head_commit.message, '[verify-apk:dd94a73b]') && 'dd94a73b8ed43c7775897c521417d44a1ca29a81' || contains(github.event.head_commit.message, '[verify-apk:8e92906e]') && '8e92906e6c25c9f3792495efb7c624f3ae50ac63' || contains(github.event.head_commit.message, '[verify-apk:a2fb0d28]') && 'a2fb0d2895a3b7181ba988dd1c17eb2a5b4b7de1' || contains(github.event.head_commit.message, '[verify-apk:880acc7f]') && '880acc7f49dcdcdc4c8b0df2ddbdc74e5c6aba58' || contains(github.event.head_commit.message, '[verify-apk:57f9cd04]') && '57f9cd04d73edadff2c02d82f74358d194b5c1be' || '7b3e04581244c1c41145135c8312369b77be09fe' }}
@@ -119,6 +119,27 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           ls -l /dev/kvm
+      # Exercise interaction-heavy controls on a fresh emulator before media/GL profiling.
+      # A second clean boot isolates device instrumentation from long-running renderer tests.
+      - name: Check Son Harf, entry and preferences on a fresh Android device
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          cores: 2
+          ram-size: 3072M
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          disable-animations: false
+          script: |
+            adb wait-for-device
+            for i in 1 2 3 4 5; do adb shell getprop sys.boot_completed | grep -q 1 && adb shell pm list packages >/dev/null 2>&1 && break; sleep 15; done
+            for i in 1 2 3; do adb install -r -t Kelime-Tahti-Guncel.apk && break; sleep 20; adb wait-for-device; done
+            adb shell pm list packages | grep -q com.sonharf.game
+            adb shell settings put global hide_error_dialogs 1 || true
+            python3 scripts/verify_audio_settings.py
+            python3 scripts/verify_son_harf.py
       - name: Capture real Android frame from the committed debug APK
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -188,7 +209,6 @@ jobs:
             sleep 6
             for i in 1 2 3; do timeout 60s adb exec-out screencap -p > Mascot-gold-king-Android.png && break; echo "screencap retry $i"; timeout 120 adb wait-for-device || exit 1; sleep 5; done; test -s Mascot-gold-king-Android.png
             python3 scripts/verify_home_menu.py
-            python3 scripts/verify_audio_settings.py
             # Eve's live 3D view is on the lobby: background the app first so its GL surface is released
             # cleanly; killing it mid-frame stalls the software-GPU emulator.
             adb shell input keyevent 3; sleep 3

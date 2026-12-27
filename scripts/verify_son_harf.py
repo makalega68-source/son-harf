@@ -257,17 +257,13 @@ def verify_duel_controls():
 
 def verify_duel():
     adb("logcat", "-c")
-    preview()
-    stage("obi-materials")
-    await_ui("GPU", "Uyumlu çizim")
-    capture("obi-materials")
     try:
         verify_duel_controls()
     except AssertionError as exc:
         # A null root is an instrumentation failure, not acceptance of a move.
         # Retry all duel assertions with the emulator's reduced-motion system
-        # setting; the original animated rendering was already exercised above
-        # and by verify_premium_revision. Never retry a wrong visible state.
+        # setting. The normal-motion renderer is checked separately in the
+        # second emulator step. Never retry a wrong visible state.
         if not exc.args or not isinstance(exc.args[0], tuple) or exc.args[0][-1] != []:
             raise
         print("Empty Android hierarchy; repeating all duel controls with reduced motion", flush=True)
@@ -280,6 +276,10 @@ def verify_duel():
                 adb("shell", "settings", "delete", "global", "animator_duration_scale")
             else:
                 adb("shell", "settings", "put", "global", "animator_duration_scale", scale)
+    preview()
+    stage("obi-materials")
+    await_ui("GPU", "Uyumlu çizim")
+    capture("obi-materials")
     verify_entry()
     verify_realms()
     runtime = adb("logcat", "-d", "-s", "AndroidRuntime:E")
