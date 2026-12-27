@@ -28,7 +28,7 @@ jobs:
           grep -Fq '2026-10-30' /tmp/en-source.html
           grep -Fq 'raw-wiktextract-data.jsonl.gz' /tmp/en-source.html
           curl --fail --location --max-time 900 --max-filesize 3500000000 https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz -o /tmp/en.jsonl.gz
-          sha256sum /tmp/en.jsonl.gz
+          echo '5ff2c072f8099f2d2ce484bd6957bf179f046d2ad37bc36555edf8bb84cb5291  /tmp/en.jsonl.gz' | sha256sum -c -
       - name: Inspect raw Turkish and English editions
         run: |
           set -euo pipefail

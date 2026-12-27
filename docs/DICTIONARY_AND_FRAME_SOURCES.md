@@ -47,3 +47,11 @@ Non-retail variants retained by stable ID:
 Gold Crown and seasonal variants are not automatically activated for normal shop sale. Existing ownership/equipped records are preserved. Asset integrity is enforced in CI with exact SHA-256 checks against the project owner's source archive.
 
 No marketplace license terms are invented in this repository document. The project owner is responsible for retaining the original purchase/license record for due diligence and future transfer.
+
+### Second independent Wiktionary edition review (2026-12-27)
+
+The raw English Wiktionary extraction (not the post-processed dataset with merged external sources) was inspected using its Turkish language entries and independently filtered lexical senses. The dated source is the 2026-10-01 English dump, extracted 2026-10-30 (Wiktextract 19f9a30 / 6f96ddf), SHA-256 `5ff2c072f8099f2d2ce484bd6957bf179f046d2ad37bc36555edf8bb84cb5291`. Source: <https://kaikki.org/dictionary/rawdata.html>. Both Wiktionary candidate editions are attributed separately (CC BY-SA 4.0); the audit emits source manifests and review entries, not a production dictionary.
+
+CI run 52131501497: 57,769 distinct candidate headwords across the two editions, 2,645 additional from English Wiktionary, 45,090 of the old 60,643 candidate-normalized entries retained (74.35%); all 84 independent basic smoke words present. This still leaves 15,553 old entries unmatched; some are legitimate Turkish words. Four name-like homonyms remain candidates for review; uppercase mislabeled name senses are excluded. The combined candidate is **not ready to activate** until source attribution, lexical coverage, and proper-name/inflection review are complete. No active player dictionary was changed.
+
+Other advertised open lexical resources also need provenance review. In particular, the KeNet/BalkaNet literature describes dependence on TDK dictionary material: <https://link.springer.com/article/10.1007/s10579-022-09605-4>. A data-license label alone does not settle third-party source rights. Do not silently import or redistribute these datasets as a way to replace the old corpus.
