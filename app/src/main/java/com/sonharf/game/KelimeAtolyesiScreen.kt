@@ -86,6 +86,11 @@ private const val COMBO_WINDOW_MS = 6_000L
 private const val COMBO_STEP_POINTS = 10
 private const val COMBO_MAX_BONUS = 30
 
+/** Ranked events cannot grant a gameplay advantage from ownership or paid hint inventory. */
+internal fun atelierRoundHintAllowance(competitive: Boolean, practiceAllowance: Int): Int =
+    if (competitive) MascotHints.HINTS_PER_MATCH else practiceAllowance.coerceAtLeast(0)
+internal fun atelierAllowsPurchasedHints(practice: Boolean): Boolean = practice
+
 /** Light natural-wood table palette for Kelime Atölyesi. */
 /** Word Workshop palette: warm wood by default, a matching night palette on the Black Theme. */
 private object AtelierUi {
@@ -173,6 +178,7 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var startingRound by remember { mutableStateOf(false) }
     var hintLoading by remember { mutableStateOf(false) }
+    var buyingHint by remember { mutableStateOf(false) }
     var roundDeadlineMs by remember { mutableStateOf(0L) }
     var roundGeneration by remember { mutableIntStateOf(0) }
     var feedback by remember { mutableStateOf<AtelierFeedback?>(null) }
@@ -264,6 +270,7 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
     LaunchedEffect(language, roundSeconds) { best = AtelierRecords.best(context, language, roundSeconds) }
 
     fun toLobby() {
+        if (buyingHint) return // Finish the existing purchase before changing its round.
         roundGeneration += 1
         mode = AtelierMode.LOBBY
         state = null
@@ -307,7 +314,7 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
 
     fun startRound(seed: Long? = null, difficulty: Int = 0) {
         val e = engine ?: return
-        if (startingRound || busy) return
+        if (startingRound || busy || buyingHint) return
         startingRound = true
         val generation = ++roundGeneration
         val duration = roundSeconds
@@ -322,7 +329,7 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
                 state = fresh
                 feedback = null
                 newBest = false
-                hintsLeft = MascotHints.freeHints
+                hintsLeft = atelierRoundHintAllowance(mode == AtelierMode.DAILY || mode == AtelierMode.TOURNAMENT, MascotHints.freeHints)
                 hintBought = false
                 hintText = null
                 combo = 0
@@ -480,7 +487,7 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
                 AtelierReject.NOT_IN_DICTIONARY -> feedback = AtelierFeedback(sh("“$shown” sözlükte yok.", "“$shown” is not in the dictionary."), false, nonce)
                 AtelierReject.ROUND_OVER -> Unit
                 null -> {
-                    val now = System.currentTimeMillis()
+                    val now = android.os.SystemClock.elapsedRealtime()
                     combo = if (lastWordAt > 0L && now - lastWordAt <= COMBO_WINDOW_MS) combo + 1 else 1
                     lastWordAt = now
                     val comboBonus = if (combo >= 2) (COMBO_STEP_POINTS * (combo - 1)).coerceAtMost(COMBO_MAX_BONUS) else 0
@@ -537,9 +544,8 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
         }
     }
     val hintScope = rememberCoroutineScope()
-    var buyingHint by remember { mutableStateOf(false) }
     fun buyHint() {
-        if (buyingHint || hintBought) return
+        if (!atelierAllowsPurchasedHints(mode == AtelierMode.PRACTICE) || buyingHint || hintBought || state?.over != false) return
         buyingHint = true
         hintScope.launch {
             try {
@@ -555,9 +561,9 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
         }
     }
     // Hints won with a rewarded video are spent before any coins.
-    val bankedHints = RewardPassState.hints("kelime_atolyesi")
+    val bankedHints = if (atelierAllowsPurchasedHints(mode == AtelierMode.PRACTICE)) RewardPassState.hints("kelime_atolyesi") else 0
     fun useBankedHint() {
-        if (buyingHint) return
+        if (!atelierAllowsPurchasedHints(mode == AtelierMode.PRACTICE) || buyingHint || state?.over != false) return
         buyingHint = true
         hintScope.launch {
             try {
@@ -611,7 +617,7 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
                 mood = when {
                     happyUntil > System.currentTimeMillis() || current?.over == true && current.everySetDone -> WordSiegeMascotEmotion.HAPPY
                     current != null && !current.over && secondsLeft <= 10 -> WordSiegeMascotEmotion.STRESSED
-                    combo >= 2 && System.currentTimeMillis() - lastWordAt <= COMBO_WINDOW_MS -> WordSiegeMascotEmotion.EXCITED
+                    combo >= 2 && android.os.SystemClock.elapsedRealtime() - lastWordAt <= COMBO_WINDOW_MS -> WordSiegeMascotEmotion.EXCITED
                     else -> WordSiegeMascotEmotion.CALM
                 },
                 actionKey = mascotActionKey,
@@ -623,12 +629,13 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
                     else -> sh("Harflere dokun, kelimeni kur.", "Tap letters to build your word.")
                 },
                 hintsLeft = if (current != null && !current.over) hintsLeft + bankedHints else 0,
-                canBuyHint = current != null && !current.over && !hintBought,
+                canBuyHint = atelierAllowsPurchasedHints(mode == AtelierMode.PRACTICE) && current != null && !current.over && !hintBought,
                 onHint = {
                     when {
                         hintsLeft > 0 -> askHint()
                         bankedHints > 0 -> useBankedHint()
-                        else -> buyHint()
+                        mode == AtelierMode.PRACTICE -> buyHint()
+                        else -> Unit
                     }
                 },
             )
