@@ -1,6 +1,8 @@
 package com.sonharf.game
 
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
+import androidx.compose.ui.graphics.toArgb
 import org.junit.Test
 import kotlin.math.pow
 
@@ -17,6 +19,27 @@ class ArenaThemeContrastTest {
         val y = luminance(b)
         return (maxOf(x,y) + .05) / (minOf(x,y) + .05)
     }
+    @Test fun defaultKeyboardFollowsDarkPetrolAndWalnutWhilePaidArtworkRemainsAvailable() {
+        val black = defaultGameKeyboardPalette(black = true, petrol = false, walnut = false)
+        val petrol = defaultGameKeyboardPalette(black = false, petrol = true, walnut = false)
+        val walnut = defaultGameKeyboardPalette(black = false, petrol = false, walnut = true)
+        val classic = defaultGameKeyboardPalette(black = false, petrol = false, walnut = false)
+        assertEquals(4, listOf(black, petrol, walnut, classic).map { it.background }.distinct().size)
+        assertEquals(0xFF151A21.toInt(), black.background.toArgb())
+        assertEquals(0xFF0E3E4A.toInt(), petrol.background.toArgb())
+        assertEquals(0xFFEADCC0.toInt(), walnut.background.toArgb())
+        for (palette in listOf(black, petrol, walnut, classic)) {
+            assertTrue(contrast(palette.key.toArgb(), palette.text.toArgb()) >= 4.5)
+            assertTrue(contrast(palette.keyAlt.toArgb(), palette.text.toArgb()) >= 4.5)
+        }
+        for (palette in listOf(black, petrol, walnut)) {
+            assertTrue(contrast(palette.action.toArgb(), palette.actionText.toArgb()) >= 4.5)
+        }
+        for (id in listOf("keyboard_crystal", "keyboard_obsidian", "keyboard_midnight", "keyboard_black_gold", "keyboard_premium_white")) {
+            assertTrue("Purchased skin lost its art: $id", SonHarfCosmetics.keyboardPaletteFor(id).keyImage != null)
+        }
+    }
+
     @Test fun boardInlaysAndArenaTextAreReadable() {
         val pairs = listOf(
             0x235C58 to 0xFFE9BD, 0x174644 to 0xFFE9BD,

@@ -165,12 +165,9 @@ object SonHarfCosmetics {
             keyImage = R.drawable.keyboard_premium_white_key, panelImage = R.drawable.keyboard_premium_white_panel,
             panelSide = .035f, panelTop = .20f, panelBottom = .08f,
         )
-        // Default keyboard: cream letter keys, light grey special keys, green enter on a light tray.
-        else -> WordKeyboardPalette(
-            background = Color(0xFFDDE4EC), key = Color(0xFFF7E3A6), keyAlt = Color(0xFFC3CCD6),
-            text = Color(0xFF4A3217), action = Color(0xFF3E9F4D), actionText = Color(0xFFFFFFFF),
-            border = Color(0xFFC9A560), secondaryBorder = Color(0xFF9AA7B5),
-        )
+        // No equipped keyboard: follow the game theme. Explicit paid/rewarded skins above
+        // always keep their own artwork and colours, independently of the arena theme.
+        else -> defaultGameKeyboardPalette(darkArenaTheme, petrolMenus, walnutTheme)
     }
 
     /** Set by the app shell: true on menu pages, false inside the game arenas. */
@@ -189,6 +186,30 @@ object SonHarfCosmetics {
     val crownVictory: Boolean get() = victoryEffectId == "victory_crown" || throneChampion
     /** The hat Obi wears everywhere, bought with Son Coin. */
     internal val mascotHat: WordSiegeMascotHat get() = MascotHats.hatFor(mascotHatId)
+}
+
+/** Default-only keyboard material; an equipped skin always wins in keyboardPaletteFor. */
+internal fun defaultGameKeyboardPalette(black: Boolean, petrol: Boolean, walnut: Boolean): WordKeyboardPalette = when {
+    black -> WordKeyboardPalette(
+        background = Color(0xFF151A21), key = Color(0xFF252B34), keyAlt = Color(0xFF343C47),
+        text = Color(0xFFF2C75C), action = Color(0xFF236F37), actionText = Color(0xFFFFFFFF),
+        border = Color(0xFFB8903A), secondaryBorder = Color(0xFF536170),
+    )
+    petrol -> WordKeyboardPalette(
+        background = Color(0xFF0E3E4A), key = Color(0xFF175B6B), keyAlt = Color(0xFF1B6273),
+        text = Color(0xFFFFE9BD), action = Color(0xFF236F37), actionText = Color(0xFFFFFFFF),
+        border = Color(0xFF5998A1), secondaryBorder = Color(0xFF76AFB7),
+    )
+    walnut -> WordKeyboardPalette(
+        background = Color(0xFFEADCC0), key = Color(0xFFFAF3E3), keyAlt = Color(0xFFDCC7A6),
+        text = Color(0xFF3A2417), action = Color(0xFF236F37), actionText = Color(0xFFFFFFFF),
+        border = Color(0xFFCDB58E), secondaryBorder = Color(0xFFAC9272),
+    )
+    else -> WordKeyboardPalette(
+        background = Color(0xFFDDE4EC), key = Color(0xFFF7E3A6), keyAlt = Color(0xFFC3CCD6),
+        text = Color(0xFF4A3217), action = Color(0xFF3E9F4D), actionText = Color(0xFFFFFFFF),
+        border = Color(0xFFC9A560), secondaryBorder = Color(0xFF9AA7B5),
+    )
 }
 
 /** Shared by every embedded word keyboard so a purchased skin is real in every supported mode. */
