@@ -2,6 +2,14 @@ package com.sonharf.game
 import org.junit.Assert.*
 import org.junit.Test
 class WorkshopComposerTest {
+ @Test fun paceHandlesHiddenInvalidAndExtremeCounts() {
+  assertEquals(.5f, workshopPaceShare(7, null), .001f)
+  assertEquals(.5f, workshopPaceShare(7, -1), .001f)
+  assertEquals(.5f, workshopPaceShare(0, 0), .001f)
+  assertEquals(.75f, workshopPaceShare(3, 1), .001f)
+  assertEquals(0f, workshopPaceShare(-2, 1), .001f)
+  assertEquals(.5f, workshopPaceShare(Int.MAX_VALUE, Int.MAX_VALUE), .001f)
+ }
  @Test fun repeatedLettersConsumeSeparateCopiesAndReturnOneOnRemoval() {
   assertEquals(setOf(0, 2), workshopUsedSlots("elemkir", "EE", "tr"))
   assertEquals("E", workshopRemoveLetter("EE", 0))

@@ -4,6 +4,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -29,8 +31,12 @@ internal data class WorkshopRun(val count: Int = 0, val at: Long = -1L) {
     fun accept(now: Long) = WorkshopRun(if (at >= 0 && now - at in 0L..6_000L) count + 1 else 1, now)
 }
 
-internal fun workshopPaceShare(mine: Int, rival: Int?): Float =
-    if (rival == null || mine + rival == 0) .5f else mine.toFloat() / (mine + rival)
+internal fun workshopPaceShare(mine: Int, rival: Int?): Float {
+    if (rival == null || rival < 0) return .5f
+    val own = mine.coerceAtLeast(0).toLong()
+    val total = own + rival.toLong()
+    return if (total == 0L) .5f else (own.toDouble() / total).toFloat()
+}
 
 @Composable internal fun WorkshopArena(
     room: CircuitRoom, user: String, countdown: Int, seconds: Int, enabled: Boolean,
@@ -117,18 +123,18 @@ internal fun workshopPaceShare(mine: Int, rival: Int?): Float =
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(sh("${mine.size} kelime", "${mine.size} words"), color = CircuitPlayer, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     Text(sh("KELİME YARIŞI","WORD RACE"), color = CircuitMuted, fontSize = 10.sp, letterSpacing = 1.sp)
-                    Text(if (rival == null) "—" else sh("$rival kelime","$rival words"), color = CircuitOpponent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(if (rival == null || rival < 0) "—" else sh("$rival kelime","$rival words"), color = CircuitOpponent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
                 val balance = workshopPaceShare(mine.size, rival)
                 Canvas(Modifier.fillMaxWidth().height(7.dp)) {
                     val x = size.width * balance
                     drawLine(CircuitBlue, Offset(0f,center.y), Offset(x,center.y), size.height*.72f)
                     drawLine(CircuitRed, Offset(x,center.y), Offset(size.width,center.y), size.height*.72f)
-                    drawCircle(Color.White, size.height*.5f, Offset(x.coerceIn(size.height/2,size.width-size.height/2),center.y))
+                    drawCircle(CircuitText, size.height*.5f, Offset(x.coerceIn(size.height/2,size.width-size.height/2),center.y))
                 }
                 if (!tiny) {
                     ForgeStage(accepted, event, run.count, light, Modifier.fillMaxWidth()
-                        .height((space * (if (compact) .216f else .278f)).coerceIn(94.dp,239.dp)))
+                        .height((space * (if (compact) .216f else .32f)).coerceIn(94.dp,270.dp)))
                 }
                 Text(when {
                     notice.isNotBlank() -> notice
@@ -139,9 +145,17 @@ internal fun workshopPaceShare(mine: Int, rival: Int?): Float =
                     fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 15.sp,
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 if (mine.isNotEmpty()) {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    val wordList = rememberLazyListState()
+                    LaunchedEffect(mine.size) {
+                        if (mine.isNotEmpty()) {
+                            if (light) wordList.scrollToItem(mine.lastIndex)
+                            else wordList.animateScrollToItem(mine.lastIndex)
+                        }
+                    }
+                    LazyRow(Modifier.fillMaxWidth(), state = wordList,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        mine.forEach { move ->
+                        items(mine.size) { index ->
+                            val move = mine[index]
                             Text(circuitUpper(move.word, room.language) + "  +${move.points}", color = CircuitPlayer,
                                 fontWeight = FontWeight.Bold, fontSize = 12.sp,
                                 modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(CircuitRaised).padding(horizontal=11.dp,vertical=7.dp))
@@ -168,7 +182,7 @@ internal fun workshopPaceShare(mine: Int, rival: Int?): Float =
     LaunchedEffect(event) {
         if (event > 0 && !light) { progress.snapTo(0f); progress.animateTo(1f, tween(940)) }
     }
-    Box(modifier.clip(RoundedCornerShape(20.dp)).border(1.dp, Color(0xFF295264),RoundedCornerShape(20.dp))) {
+    Box(modifier.clip(RoundedCornerShape(20.dp)).border(1.dp, CircuitBorder,RoundedCornerShape(20.dp))) {
         CircuitStudio("press", if (event > 0) "Press" else "Idle", event, modifier = Modifier.fillMaxSize())
         Canvas(Modifier.fillMaxSize()) {
             val p = progress.value
