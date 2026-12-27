@@ -31,6 +31,19 @@ class CircuitRpcDecodingTest {
         assertEquals(12, map.standings.single().trophies)
     }
 
+
+    @Test fun clubThroneOwnerAndHistoryAreClubObjectsNotPlayerObjects() {
+        val json = """{"week":"2026-12-28","starts_week":"2026-12-21","server_time":"2026-12-28T01:00:00Z","resets_at":"2027-01-03T21:00:00Z","my_club_id":"north","owner":{"club_id":"north","name":"North","tag":"N","wins":4,"regions":3,"war_week":"2026-12-21"},"state":"crowned","standings":[{"club_id":"south","name":"South","tag":"S","wins":2,"regions":1,"rank":1}],"history":[{"war_week":"2026-12-21","club_id":null,"club_name":"Old Club","outcome":"crowned","wins":4,"regions":3}]}"""
+        val state = PostgrestResult(json, Headers.Empty, client.postgrest).decodeCircuitRpc<ClubThroneState>()
+        assertEquals("north", state.owner?.clubId)
+        assertEquals(state.myClubId, state.owner?.clubId)
+        assertEquals("south", state.standings.single().clubId)
+        assertEquals(1L, state.standings.single().rank)
+        assertNull(state.history.single().clubId)
+        val vacant = PostgrestResult("""{"week":"2026-12-28","starts_week":"2026-12-28","server_time":"2026-12-28T01:00:00Z","resets_at":"2027-01-03T21:00:00Z","owner":null,"state":"contested","standings":[]}""", Headers.Empty, client.postgrest).decodeCircuitRpc<ClubThroneState>()
+        assertNull(vacant.owner)
+        assertEquals("contested", vacant.state)
+    }
     @Test fun turnAndReconnectClockObjectsKeepTheirServerMilliseconds() {
         val turn = PostgrestResult("""{"remaining_ms":12345,"server_now":"2026-12-26T10:00:00Z","turn_deadline":"2026-12-26T10:00:12.345Z"}""", Headers.Empty, client.postgrest).decodeObjectRpc<PremierTurnClockDto>()
         val reconnect = PostgrestResult("""{"remaining_ms":6500,"reconnect_deadline":"2026-12-26T10:00:06.500Z"}""", Headers.Empty, client.postgrest).decodeObjectRpc<PremierReconnectClockDto>()

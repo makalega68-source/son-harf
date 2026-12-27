@@ -50,6 +50,27 @@ import kotlinx.serialization.json.put
     val regions: List<CircuitRegion> = emptyList(), val standings: List<CircuitClubStanding> = emptyList(),
 )
 
+@Serializable internal data class ClubThroneStanding(
+    @SerialName("club_id") val clubId: String, val name: String, val tag: String = "",
+    val wins: Int = 0, val regions: Int = 0, val rank: Long = 0,
+)
+@Serializable internal data class ClubThroneOwner(
+    @SerialName("club_id") val clubId: String, val name: String, val tag: String = "",
+    val wins: Int = 0, val regions: Int = 0, @SerialName("war_week") val warWeek: String = "",
+)
+@Serializable internal data class ClubThroneHistory(
+    @SerialName("war_week") val warWeek: String, @SerialName("club_id") val clubId: String? = null,
+    @SerialName("club_name") val clubName: String = "", @SerialName("club_tag") val clubTag: String = "",
+    val wins: Int = 0, val regions: Int = 0, val outcome: String = "",
+)
+@Serializable internal data class ClubThroneState(
+    val week: String, @SerialName("starts_week") val startsWeek: String,
+    @SerialName("resets_at") val resetsAt: String, @SerialName("server_time") val serverTime: String,
+    @SerialName("my_club_id") val myClubId: String? = null,
+    val owner: ClubThroneOwner? = null, val state: String = "",
+    val standings: List<ClubThroneStanding> = emptyList(), val history: List<ClubThroneHistory> = emptyList(),
+)
+
 /** Arena RPCs return a JSON object (jsonb), not a table-row array. */
 internal inline fun <reified T> PostgrestResult.decodeCircuitRpc(): T = decodeObjectRpc()
 
@@ -75,5 +96,6 @@ internal object CompetitionCircuit {
     suspend fun rematch(id: String): CircuitRoom = SupabaseProvider.client.postgrest.rpc(
         "tahti_arena_rematch_v1", buildJsonObject { put("p_room_id", id) },
     ).decodeCircuitRpc()
+    suspend fun clubThrone(): ClubThroneState = SupabaseProvider.client.postgrest.rpc("tahti_club_throne_v1").decodeCircuitRpc()
     suspend fun warMap(): CircuitWarMap = SupabaseProvider.client.postgrest.rpc("tahti_club_war_map_v1").decodeCircuitRpc()
 }

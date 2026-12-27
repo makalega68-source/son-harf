@@ -60,15 +60,15 @@ internal enum class CircuitMode(val key: String, val icon: ImageVector) {
         DEATHMATCH -> sh("Ölüm Kalım", "Sudden Death")
         MIND -> sh("Akıl Savaşı", "Battle of Wits")
         CASTLES -> sh("Üç Kale", "Three Castles")
-        THRONE -> sh("Taht Savaşı", "Throne Battle")
-        CLUBS -> sh("Kulüp Savaşları", "Club Wars")
+        THRONE -> sh("Üçlü Düello", "Triple Duel")
+        CLUBS -> sh("Taht Savaşı · Kulüpler", "Throne War · Clubs")
     }
     val detail get() = when(this) {
         DEATHMATCH -> sh("İki raund kazan. 1–1’de aynı anda 10 saniyelik final.", "Win two rounds. At 1–1, play the same ten-second final.")
         MIND -> sh("Aynı 7 harf, 60 saniye. Ortak kelime: 0. Farklı kelime: harf başına 10.", "Same 7 letters, 60 seconds. Shared words: 0. Unique words: 10 per letter.")
         CASTLES -> sh("90 saniyede üç kaleyi ele geçir. Kelimenle saldır veya surlarını onar.", "Capture three castles in 90 seconds. Attack or repair with your words.")
-        THRONE -> sh("Aynı rakiple Son Harf, Kuşatma ve Atölye. İki mücadeleyi kazanan şampiyon.", "Face the same rival in Last Letter, Siege and Workshop. Win two to become champion.")
-        CLUBS -> sh("5’e 5, 120 saniye. Haftalık haritada bölge seç, kulübünle kaleleri savun.", "5 vs 5, 120 seconds. Choose a weekly region and defend with your club.")
+        THRONE -> sh("Aynı rakiple üç oyun; ikisini kazan. Bireysel seri, kulüp tahtını etkilemez.", "Three games with one rival; win two. A personal series never claims the club throne.")
+        CLUBS -> sh("5’e 5, 120 saniye. Galibiyetler ve bölgelerle kulübün tahtı kazansın.", "5 vs 5, 120 seconds. Win wars and territory for your club's crown.")
     }
 }
 
@@ -79,7 +79,7 @@ internal enum class CircuitMode(val key: String, val icon: ImageVector) {
             Icon(Icons.Rounded.WorkspacePremium,null,tint=CircuitHeading,modifier=Modifier.size(32.dp))
             Column(Modifier.weight(1f).padding(horizontal=12.dp)) {
                 Text(sh("TAHT ARENASI","THRONE ARENA"),color=CircuitHeading,fontWeight=FontWeight.Black,fontSize=15.sp,letterSpacing=1.sp)
-                Text(sh("Taht Savaşı · Aynı rakip, üç oyun, tek şampiyon","Throne Battle · One rival, three games, one champion"),color=CircuitText.copy(.8f),fontSize=11.sp)
+                Text(sh("5’e 5 kulüp savaşı · Taht için fethet","5v5 club war · Conquer the throne"),color=CircuitText.copy(.8f),fontSize=11.sp)
             }
             Icon(Icons.Rounded.ChevronRight,null,tint=CircuitPlayer)
         }
@@ -110,7 +110,7 @@ private fun circuitError(error: Throwable): String {
     }
 }
 
-@Composable internal fun CompetitionCircuitScreen(onBack: () -> Unit, initialMode: String = "throne", initialCode: String = "") {
+@Composable internal fun CompetitionCircuitScreen(onBack: () -> Unit, initialMode: String = "clubs", initialCode: String = "") {
     var aiPractice by remember { mutableStateOf(false) }
     if (aiPractice) {
         WorkshopAiScreen(onBack = { aiPractice = false })
@@ -266,7 +266,7 @@ private fun circuitError(error: Throwable): String {
                 }
                 item { Text(sh("Katılım ücretsiz. Herkes aynı kurallarla oynar. Klasik oyunlar ana menüde devam eder.","Free entry. The same rules for everyone. Classic games remain on the main menu."),color=CircuitMuted,fontSize=11.sp,lineHeight=17.sp) }
                 item { Text(sh("MÜCADELENİ SEÇ","CHOOSE YOUR CHALLENGE"),color=CircuitHeading,fontWeight=FontWeight.Black,fontSize=12.sp,letterSpacing=2.sp) }
-                items(CircuitMode.entries.sortedBy { if(it==CircuitMode.THRONE) 0 else 1 }) { item ->
+                items(CircuitMode.entries.sortedBy { if(it==CircuitMode.CLUBS) 0 else 1 }) { item ->
                     Surface(onClick={mode=item;notice=""},shape=RoundedCornerShape(18.dp),color=if(mode==item)CircuitRaised else CircuitSurface,
                         border=BorderStroke(if(mode==item)2.dp else 1.dp,if(mode==item)CircuitGold else Color(0xFF284552))) {
                         Row(Modifier.padding(13.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -511,7 +511,7 @@ internal fun circuitUpper(value:String,language:String)=value.uppercase(if(langu
                 }
             }
         }}
-        item{Text(if(draw)sh("BERABERE","DRAW")else if(won&&room.format=="throne")sh("TAHT SENİN!","THE THRONE IS YOURS!")else if(won)sh("ZAFER!","VICTORY!")else sh("RÖVANŞ ZAMANI","TIME FOR A REMATCH"),color=CircuitHeading,fontWeight=FontWeight.Black,fontSize=30.sp,textAlign=TextAlign.Center,modifier=Modifier.fillMaxWidth())}
+        item{Text(if(draw)sh("BERABERE","DRAW")else if(won&&room.format=="throne")sh("ÜÇLÜ DÜELLO ZAFERİ!","TRIPLE DUEL VICTORY!")else if(won)sh("ZAFER!","VICTORY!")else sh("RÖVANŞ ZAMANI","TIME FOR A REMATCH"),color=CircuitHeading,fontWeight=FontWeight.Black,fontSize=30.sp,textAlign=TextAlign.Center,modifier=Modifier.fillMaxWidth())}
         item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
             for(side in 0..1)Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.weight(1f)) {
                 Text(room.players.filter{it.side==side}.joinToString(" · "){it.name},color=CircuitText,fontSize=14.sp,maxLines=2,textAlign=TextAlign.Center)
@@ -597,6 +597,6 @@ internal fun circuitUpper(value:String,language:String)=value.uppercase(if(langu
             }
         }
         map?.standings?.take(3)?.forEachIndexed{i,c->Text("${i+1}. ${c.name}  ·  ${c.trophies} 🏆",color=CircuitText,fontSize=12.sp)}
-        Text(sh("Galibiyet 3 kupa · Diğer sonuçlar 1 kupa. Aynı rakiple haftada bir ödüllü savaş. Kupa için iki takım da en az 5 kelime üretmeli.","Win: 3 trophies · Other results: 1. One rewarded war per rival each week. Both teams need at least 5 words."),color=CircuitMuted,fontSize=10.sp,lineHeight=15.sp)
+        Text(sh("Galibiyet 3 kupa · Diğer sonuçlar 1 kupa. Aynı rakiple haftada bir ödüllü savaş. Her takımdan 5 farklı oyuncu geçerli kelime göndermeli. Taht için galibiyet, sonra bölge sayısı belirleyici.","Win: 3 trophies · Other results: 1. One rewarded war per rival each week. Five distinct players per side must submit valid words. The crown uses wins, then territories."),color=CircuitMuted,fontSize=10.sp,lineHeight=15.sp)
     }
 }

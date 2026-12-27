@@ -64,7 +64,7 @@ internal fun ThroneHero(onBack: () -> Unit, resetAt: Long, now: Long) {
         Column(Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(bottom = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PremiumLetterTiles(sh("TAHT", "THRONE"), tile = 30.dp)
-            Text(sh("Üç oyun · Tek haftalık yarış", "Three games · One weekly race"), color = Color.White.copy(alpha = .88f),
+            Text(sh("Kulüpler · Haftalık fetih", "Clubs · Weekly conquest"), color = Color.White.copy(alpha = .88f),
                 fontSize = 13.sp, fontWeight = FontWeight.Bold)
             Surface(shape = RoundedCornerShape(50), color = LobbyBrand.NavBar.copy(alpha = .8f),
                 border = BorderStroke(1.dp, LobbyBrand.Gold.copy(alpha = .7f))) {

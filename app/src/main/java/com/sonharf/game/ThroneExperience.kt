@@ -100,13 +100,25 @@ internal fun throneMissionText(m:ThroneMission)=when(m.id){
 @Composable internal fun ThroneScreen(onBack:()->Unit,onLegacy:(Int)->Unit,onArena:()->Unit = {}) {
  var week by remember{mutableStateOf<ThroneWeek?>(null)}
  var error by remember{mutableStateOf(false)}
+ var clubThrone by remember { mutableStateOf<ClubThroneState?>(null) }
+ var clubError by remember { mutableStateOf(false) }
  var section by remember{mutableIntStateOf(0)}
  val foreground=rememberAppForeground()
  val myId=remember{runCatching{SupabaseProvider.client.auth.currentUserOrNull()?.id}.getOrNull()}
  LaunchedEffect(foreground){if(!foreground)return@LaunchedEffect;if(!SupabaseProvider.configured){error=true;return@LaunchedEffect};while(true){gameRequestResult{ThroneBackend.week()}.onSuccess{week=it;error=false}.onFailure{error=true};delay(20_000)}}
+ LaunchedEffect(foreground) {
+  if (!foreground) return@LaunchedEffect
+  if (!SupabaseProvider.configured) { clubError=true; return@LaunchedEffect }
+  while (true) {
+   gameRequestResult { CompetitionCircuit.clubThrone() }.onSuccess { clubThrone=it; clubError=false }.onFailure { clubError=true }
+   delay(20_000)
+  }
+ }
  val now=serverNow(week?.serverTime.orEmpty(),Unit)
+ val clubNow=serverNow(clubThrone?.serverTime.orEmpty(),"club-throne")
  LazyColumn(Modifier.fillMaxSize().menuGround(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-  item { ThroneHero(onBack,tournamentTimeMillis(week?.resetAt.orEmpty()),now) }
+  item { ThroneHero(onBack,tournamentTimeMillis(clubThrone?.resetsAt.orEmpty()),clubNow) }
+  item { ClubThroneCard(clubThrone,clubError,clubNow,onArena) }
   item { CircuitEntryCard(onArena) }
   item { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
    listOf(sh("Ligler","Leagues"),sh("Kupa","Cup"),sh("Rakipler","Rivals")).forEachIndexed { i,label ->
@@ -118,10 +130,10 @@ internal fun throneMissionText(m:ThroneMission)=when(m.id){
     }
    }
   } }
-  item { LobbyTabs(listOf(sh("Özet","Overview"),sh("Görevler","Missions"),sh("Sıralama","Ranking")),section,{section=it}) }
+  item { LobbyTabs(listOf(sh("Kişisel lig","Personal league"),sh("Görevler","Missions"),sh("Bireysel sıra","Personal rank")),section,{section=it}) }
   if(section==0) {
-  item { ThroneOwnerStage(week?.previousOwner?.let { ThroneRow(rank=1,userId=it.userId,name=it.name,xp=it.xp,avatarPath=it.avatarPath,gender=it.gender,avatarVisibility=it.avatarVisibility) },tournamentTimeMillis(week?.resetAt.orEmpty()),now) }
-  // Eve is earned only here, from the weekly podium: her introduction and the player's shards.
+
+  // The independent personal podium still awards Eve shards and existing entitlements.
   item { EveThroneCard(myId) }
   item { GameEventStage {
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
@@ -159,7 +171,58 @@ internal fun throneMissionText(m:ThroneMission)=when(m.id){
   }} }
   }
   if(section==0) item { Text(sh("Maç 35 XP · Galibiyet +85 XP · Görevler 100/150/200 XP. Sıfırlama: pazartesi 00:00.","Official match: 35 XP; win: +85 XP. Workshop score converts to XP by duration. Tournament multipliers apply only to tournament stages. Mission rewards are automatic. Practice does not award weekly XP."),color=LobbyPalette.Muted,fontSize=11.sp) }
-  if(week==null)item { if(error)Text(sh("Taht yüklenemedi. Bağlantı tekrar deneniyor.","Unable to load the throne. Reconnecting."),color=LobbyPalette.Muted)else CircularProgressIndicator(color=SonHarfTheme.Primary) }
+  if(week==null)item { if(error)Text(sh("Bireysel lig yüklenemedi. Bağlantı tekrar deneniyor.","Unable to load the personal league. Reconnecting."),color=LobbyPalette.Muted)else CircularProgressIndicator(color=SonHarfTheme.Primary) }
+ }
+}
+
+/** The crown is a club-level result. No local/individual XP is used to infer an owner. */
+@Composable internal fun ClubThroneCard(state: ClubThroneState?, failed: Boolean, now: Long, onWars: () -> Unit) {
+ GameEventStage {
+  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+   Icon(Icons.Rounded.Shield,null,tint=EventGold,modifier=Modifier.size(38.dp))
+   Column(Modifier.weight(1f)) {
+    Text(sh("KULÜP TAHTI","CLUB THRONE"),color=EventGold,fontSize=12.sp,fontWeight=FontWeight.Black)
+    Text(when {
+     state==null -> if(failed) sh("Bağlantı yenileniyor","Reconnecting") else sh("Yükleniyor…","Loading…")
+     state.owner!=null -> state.owner.name
+     state.state=="contested" -> sh("Taht çekişmeli","Throne contested")
+     else -> sh("Taht henüz boş","Throne is vacant")
+    },color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Black,maxLines=2,overflow=TextOverflow.Ellipsis)
+    state?.owner?.let { owner ->
+     Text("[${owner.tag}] · "+sh("${owner.wins} galibiyet · ${owner.regions} bölge","${owner.wins} wins · ${owner.regions} regions"),color=EventGold,fontSize=12.sp)
+     if(owner.clubId==state.myClubId) Text(sh("KULÜBÜN TAHTI SAVUNUYOR","YOUR CLUB IS DEFENDING"),color=EventGold,fontSize=11.sp,fontWeight=FontWeight.Black)
+    }
+   }
+  }
+  if(state!=null) {
+   Text(sh("Yeni hükümdar: ","Next crown: ")+if(now>0L)tournamentClockText(tournamentTimeMillis(state.resetsAt),now) else "—",color=Color.White.copy(.85f),fontSize=12.sp)
+   Text(sh("Ödüllü 5’e 5 savaşlarda galibiyet, sonra fethedilen bölge sayısı belirler. Tam eşitlikte taht boş kalır.","Awarded 5v5 wars count wins first, then controlled regions. An exact tie leaves the throne vacant."),color=Color.White.copy(.75f),fontSize=11.sp)
+   Text(sh("BU HAFTANIN KULÜP YARIŞI","THIS WEEK'S CLUB RACE"),color=EventGold,fontSize=12.sp,fontWeight=FontWeight.Black)
+   if(state.standings.isEmpty()) Text(sh("Henüz geçerli kulüp galibiyeti yok.","No qualifying club victories yet."),color=Color.White.copy(.7f),fontSize=12.sp)
+   state.standings.take(10).forEach { club ->
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if(club.clubId==state.myClubId)EventGold.copy(.2f)else Color.White.copy(.06f)).padding(8.dp),verticalAlignment=Alignment.CenterVertically) {
+     Text("${club.rank}",color=EventGold,fontWeight=FontWeight.Black,modifier=Modifier.width(28.dp))
+     Column(Modifier.weight(1f)) {
+      Text(club.name,color=Color.White,fontWeight=FontWeight.Bold,fontSize=13.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+      Text(club.tag,color=Color.White.copy(.7f),fontSize=10.sp)
+     }
+     Text(sh("${club.wins} G  ·  ${club.regions} B","${club.wins} W  ·  ${club.regions} R"),color=EventGold,fontSize=12.sp,fontWeight=FontWeight.Bold)
+    }
+   }
+   if(state.history.isNotEmpty()) {
+    Text(sh("TAHT GEÇMİŞİ","CROWN HISTORY"),color=EventGold,fontSize=12.sp,fontWeight=FontWeight.Black)
+    state.history.take(4).forEach { old ->
+     Text("${old.warWeek}  ·  "+when(old.outcome) {
+      "crowned" -> old.clubName
+      "contested" -> sh("Eşitlik","Tie")
+      else -> sh("Savaş yok","No wars")
+     },color=Color.White.copy(.8f),fontSize=11.sp)
+    }
+   }
+  }
+  Button(onClick=onWars,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=EventGold,contentColor=EventInk)) {
+   Text(if(state?.myClubId==null)sh("KULÜP SAVAŞLARINA GİR","ENTER CLUB WARS")else if(state.owner?.clubId==state.myClubId)sh("TAHTI SAVUN","DEFEND THE THRONE")else sh("TAHT İÇİN SAVAŞ","FIGHT FOR THE THRONE"),fontWeight=FontWeight.Black)
+  }
  }
 }
 
@@ -294,7 +357,7 @@ internal fun throneMissionText(m:ThroneMission)=when(m.id){
 @Composable internal fun GameWeeklyPodium(players:List<ThroneRow>,onOpen:(()->Unit)?=null) {
  GameEventStage(onClick=onOpen) {
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-   Column{Text(sh("HAFTANIN TAHT YARIŞI","WEEKLY THRONE RACE"),color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Black);Text(sh("Üç oyun · Tek zirve","Three games · One summit"),color=EventGold,fontSize=10.sp)}
+   Column{Text(sh("HAFTALIK BİREYSEL LİG","WEEKLY PERSONAL LEAGUE"),color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Black);Text(sh("Üç oyun · Kişisel XP","Three games · Personal XP"),color=EventGold,fontSize=10.sp)}
    Icon(Icons.Rounded.EmojiEvents,null,tint=EventGold,modifier=Modifier.size(30.dp))
   }
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.Bottom) {
@@ -315,7 +378,7 @@ internal fun throneMissionText(m:ThroneMission)=when(m.id){
    }
   }
   Text(sh("Kürsü ödülü: 3 · 2 · 1 Eve parçası (12 parça = Eve)","Podium reward: 3 · 2 · 1 Eve shards (12 shards = Eve)"),color=Color.White.copy(alpha=.8f),fontSize=10.sp)
-  Text(sh("TAHTI ELE GEÇİR  ›","CLAIM THE THRONE  ›"),Modifier.align(Alignment.End),color=EventGold,fontSize=11.sp,fontWeight=FontWeight.Black)
+  Text(sh("BİREYSEL LİGİ GÖR  ›","VIEW PERSONAL LEAGUE  ›"),Modifier.align(Alignment.End),color=EventGold,fontSize=11.sp,fontWeight=FontWeight.Black)
  }
 }
 
