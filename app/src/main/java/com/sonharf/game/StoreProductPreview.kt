@@ -3,6 +3,9 @@ package com.sonharf.game
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.Text
 import androidx.compose.ui.unit.sp
@@ -63,6 +66,19 @@ internal fun StoreProductPreview(
             // Painted keyboards: the working keyboard itself, not a picture of it.
             item.kind == "keyboard_theme" && SonHarfCosmetics.keyboardPaletteFor(item.id).keyImage != null ->
                 KeyboardSkinPreview(item.id, Modifier.fillMaxSize().padding(if (expanded) 6.dp else 2.dp))
+            expanded && item.kind=="board_skin" && WordSiegeBoardSkin.fromId(item.id)!=null -> {
+                val skin=requireNotNull(WordSiegeBoardSkin.fromId(item.id))
+                val material=tileMaterialForBoard(skin)
+                Column(Modifier.fillMaxSize().padding(3.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                    Image(painterResource(skin.artRes),null,Modifier.weight(1f).fillMaxWidth(),contentScale=ContentScale.Fit)
+                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                        SiegeSolidTile("A","1",Color(0xFFFFF2CB),Color(0xFF293B35),Modifier.size(39.dp),sh("Klasik üç boyutlu taş","Classic 3D tile"),material=material)
+                        SiegeSolidTile("T","1",Color(0xFF2E9E54),Color.White,Modifier.size(39.dp),sh("Oyuncu taşı","Player tile"),material=material)
+                        SiegeSolidTile("K","1",Color(0xFFD83B35),Color.White,Modifier.size(39.dp),sh("Rakip taşı","Rival tile"),material=material)
+                    }
+                    Text(sh("Klasik 3B taş ön izlemesi","Classic 3D tile preview"),color=LobbyPalette.Muted,fontSize=10.sp,maxLines=1)
+                }
+            }
             storeArtworkRes(item.id) != null -> {
                 Image(
                     painter = painterResource(storeArtworkRes(item.id)!!),

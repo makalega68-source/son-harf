@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -143,6 +144,13 @@ private fun WalnutIvoryScreenshotFixture() {
   "workshop-ai" -> WorkshopAiScreen(onBack = {})
   "learning" -> LearningJournalScreen("qa-learning",onBack={})
   "special-day" -> DailyWordEventScreen(DailyWordEvent.MIX,"qa-learning",special=SpecialDayWindow(specialDayCatalog.first(),java.time.LocalDate.parse("2027-01-01")),onExit={})
+  "tile-materials" -> Column(Modifier.fillMaxSize().background(SonHarfTheme.Background).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+     Text("3B taş materyalleri",color=SonHarfTheme.TextPrimary,fontWeight=FontWeight.Black,fontSize=20.sp)
+     listOf(Triple("board_river_valley","Nehir Vadisi","River Valley"),Triple("board_frost_citadel","Buz Kalesi","Frost Citadel"),Triple("board_obsidian","Obsidyen","Obsidian")).forEach { (id,tr,en)->
+         Text(tr,color=SonHarfTheme.TextPrimary,fontWeight=FontWeight.Bold)
+         StoreProductPreview(ShopItemDto(id,"board_skin",tr,en,diamondPrice=0),Modifier.fillMaxWidth().height(144.dp),expanded=true)
+     }
+  }
   "premium-board" -> PremiumSiegeReview()
   "sculpted-board" -> SculptedSiegeReview()
   "fallback"->FallbackRuntimeFixture()

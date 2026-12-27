@@ -11,11 +11,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sonharf.game.data.*
 
+/** Instrumentation can schedule real screen touches against the actual debug transport deadline. No production clock or input is overridden. */
+internal object PremierFinalFixtureTiming {
+    @Volatile var startsAt=0L
+    @Volatile var acceptedWord:String?=null
+    @Volatile var acceptedAt=0L
+    fun reset(){startsAt=0L;acceptedWord=null;acceptedAt=0L}
+}
+
 /** Debug-only deterministic transport; the production final UI and keyboard run unchanged.
  * Server arbitration is tested separately in Postgres and with real online accounts. */
 @Composable
 internal fun PremierFinalDeviceFixture(bot: Boolean) {
-    val start = remember { SystemClock.elapsedRealtime()+10_000L }
+    val start = remember { (SystemClock.elapsedRealtime()+10_000L).also { PremierFinalFixtureTiming.startsAt=it } }
     val end = start+10_000L
     var room by remember { mutableStateOf(GameRoomDto(
         id="qa-final",code="QA",hostId="qa-me",guestId=if(bot)null else "qa-rival",
@@ -48,7 +56,7 @@ internal fun PremierFinalDeviceFixture(bot: Boolean) {
         submit={ word ->
             val clean=word.lowercase(java.util.Locale.forLanguageTag("tr-TR"))
             val accepted=clean=="masa" && SystemClock.elapsedRealtime() in start until end && submitted==null
-            if(accepted) submitted=clean
+            if(accepted) { submitted=clean;PremierFinalFixtureTiming.acceptedWord=clean;PremierFinalFixtureTiming.acceptedAt=SystemClock.elapsedRealtime() }
             PremierFinalSubmitDto(room.copy(finalV1HostLocked=submitted!=null),accepted,if(accepted)"accepted" else "not_in_dictionary")
         },
         onRoom={room=it},onForfeit={},

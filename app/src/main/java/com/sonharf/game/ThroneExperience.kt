@@ -177,6 +177,8 @@ internal fun throneMissionText(m:ThroneMission)=when(m.id){
 
 /** The crown is a club-level result. No local/individual XP is used to infer an owner. */
 @Composable internal fun ClubThroneCard(state: ClubThroneState?, failed: Boolean, now: Long, onWars: () -> Unit) {
+ var ceremony by remember(state?.owner?.clubId,state?.owner?.warWeek){mutableStateOf(false)}
+ if(ceremony) state?.owner?.let { ClubCrownCeremony(it,it.clubId==state.myClubId){ceremony=false} }
  GameEventStage {
   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
    state?.owner?.let { ClubEmblemBadge(it.symbol,it.tone,48.dp) } ?: Icon(Icons.Rounded.Shield,null,tint=EventGold,modifier=Modifier.size(38.dp))
@@ -195,6 +197,9 @@ internal fun throneMissionText(m:ThroneMission)=when(m.id){
    }
   }
   if(state!=null) {
+   if(state.owner!=null) OutlinedButton(onClick={ceremony=true},modifier=Modifier.fillMaxWidth(),border=BorderStroke(1.dp,EventGold.copy(alpha=.7f)),colors=ButtonDefaults.outlinedButtonColors(contentColor=EventGold)) {
+    Text(sh("TAÇ GİYME TÖRENİ","CORONATION"),fontWeight=FontWeight.Black)
+   }
    Text(sh("Yeni hükümdar: ","Next crown: ")+if(now>0L)tournamentClockText(tournamentTimeMillis(state.resetsAt),now) else "—",color=Color.White.copy(.85f),fontSize=12.sp)
    Text(sh("Ödüllü 5’e 5 savaşlarda galibiyet, sonra fethedilen bölge sayısı belirler. Tam eşitlikte taht boş kalır.","Awarded 5v5 wars count wins first, then controlled regions. An exact tie leaves the throne vacant."),color=Color.White.copy(.75f),fontSize=11.sp)
    Text(sh("BU HAFTANIN KULÜP YARIŞI","THIS WEEK'S CLUB RACE"),color=EventGold,fontSize=12.sp,fontWeight=FontWeight.Black)

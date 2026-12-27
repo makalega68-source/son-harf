@@ -1030,7 +1030,8 @@ private fun AtelierSlot(state: AtelierState, language: String, flight: WorkshopF
     LaunchedEffect(shakeNonce) {
         if (shakeNonce > 0) for (x in listOf(7f, -6f, 4f, -2f, 0f)) shake.animateTo(x, tween(45))
     }
-    Column(Modifier.fillMaxWidth().graphicsLayer { translationX = shake.value }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().graphicsLayer { translationX = shake.value }, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        AtelierPressRail(gainNonce)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val gap = 6.dp
             val cell = min(46.dp, (maxWidth - gap * 6) / 7)

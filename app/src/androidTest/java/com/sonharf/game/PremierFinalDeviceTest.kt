@@ -95,8 +95,27 @@ class PremierFinalDeviceTest {
         finally { bitmap.recycle() }
     }
 
-    private fun launch(theme: String, ai: Boolean): Activity =
-        launchStage(theme, if(ai) "simultaneous-final-ai" else "simultaneous-final", "review_stage")
+    private fun launch(theme: String, ai: Boolean): Activity {
+        PremierFinalFixtureTiming.reset()
+        return launchStage(theme, if(ai) "simultaneous-final-ai" else "simultaneous-final", "review_stage")
+    }
+
+    private fun waitForFixtureStart():Long {
+        val deadline=SystemClock.elapsedRealtime()+3_000L
+        while(PremierFinalFixtureTiming.startsAt==0L && SystemClock.elapsedRealtime()<deadline)SystemClock.sleep(20)
+        return PremierFinalFixtureTiming.startsAt.also { assertTrue("Missing debug transport clock",it>0L) }
+    }
+    private fun sleepUntil(at:Long) { val remaining=at-SystemClock.elapsedRealtime();if(remaining>0)SystemClock.sleep(remaining) }
+    private fun physicalTap(bounds:Rect) {
+        assertTrue(bounds.width()>0 && bounds.height()>0)
+        val start=SystemClock.uptimeMillis();val x=bounds.exactCenterX();val y=bounds.exactCenterY()
+        val down=MotionEvent.obtain(start,start,MotionEvent.ACTION_DOWN,x,y,0)
+        val up=MotionEvent.obtain(start,start+35L,MotionEvent.ACTION_UP,x,y,0)
+        down.source=InputDevice.SOURCE_TOUCHSCREEN;up.source=InputDevice.SOURCE_TOUCHSCREEN
+        try { assertTrue(automation.injectInputEvent(down,true));SystemClock.sleep(40);assertTrue(automation.injectInputEvent(up,true)) }
+        finally {down.recycle();up.recycle()}
+        SystemClock.sleep(140)
+    }
 
     private fun launchStage(theme: String, stage: String, extra: String): Activity {
         // startActivitySync waits for main-loop idleness, potentially only after the
@@ -124,19 +143,31 @@ class PremierFinalDeviceTest {
     private fun play(theme: String, ai: Boolean) {
         val activity=launch(theme,ai)
         try {
-            await("ÖLÜM KALIM FİNALİ")
-            await("FİNALE HAZIRLAN")
-            assertFalse(nodes().any { matches(it,"GÖNDER") && it.isClickable && it.isEnabled })
-            hidden();capture("prep-$theme")
-            await("HER İKİ OYUNCU AYNI ANDA",12_000L)
-            "MASA".forEachIndexed { i,ch ->
-                touch("Harf $ch")
-                await("Kelimen: "+"MASA".take(i+1),1_500L)
+            val start=waitForFixtureStart()
+            // Capture keyboard geometry during the real ten-second countdown. The keys
+            // are disabled then, but their positions are already laid out. Accessibility
+            // searches during the live window can block long enough to lose the match.
+            val keys=listOf("Harf M","Harf A","Harf S","GÖNDER")
+            var geometry=emptyMap<String,Rect>()
+            while(SystemClock.elapsedRealtime()<start-500 && geometry.size<keys.size) {
+                val snapshot=nodes()
+                if(snapshot.any { matches(it,"FİNALE HAZIRLAN") }) {
+                    geometry=keys.mapNotNull { key->snapshot.firstOrNull{matches(it,key)}?.let { key to Rect().also(it::getBoundsInScreen) } }.toMap()
+                }
+                if(geometry.size<keys.size)SystemClock.sleep(40)
             }
+            assertEquals("Keyboard geometry unavailable during preparation",keys.toSet(),geometry.keys)
+            assertTrue("Preparation time exhausted before test ready",SystemClock.elapsedRealtime()<start+500)
+            capture("prep-$theme")
+            sleepUntil(start+900)
+            assertTrue("Live typing expired before first touch",SystemClock.elapsedRealtime()<start+4_000L)
+            "MASA".forEach { ch->physicalTap(requireNotNull(geometry["Harf $ch"])) }
             capture("live-$theme")
-            touch("GÖNDER")
-            await("Kelimen güvenle kilitlendi",4_000L)
-            assertFalse(nodes().any { matches(it,"GÖNDER") && it.isClickable && it.isEnabled })
+            physicalTap(requireNotNull(geometry["GÖNDER"]))
+            val until=minOf(start+10_000L,SystemClock.elapsedRealtime()+3_000L)
+            while(PremierFinalFixtureTiming.acceptedWord==null && SystemClock.elapsedRealtime()<until)SystemClock.sleep(30)
+            assertEquals("Production keyboard did not submit the expected word", "masa",PremierFinalFixtureTiming.acceptedWord)
+            assertTrue("Submission outside the shared ten-second window",PremierFinalFixtureTiming.acceptedAt in start until start+10_000L)
             hidden();capture("locked-$theme")
             await(if(ai)"KAYBETTİN" else "KAZANDIN!",14_000L)
             await("Sen · MASA (4)")
@@ -155,6 +186,14 @@ class PremierFinalDeviceTest {
                 await("Kulüp arması: Kale · Orman")
                 assertFalse(nodes().any { matches(it,"Ümit") || matches(it,"HAFTANIN HÜKÜMDARI") })
                 capture("owner-$theme","Game-club-throne")
+                if(theme=="black") {
+                    touch("TAÇ GİYME TÖRENİ")
+                    await("TAHT KULÜBÜNÜN!")
+                    SystemClock.sleep(2300L)
+                    capture("coronation","Game-club-throne")
+                    touch("DEVAM")
+                    await("KULÜP TAHTI")
+                }
             } finally { close(activity) }
         }
         val activity=launchStage("black","throne-vacant","game_stage")
@@ -163,6 +202,18 @@ class PremierFinalDeviceTest {
             await("Henüz geçerli kulüp galibiyeti yok.")
             assertFalse(nodes().any { matches(it,"Kuzey Kalesi") })
             capture("contested","Game-club-throne")
+        } finally { close(activity) }
+    }
+
+    @Test fun authenticBoardMaterialPreviewRendersAllPremiumSets() {
+        val activity=launchStage("classic","tile-materials","game_stage")
+        try {
+            await("3B taş materyalleri")
+            await("Nehir Vadisi")
+            await("Buz Kalesi")
+            await("Obsidyen")
+            SystemClock.sleep(600L)
+            capture("premium-materials","Game-store")
         } finally { close(activity) }
     }
 
@@ -189,10 +240,10 @@ class PremierFinalDeviceTest {
         for(theme in listOf("classic","petrol","aurora","neon","blue-white")) {
             val activity=launch(theme,false)
             try {
-                await("FİNALE HAZIRLAN")
-                capture("prep-$theme")
-                await("HER İKİ OYUNCU AYNI ANDA",12_000L)
-                hidden();capture("live-$theme")
+                val start=waitForFixtureStart()
+                // The fixture preserves the production ten-second phase; capture each phase at its actual clock.
+                sleepUntil(start-1_000L);capture("prep-$theme")
+                sleepUntil(start+700L);hidden();capture("live-$theme")
             } finally { close(activity) }
         }
     }

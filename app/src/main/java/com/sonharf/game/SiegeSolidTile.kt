@@ -4,6 +4,7 @@ import android.graphics.Canvas as NativeCanvas
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Picture
 import android.graphics.Rect
 import android.graphics.RectF
@@ -14,14 +15,48 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path as ComposePath
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 
+/** Surface-only treatments; territory face colours, letter values and hit targets stay identical. */
+internal enum class SiegeTileMaterial { MAPLE, RIVER_STONE, FROST, OBSIDIAN }
+internal fun tileMaterialForBoard(skin:WordSiegeBoardSkin?):SiegeTileMaterial=when(skin) {
+    WordSiegeBoardSkin.RIVER_VALLEY->SiegeTileMaterial.RIVER_STONE
+    WordSiegeBoardSkin.FROST_CITADEL->SiegeTileMaterial.FROST
+    WordSiegeBoardSkin.OBSIDIAN->SiegeTileMaterial.OBSIDIAN
+    else->SiegeTileMaterial.MAPLE
+}
+
+/** Alternate walnut/dark renderer keeps its existing bevel, ink and territory layout.
+ * The same material family is applied beneath text, cached at the current cell size. */
+internal fun visibleSiegeMaterial():SiegeTileMaterial=WordSiegeBoardSkins.active?.let(::tileMaterialForBoard)
+    ?: if(SonHarfTheme.IsDark)SiegeTileMaterial.OBSIDIAN else SiegeTileMaterial.MAPLE
+internal fun Modifier.siegeFlatMaterial(material:SiegeTileMaterial):Modifier=drawWithCache {
+    val w=size.width;val h=size.height
+    val lines=when(material) {
+        SiegeTileMaterial.MAPLE->List(8){i->ComposePath().apply {
+            val y=h*(i+1)/9f;moveTo(0f,y);cubicTo(w*.24f,y-h*.035f,w*.36f,y+h*.04f,w*.55f,y);cubicTo(w*.75f,y-h*.035f,w*.88f,y+h*.025f,w,y)
+        }}
+        SiegeTileMaterial.FROST->List(5){i->ComposePath().apply { val x=w*(i-1)*.28f;moveTo(x,0f);lineTo(x+w*.45f,h) }}
+        SiegeTileMaterial.OBSIDIAN->List(4){i->ComposePath().apply { val y=h*(i+1)/5;moveTo(0f,y);lineTo(w*.22f,y-h*.07f);lineTo(w*.43f,y+h*.04f);lineTo(w*.72f,y-h*.09f);lineTo(w,y-h*.03f) }}
+        SiegeTileMaterial.RIVER_STONE->emptyList()
+    }
+    val width=(size.minDimension*.006f).coerceAtLeast(.5f)
+    onDrawBehind {
+        lines.forEachIndexed { i,line->drawPath(line,if(i%2==0)Color.White.copy(alpha=.085f)else Color.Black.copy(alpha=.075f),style=Stroke(width)) }
+        if(material==SiegeTileMaterial.RIVER_STONE)repeat(24){i->drawCircle(if(i%2==0)Color.White.copy(alpha=.1f)else Color.Black.copy(alpha=.09f),size.minDimension*.006f,Offset(w*(i*73%100)/100f,h*(i*37%100)/100f))}
+    }
+}
+
 /** A solid projected from object space. Letter and value stay on its front plane. */
-private class SiegeSolidPainter(word: String, value: String, face: Int, ink: Int, private val detail: Int) {
+private class SiegeSolidPainter(word: String, value: String, face: Int, ink: Int, private val detail: Int, private val material:SiegeTileMaterial) {
     private val projection = DuelProjection()
     private val source = floatArrayOf(0f, 0f, 512f, 0f, 512f, 512f, 0f, 512f)
     private val target = FloatArray(8)
@@ -67,6 +102,40 @@ private class SiegeSolidPainter(word: String, value: String, face: Int, ink: Int
         try { canvas.concat(matrix); draw() } finally { canvas.restoreToCount(token) }
     }
 
+    // All grain is recorded once in the cached Picture. No dynamic noise, bitmap
+    // allocation or shader changes on the 225-cell board during ordinary frames.
+    private fun texture(canvas:NativeCanvas) {
+        val token=canvas.save()
+        val bounds=Path().apply { addRoundRect(RectF(20f,18f,492f,491f),58f,58f,Path.Direction.CW) }
+        canvas.clipPath(bounds)
+        paint.shader=null;paint.strokeWidth=2f;paint.style=Paint.Style.STROKE
+        when(material) {
+            SiegeTileMaterial.MAPLE -> repeat(12) { i->
+                val y=30f+i*42f
+                paint.color=if(i%3==0)0x1C6E3D18 else 0x15FFFFFF
+                val grain=Path().apply { moveTo(5f,y);cubicTo(128f,y-14f,164f,y+17f,252f,y-2f);cubicTo(348f,y-22f,402f,y+11f,510f,y) }
+                canvas.drawPath(grain,paint)
+            }
+            SiegeTileMaterial.RIVER_STONE -> {
+                paint.style=Paint.Style.FILL
+                repeat(34){i->paint.color=if(i%2==0)0x14515C54 else 0x18FFFFFF
+                    canvas.drawOval((i*73%492).toFloat(),(i*137%490).toFloat(),(i*73%492+5+i%4).toFloat(),(i*137%490+3+i%3).toFloat(),paint)}
+            }
+            SiegeTileMaterial.FROST -> repeat(7){i->
+                paint.color=0x26FFFFFF;val x=i*93f-95f
+                canvas.drawLine(x,0f,x+220f,512f,paint)
+                paint.color=0x100E385C;canvas.drawLine(x+3f,0f,x+224f,512f,paint)
+            }
+            SiegeTileMaterial.OBSIDIAN -> repeat(5){i->
+                paint.color=if(i%2==0)0x25F5DAA0 else 0x13FFFFFF
+                val y=80f+i*100f;val vein=Path().apply { moveTo(0f,y);lineTo(100f,y-39f);lineTo(185f,y+5f);lineTo(312f,y-60f);lineTo(512f,y-20f) }
+                canvas.drawPath(vein,paint)
+            }
+        }
+        paint.style=Paint.Style.FILL;paint.alpha=255
+        canvas.restoreToCount(token)
+    }
+
     fun draw(canvas: NativeCanvas, side: Float) {
         if (side < 2f) return
         projection.pose(side, SiegeTilePose.Pitch, SiegeTilePose.Yaw)
@@ -84,6 +153,7 @@ private class SiegeSolidPainter(word: String, value: String, face: Int, ink: Int
             canvas.drawRoundRect(0f, 0f, 512f, 512f, 74f, 74f, paint)
             paint.shader = enamel
             canvas.drawRoundRect(17f, 15f, 495f, 494f, 61f, 61f, paint)
+            texture(canvas)
             paint.shader = gloss
             canvas.drawRoundRect(22f, 19f, 490f, 489f, 57f, 57f, paint)
             paint.shader = null; paint.style = Paint.Style.STROKE
@@ -102,17 +172,17 @@ private class SiegeSolidPainter(word: String, value: String, face: Int, ink: Int
 
 /** Shared, resolution-independent display lists. Repeated letters never rebuild their 3D planes. */
 internal object SiegeTilePictures {
-    private data class Key(val text: String, val value: String, val face: Int, val ink: Int, val detail: Int)
+    private data class Key(val text: String, val value: String, val face: Int, val ink: Int, val detail: Int,val material:SiegeTileMaterial)
     private val cache = LruCache<Key, Picture>(96)
     var builds: Int = 0
         private set
 
-    fun get(text: String, value: String, face: Int, ink: Int, detail: Int): Picture {
-        val key = Key(text, value, face, ink, detail)
+    fun get(text: String, value: String, face: Int, ink: Int, detail: Int,material:SiegeTileMaterial=SiegeTileMaterial.MAPLE): Picture {
+        val key = Key(text, value, face, ink, detail,material)
         cache.get(key)?.let { return it }
         val picture = Picture()
         val canvas = picture.beginRecording(512, 512)
-        try { SiegeSolidPainter(text, value, face, ink, detail).draw(canvas, 512f) }
+        try { SiegeSolidPainter(text, value, face, ink, detail,material).draw(canvas, 512f) }
         finally { picture.endRecording() }
         builds++
         cache.put(key, picture)
@@ -122,7 +192,7 @@ internal object SiegeTilePictures {
 
 /** Replay one cached display list; no projection, shader creation or renderer thread per frame. */
 @Composable internal fun SiegeSolidTile(text: String, value: String, face: Color, ink: Color,
-    modifier: Modifier, description: String, used: Boolean = false) {
+    modifier: Modifier, description: String, used: Boolean = false,material:SiegeTileMaterial=tileMaterialForBoard(WordSiegeBoardSkins.active)) {
     val target = remember { RectF() }
     val accessible = if (description.isBlank()) modifier else modifier.semantics { contentDescription = description }
     Canvas(accessible) {
@@ -133,7 +203,7 @@ internal object SiegeTilePictures {
             if (side < 2f) return@Canvas
             if (used) canvas.saveLayerAlpha(0f, 0f, size.width, size.height, 75)
             target.set(0f, 0f, size.width, size.height)
-            canvas.drawPicture(SiegeTilePictures.get(text, value, face.toArgb(), ink.toArgb(), if (side >= 90f) 6 else 2), target)
+            canvas.drawPicture(SiegeTilePictures.get(text, value, face.toArgb(), ink.toArgb(), if (side >= 90f) 6 else 2,material), target)
         } finally { canvas.restoreToCount(token) }
     }
 }

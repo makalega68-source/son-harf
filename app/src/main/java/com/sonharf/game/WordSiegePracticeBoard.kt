@@ -583,6 +583,7 @@ private fun WordSiegePracticeBoardCell(
                     .shadow(1.5.dp, RoundedCornerShape(7.dp))
                     .clip(RoundedCornerShape(7.dp))
                     .background(WordSiegeWalnutIvory.tile)
+                    .siegeFlatMaterial(visibleSiegeMaterial())
                     .border(
                         if (pending) 1.6.dp else .65.dp,
                         if (pending) WordSiegeWalnutIvory.selection else WordSiegeWalnutIvory.bevel,
@@ -683,7 +684,7 @@ internal fun WordSiegePracticeRackTile(
             SiegeSolidTile(letter.toString(), practiceLetterValue(letter.toString()),
                 if (selected) Color(0xFFFFDA71) else Color(0xFFFFF2CB), Color(0xFF293B35),
                 Modifier.fillMaxSize(), "", used)
-        } else Box((if (WordSiegeWalnutIvory.enabled) Modifier.background(WordSiegeWalnutIvory.tile) else Modifier).siegeEnamel(used), contentAlignment = Alignment.Center) {
+        } else Box((if (WordSiegeWalnutIvory.enabled) Modifier.background(WordSiegeWalnutIvory.tile).siegeFlatMaterial(visibleSiegeMaterial()) else Modifier).siegeEnamel(used), contentAlignment = Alignment.Center) {
             Text(
                 letter.toString(),
                 color = if (WordSiegeWalnutIvory.enabled) (if (used) WordSiegeWalnutIvory.ink.copy(alpha = .35f) else WordSiegeWalnutIvory.ink) else (if (used) WordSiegeGameUi.Muted.copy(alpha = .45f) else PracticeSiegeLightTileText),
