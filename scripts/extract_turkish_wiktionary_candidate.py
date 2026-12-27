@@ -28,6 +28,10 @@ harf ışık il iz kalem kapı kar karga kaşık kaya kelime kitap kök köprü 
 nehir okul orman ot sıfır sıra şarkı şeker şimşek taş tepe toprak tuz uçak umut üzüm
 vakit yağmur yaz yıldız yol yurt yüz zeytin zihin""".split()
 
+# Audit candidates that require human review: proper names and ordinary inflected
+# forms. They are not automatically excluded when a genuine lexical homonym exists.
+REVIEW_WORDS = set("ankara istanbul izmir erzurum ahmet mehmet fatma mustafa zeynep evimde kalemlerimizden gideceğim yapıyordunuz geliyorum kitabımı şehirlerimiz masamızda ağaçlardan bakıyorsunuz oynuyorsun koşuyordum".split())
+
 def independent(entry):
     if entry.get("lang_code") != "tr":
         return None, "language"
@@ -65,11 +69,19 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     counts = collections.Counter()
     origins = collections.defaultdict(set)
+    review_rows = collections.defaultdict(list)
     with gzip.open(args.source, "rt", encoding="utf-8") as stream:
         for line in stream:
             entry = json.loads(line)
             value, reason = independent(entry)
             counts[reason] += 1
+            if entry.get("lang_code") == "tr" and isinstance(entry.get("word"), str):
+                check_word = canonical(entry["word"])
+                if check_word in REVIEW_WORDS:
+                    review_rows[check_word].append({"raw": entry["word"], "pos": entry.get("pos"),
+                         "decision": reason, "entry_tags": entry.get("tags", []),
+                         "sense_tags": [sense.get("tags", []) for sense in entry.get("senses", []) if isinstance(sense, dict)],
+                         "source_page": "https://tr.wiktionary.org/wiki/" + quote(entry["word"], safe="")})
             if value is not None:
                 word, raw = value
                 origins[word].add(raw)
@@ -90,8 +102,11 @@ def main():
     report.update({"rejection_counts": counts, "required_sample_size": len(REQUIRED),
                    "source_archive_sha256": manifest["source_archive_sha256"],
                    "proper_name_review": "POS filter only, manual review remains required",
-                   "definition_and_inflection_review": "Not activated; independent sense headword filter only"})
+                   "definition_and_inflection_review": "Not activated; independent sense headword filter only",
+                   "manual_review_hits": sorted(REVIEW_WORDS & origins.keys()),
+                   "review_sample_size": len(REVIEW_WORDS)})
     (args.output / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
+    (args.output / "lexical-review.json").write_text(json.dumps(review_rows, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
 if __name__ == "__main__":

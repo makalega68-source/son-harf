@@ -23,6 +23,7 @@ jobs:
           grep -Fq '2026-12-02' /tmp/kaikki-source.html
           grep -Fq '2026-12-19' /tmp/kaikki-source.html
           curl --fail --location --max-time 180 --max-filesize 100000000 https://kaikki.org/trwiktionary/raw-wiktextract-data.jsonl.gz -o /tmp/turkish-source.jsonl.gz
+          echo '853023b51d546005fa23ea2d09d28aa6eede4d6e6fca8452734a3ac546faa26f  /tmp/turkish-source.jsonl.gz' | sha256sum -c -
           gzip -t /tmp/turkish-source.jsonl.gz
       - name: Inspect candidate coverage with no activation
         run: python3 scripts/extract_turkish_wiktionary_candidate.py /tmp/turkish-source.jsonl.gz /tmp/candidate-review
@@ -32,5 +33,6 @@ jobs:
           path: |
             /tmp/candidate-review/report.json
             /tmp/candidate-review/manifest.json
+            /tmp/candidate-review/lexical-review.json
           if-no-files-found: error
           retention-days: 7
