@@ -213,12 +213,7 @@ def verify_realms():
     print("PASS: lobby to workshop, four durations, two-minute practice, pick and clear", flush=True)
 
 
-def verify_duel():
-    adb("logcat", "-c")
-    preview()
-    stage("obi-materials")
-    await_ui("GPU", "Uyumlu çizim")
-    capture("obi-materials")
+def verify_duel_controls():
     stage("arena")
     keys = await_ui("KALEM", "Hedef M", "HAMLE SIRASI SENDE", "GÖNDER")
     capture("arena")
@@ -257,12 +252,40 @@ def verify_duel():
     stage("compact")
     await_ui("MUVAFFAKİYETSİZLEŞTİRİCİLERDEN", "Hedef M", "GÖNDER")
     capture("compact")
+    print("PASS: wrong initial, correction, MASA → ARI → IŞIK and expert LEM → MUR", flush=True)
+
+
+def verify_duel():
+    adb("logcat", "-c")
+    preview()
+    stage("obi-materials")
+    await_ui("GPU", "Uyumlu çizim")
+    capture("obi-materials")
+    try:
+        verify_duel_controls()
+    except AssertionError as exc:
+        # A null root is an instrumentation failure, not acceptance of a move.
+        # Retry all duel assertions with the emulator's reduced-motion system
+        # setting; the original animated rendering was already exercised above
+        # and by verify_premium_revision. Never retry a wrong visible state.
+        if not exc.args or not isinstance(exc.args[0], tuple) or exc.args[0][-1] != []:
+            raise
+        print("Empty Android hierarchy; repeating all duel controls with reduced motion", flush=True)
+        scale = adb("shell", "settings", "get", "global", "animator_duration_scale").decode().strip()
+        try:
+            adb("shell", "settings", "put", "global", "animator_duration_scale", "0")
+            verify_duel_controls()
+        finally:
+            if scale == "null":
+                adb("shell", "settings", "delete", "global", "animator_duration_scale")
+            else:
+                adb("shell", "settings", "put", "global", "animator_duration_scale", scale)
     verify_entry()
     verify_realms()
     runtime = adb("logcat", "-d", "-s", "AndroidRuntime:E")
     Path("Game-arena-runtime.log").write_bytes(runtime)
     assert b"FATAL EXCEPTION" not in runtime, runtime
-    print("PASS: wrong initial, correction, MASA → ARI → IŞIK and expert LEM → MUR", flush=True)
+    print("PASS: no fatal runtime errors after all Son Harf and entry checks", flush=True)
 
 
 if __name__ == "__main__":
