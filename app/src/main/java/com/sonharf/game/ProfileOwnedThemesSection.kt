@@ -42,7 +42,7 @@ import kotlinx.coroutines.withTimeout
 private const val ProfileThemeTimeoutMs = 10_000L
 private const val BlackThemeId = "theme_black"
 private const val LegacyDarkArenaThemeId = "theme_dark_arena"
-private val DarkThemeIds = setOf(BlackThemeId, LegacyDarkArenaThemeId)
+private val DarkThemeIds = BlackGameThemeIds
 
 /** Slots the player can return to the free built-in look from the profile. */
 private val ResettableKinds = listOf("board_skin", "profile_frame", "mascot_hat", "victory_effect", "keyboard_theme", "name_style")
@@ -188,6 +188,7 @@ internal fun ProfileOwnedThemesSection(backend: OnlineGameBackend, category: Str
     val ownedDarkThemeId = when {
         BlackThemeId in owned -> BlackThemeId
         LegacyDarkArenaThemeId in owned -> LegacyDarkArenaThemeId
+        "theme_midnight" in owned -> "theme_midnight"
         activeDarkThemeId != null -> activeDarkThemeId
         else -> null
     }
@@ -198,7 +199,8 @@ internal fun ProfileOwnedThemesSection(backend: OnlineGameBackend, category: Str
     // Historical ownership stays safely on the server, but products with no live game
     // integration must not occupy the player's visible profile collection. Theme aliases are
     // represented by the single canonical theme card to avoid duplicate equipped states.
-    val styles = collection.filter { it.id !in DarkThemeIds && it.id != WALNUT_IVORY_THEME_ID && it.isSupportedOwnedStyle() }
+    val styles = collection.filter { it.kind != "game_theme" && it.isSupportedOwnedStyle() }
+    val archiveThemes = collection.filter { it.kind == "game_theme" && it.id in owned && archivedGamePalette(it.id) != null }
     // The Obi tab also holds the victory crown, since Obi wears it when you win.
     fun inCategory(kind: String) = kind == category || (category == "mascot_hat" && kind == "victory_effect")
     val shown = if (category == null) styles else styles.filter { inCategory(it.kind) }
@@ -256,6 +258,28 @@ internal fun ProfileOwnedThemesSection(backend: OnlineGameBackend, category: Str
                         modifier = m,
                         onEquip = { equipStyle(walnutItem.id) },
                     )
+                }
+                archiveThemes.forEach { product ->
+                    val palette = requireNotNull(archivedGamePalette(product.id))
+                    add { m ->
+                        ProfileThemeCard(
+                            title = sh(product.nameTr, product.nameEn),
+                            subtitle = sh("Koleksiyonunda", "In your collection"),
+                            active = SonHarfCosmetics.gameThemeId == product.id,
+                            enabled = !loading && !busy,
+                            blackVariant = false,
+                            modifier = m,
+                            preview = {
+                                Box(Modifier.fillMaxSize().background(
+                                    Brush.linearGradient(listOf(palette.ground, palette.surface, palette.elevated)),
+                                    RoundedCornerShape(12.dp),
+                                ), contentAlignment = Alignment.Center) {
+                                    Text("A  B  C", color = palette.ink, fontSize = 18.sp, fontWeight = FontWeight.Black)
+                                }
+                            },
+                            onClick = { equipStyle(product.id) },
+                        )
+                    }
                 }
             }
             CollectionGrid(themeTiles)

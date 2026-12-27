@@ -8,7 +8,7 @@ import com.sonharf.game.data.ShopItemDto
  * presented as usable/equippable styles.
  */
 internal fun ShopItemDto.isSupportedOwnedStyle(): Boolean = when (kind) {
-    "game_theme" -> id in setOf("theme_black", "theme_dark_arena", WALNUT_IVORY_THEME_ID)
+    "game_theme" -> id in SupportedOwnedGameThemeIds
     "profile_frame" -> id in ProfileFrameCollection.allIds
     "name_style" -> id in setOf("name_cyan", "name_sapphire", "name_amethyst", "name_aurelia")
     "keyboard_theme" -> id in setOf(

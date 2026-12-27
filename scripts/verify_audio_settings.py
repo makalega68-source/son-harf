@@ -59,10 +59,10 @@ finally:
             toggle(node)
 assert states(switches()) == original
 
-for theme in ("black", "classic", "petrol", "walnut"):
+for theme in ("black", "classic", "petrol", "walnut", "aurora", "neon", "blue-white"):
     start(theme)
     assert states(switches()) == original, theme
     png = adb("exec-out", "screencap", "-p")
     assert png.startswith(b"\x89PNG\r\n\x1a\n") and len(png) > 5000
     Path(f"Game-revision-audio-{theme}-Android.png").write_bytes(png)
-print("PASS: independent labeled audio switches persist across restart and four themes", flush=True)
+print("PASS: independent labeled audio switches persist across restart and seven themes", flush=True)

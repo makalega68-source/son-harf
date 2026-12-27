@@ -46,14 +46,15 @@ import com.sonharf.game.data.AtelierWeeklyRewardDto
 internal enum class AtelierMode { LOBBY, PRACTICE, DAILY, TOURNAMENT }
 
 private object CompUi {
-    val Cream = Color(0xFFFCF8F0)
-    val Ink = Color(0xFF2B2720)
-    val InkMuted = Color(0xFF6E665A)
-    val Green = Color(0xFF2E7A53)
-    val GreenSoft = Color(0xFFDDEDE1)
-    val Gold = Color(0xFFB08D45)
-    val GoldSoft = Color(0xFFF1E4C3)
-    val Edge = Color(0xFFCDB387)
+    val Cream get() = SonHarfTheme.Surface
+    val Ink get() = SonHarfTheme.TextPrimary
+    val InkMuted get() = SonHarfTheme.TextSecondary
+    val Action = Color(0xFF236F37)
+    val Green get() = if (SonHarfTheme.IsDark) Color(0xFFABEDBD) else Color(0xFF236F37)
+    val GreenSoft get() = SonHarfTheme.PrimarySoft
+    val Gold get() = if (SonHarfTheme.IsDark) Color(0xFFFFD98B) else Color(0xFF79531C)
+    val GoldSoft get() = if (SonHarfTheme.IsDark) Color(0xFF3A3020) else Color(0xFFF1E4C3)
+    val Edge get() = SonHarfTheme.Border
     val Night = Color(0xFF214938)
     val NightTop = Color(0xFF3F8F61)
 }
@@ -161,8 +162,8 @@ internal fun AtelierLobby(
                 val selected = seconds == value
                 Box(
                     Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(12.dp))
-                        .duelRelief(if (selected) CompUi.Green else LobbyPalette.Paper, 12.dp)
-                        .border(1.dp, if (selected) CompUi.Green else CompUi.Edge, RoundedCornerShape(12.dp))
+                        .duelRelief(if (selected) CompUi.Action else LobbyPalette.Paper, 12.dp)
+                        .border(1.dp, if (selected) CompUi.Action else CompUi.Edge, RoundedCornerShape(12.dp))
                         .clickable(enabled = !starting) { onSeconds(value) },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -174,7 +175,7 @@ internal fun AtelierLobby(
         Text(lengths.firstOrNull { it.first == seconds }?.second.orEmpty(), color = LobbyPalette.Muted, fontSize = 12.sp)
 
         // 2. Play: the big obvious button.
-        DuelAction(onPractice, color = CompUi.Green,
+        DuelAction(onPractice, color = CompUi.Action,
             modifier = Modifier.fillMaxWidth().height(65.dp), enabled = !starting) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (starting) androidx.compose.material3.CircularProgressIndicator(Modifier.size(22.dp), color=Color.White, strokeWidth=2.dp)
@@ -202,7 +203,7 @@ private fun BoardTab(label: String, selected: Boolean, modifier: Modifier, onCli
     Box(
         modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) CompUi.Green else CompUi.GreenSoft)
+            .background(if (selected) CompUi.Action else CompUi.GreenSoft)
             .clickable(onClick = onClick)
             .padding(vertical = 9.dp),
         contentAlignment = Alignment.Center,

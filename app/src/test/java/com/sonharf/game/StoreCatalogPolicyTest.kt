@@ -71,6 +71,14 @@ class StoreCatalogPolicyTest {
         }
     }
 
+    @Test fun restoredArchiveThemesAreOwnedButNotResold() {
+        for (id in listOf("theme_aurora", "theme_neon", "theme_monster_blue", "theme_midnight")) {
+            val product = item(id, "game_theme").copy(active = false)
+            assertTrue(product.isSupportedOwnedStyle())
+            assertFalse(product.isRuntimeReadyStyle())
+        }
+    }
+
     @Test fun retiredNeonKeyboardIsNotReintroducedIntoTheCollection() {
         assertFalse(item("keyboard_neon", "keyboard_theme").isSupportedOwnedStyle())
     }

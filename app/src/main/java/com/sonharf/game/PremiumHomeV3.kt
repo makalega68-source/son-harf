@@ -51,11 +51,11 @@ private val HomeHairline = Color(0xFFD2DBE5)
 
 /** Home-only materials: the player's purchased theme still governs all game screens. */
 internal object HomeLobbyStyle {
-    val Ground: Color get() = if (SonHarfCosmetics.petrolMenus) Color(0xFF0E3E4A) else if (SonHarfTheme.IsDark) Color(0xFF181D18) else Color(0xFFF6F0E3)
-    val Paper: Color get() = if (SonHarfCosmetics.petrolMenus) Color(0xFF135463) else if (SonHarfTheme.IsDark) Color(0xFF252C24) else Color(0xFFFFFAEF)
-    val Ink: Color get() = if (SonHarfCosmetics.petrolMenus) Color(0xFFF2F8F9) else if (SonHarfTheme.IsDark) Color(0xFFF4EDD9) else Color(0xFF343D30)
-    val Muted: Color get() = if (SonHarfCosmetics.petrolMenus) Color(0xFFA8C8CF) else if (SonHarfTheme.IsDark) Color(0xFFBEBEAA) else Color(0xFF777664)
-    val Line: Color get() = if (SonHarfCosmetics.petrolMenus) Color(0xFF2A7486) else if (SonHarfTheme.IsDark) Color(0xFF4B5141) else Color(0xFFDCD0B5)
+    val Ground: Color get() = if (SonHarfCosmetics.activeThemeId in SupportedOwnedGameThemeIds) SonHarfTheme.Background else if (SonHarfCosmetics.petrolMenus) Color(0xFF0E3E4A) else if (SonHarfTheme.IsDark) Color(0xFF181D18) else Color(0xFFF6F0E3)
+    val Paper: Color get() = if (SonHarfCosmetics.activeThemeId in SupportedOwnedGameThemeIds) SonHarfTheme.Surface else if (SonHarfCosmetics.petrolMenus) Color(0xFF135463) else if (SonHarfTheme.IsDark) Color(0xFF252C24) else Color(0xFFFFFAEF)
+    val Ink: Color get() = if (SonHarfCosmetics.activeThemeId in SupportedOwnedGameThemeIds) SonHarfTheme.TextPrimary else if (SonHarfCosmetics.petrolMenus) Color(0xFFF2F8F9) else if (SonHarfTheme.IsDark) Color(0xFFF4EDD9) else Color(0xFF343D30)
+    val Muted: Color get() = if (SonHarfCosmetics.activeThemeId in SupportedOwnedGameThemeIds) SonHarfTheme.TextSecondary else if (SonHarfCosmetics.petrolMenus) Color(0xFFA8C8CF) else if (SonHarfTheme.IsDark) Color(0xFFBEBEAA) else Color(0xFF777664)
+    val Line: Color get() = if (SonHarfCosmetics.activeThemeId in SupportedOwnedGameThemeIds) SonHarfTheme.Border else if (SonHarfCosmetics.petrolMenus) Color(0xFF2A7486) else if (SonHarfTheme.IsDark) Color(0xFF4B5141) else Color(0xFFDCD0B5)
     val Gold: Color get() = if (SonHarfCosmetics.petrolMenus) Color(0xFFF2C14E) else if (SonHarfTheme.IsDark) Color(0xFFE5C47B) else Color(0xFF8D692C)
     val Green: Color get() = if (SonHarfCosmetics.petrolMenus) LobbyBrand.Chip else Color(0xFF296B47)
 }

@@ -69,6 +69,9 @@ class UiScreenshotActivity : ComponentActivity() {
             SonHarfCosmetics.gameThemeId = when (theme) {
                 "black" -> "theme_black"
                 "walnut" -> WALNUT_IVORY_THEME_ID
+                "aurora" -> "theme_aurora"
+                "neon" -> "theme_neon"
+                "blue-white" -> "theme_monster_blue"
                 else -> null
             }
             android.util.Log.i("ThemeQA", "theme=$theme dark=${SonHarfTheme.IsDark} active=${SonHarfCosmetics.activeThemeId}")

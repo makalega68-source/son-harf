@@ -67,7 +67,7 @@ object SonHarfCosmetics {
     fun restore(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         profileFrameId = prefs.getString("profile_frame_id", null)?.takeIf { !it.isNullOrBlank() }
-        gameThemeId = prefs.getString("game_theme_id", null)?.takeIf { it in setOf("theme_black", "theme_dark_arena", WALNUT_IVORY_THEME_ID) }
+        gameThemeId = prefs.getString("game_theme_id", null)?.takeIf { it in SupportedOwnedGameThemeIds }
         nameStyleId = prefs.getString("name_style_id", null)
         keyboardThemeId = prefs.getString("keyboard_theme_id", null)
         victoryEffectId = prefs.getString("victory_effect_id", null)
@@ -167,15 +167,15 @@ object SonHarfCosmetics {
         )
         // No equipped keyboard: follow the game theme. Explicit paid/rewarded skins above
         // always keep their own artwork and colours, independently of the arena theme.
-        else -> defaultGameKeyboardPalette(darkArenaTheme, petrolMenus, walnutTheme)
+        else -> archivedGamePalette(activeThemeId)?.keyboard() ?: defaultGameKeyboardPalette(darkArenaTheme, petrolMenus, walnutTheme)
     }
 
     /** Set by the app shell: true on menu pages, false inside the game arenas. */
     var menuPetrol by mutableStateOf(false)
     /** Menu pages wear the lobby's petrol colours unless a bought theme (Black, Walnut) is equipped. */
-    val petrolMenus: Boolean get() = menuPetrol && !darkArenaTheme && !walnutTheme
+    val petrolMenus: Boolean get() = menuPetrol && activeThemeId !in SupportedOwnedGameThemeIds
     /** Black Theme is the live catalog id; dark_arena remains an ownership/cache compatibility alias. */
-    val darkArenaTheme: Boolean get() = activeThemeId in setOf("theme_black", "theme_dark_arena")
+    val darkArenaTheme: Boolean get() = activeThemeId in BlackGameThemeIds || archivedGamePalette(activeThemeId)?.dark == true
     /** Ceviz & Fildişi is a full theme: warm ivory surfaces and walnut ink across the app and
      *  every game, not only the siege board's wood (which WordSiegeWalnutIvory draws). */
     val walnutTheme: Boolean get() = activeThemeId == WALNUT_IVORY_THEME_ID
@@ -207,7 +207,7 @@ internal fun defaultGameKeyboardPalette(black: Boolean, petrol: Boolean, walnut:
     )
     else -> WordKeyboardPalette(
         background = Color(0xFFDDE4EC), key = Color(0xFFF7E3A6), keyAlt = Color(0xFFC3CCD6),
-        text = Color(0xFF4A3217), action = Color(0xFF3E9F4D), actionText = Color(0xFFFFFFFF),
+        text = Color(0xFF4A3217), action = Color(0xFF236F37), actionText = Color(0xFFFFFFFF),
         border = Color(0xFFC9A560), secondaryBorder = Color(0xFF9AA7B5),
     )
 }

@@ -32,12 +32,28 @@ class ArenaThemeContrastTest {
             assertTrue(contrast(palette.key.toArgb(), palette.text.toArgb()) >= 4.5)
             assertTrue(contrast(palette.keyAlt.toArgb(), palette.text.toArgb()) >= 4.5)
         }
-        for (palette in listOf(black, petrol, walnut)) {
+        for (palette in listOf(black, petrol, walnut, classic)) {
             assertTrue(contrast(palette.action.toArgb(), palette.actionText.toArgb()) >= 4.5)
         }
         for (id in listOf("keyboard_crystal", "keyboard_obsidian", "keyboard_midnight", "keyboard_black_gold", "keyboard_premium_white")) {
             assertTrue("Purchased skin lost its art: $id", SonHarfCosmetics.keyboardPaletteFor(id).keyImage != null)
         }
+    }
+
+    @Test fun archivedPalettesRetainHighContrastAcrossSurfacesAndKeyboards() {
+        for (id in listOf("theme_aurora", "theme_neon", "theme_monster_blue")) {
+            val palette = requireNotNull(archivedGamePalette(id))
+            for (surface in listOf(palette.ground, palette.surface, palette.raised, palette.elevated)) {
+                assertTrue("$id body", contrast(surface.toArgb(), palette.ink.toArgb()) >= 4.5)
+                assertTrue("$id muted", contrast(surface.toArgb(), palette.muted.toArgb()) >= 4.5)
+            }
+            val keyboard = palette.keyboard()
+            assertTrue(contrast(keyboard.key.toArgb(), keyboard.text.toArgb()) >= 4.5)
+            assertTrue(contrast(keyboard.keyAlt.toArgb(), keyboard.text.toArgb()) >= 4.5)
+            assertTrue(contrast(keyboard.action.toArgb(), keyboard.actionText.toArgb()) >= 4.5)
+        }
+        assertTrue("theme_midnight" in BlackGameThemeIds)
+        assertEquals(7, SupportedOwnedGameThemeIds.size)
     }
 
     @Test fun boardInlaysAndArenaTextAreReadable() {
