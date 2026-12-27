@@ -1,0 +1,36 @@
+name: Turkish Dictionary Candidate Audit
+on:
+  push:
+    branches: [codex/kelime-tahti-stabilization]
+    paths: ['scripts/extract_turkish_wiktionary_candidate.py', 'scripts/test_extract_turkish_wiktionary_candidate.py', 'scripts/audit_dictionary_candidate.py', '.github/workflows/dictionary-candidate-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test non-destructive extraction
+        run: python3 -m unittest discover -s scripts -p 'test_*dictionary_candidate.py'
+      - name: Test word filtering
+        run: python3 -m unittest discover -s scripts -p 'test_extract_turkish_wiktionary_candidate.py'
+      - name: Fetch the pinned public extract
+        run: |
+          set -euo pipefail
+          curl --fail --location --max-time 45 https://kaikki.org/trwiktionary/rawdata.html -o /tmp/kaikki-source.html
+          grep -Fq '2026-12-02' /tmp/kaikki-source.html
+          grep -Fq '2026-12-19' /tmp/kaikki-source.html
+          curl --fail --location --max-time 180 --max-filesize 100000000 https://kaikki.org/trwiktionary/raw-wiktextract-data.jsonl.gz -o /tmp/turkish-source.jsonl.gz
+          gzip -t /tmp/turkish-source.jsonl.gz
+      - name: Inspect candidate coverage with no activation
+        run: python3 scripts/extract_turkish_wiktionary_candidate.py /tmp/turkish-source.jsonl.gz /tmp/candidate-review
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Turkish-Candidate-Audit-Report
+          path: |
+            /tmp/candidate-review/report.json
+            /tmp/candidate-review/manifest.json
+          if-no-files-found: error
+          retention-days: 7
