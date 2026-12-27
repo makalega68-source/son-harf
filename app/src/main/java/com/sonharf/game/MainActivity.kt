@@ -13,6 +13,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -27,6 +30,14 @@ import io.github.jan.supabase.auth.handleDeeplinks
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import androidx.lifecycle.lifecycleScope
+
+/** Match status icons to the actual theme, including Android's edge-to-edge status bar. */
+@Suppress("DEPRECATION")
+internal fun applyThemeStatusBar(window: android.view.Window, background: Color) {
+    if (android.os.Build.VERSION.SDK_INT < 35) window.statusBarColor = background.toArgb()
+    WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars =
+        background.luminance() > .179f
+}
 
 internal val SonHarfBg: Color get() = SonHarfTheme.Background
 internal val SonHarfSurface: Color get() = SonHarfTheme.Surface
@@ -242,6 +253,8 @@ class MainActivity : ComponentActivity() {
         val clearUnrememberedSession = SupabaseProvider.configured && applySessionPolicy && !rememberLogin && !authDeepLink
 
         safeSetContent {
+            val statusBarBackground = SonHarfTheme.Background
+            SideEffect { applyThemeStatusBar(window, statusBarBackground) }
             val appColors = if (SonHarfTheme.IsDark) {
                 darkColorScheme(
                     primary = SonHarfBlue,

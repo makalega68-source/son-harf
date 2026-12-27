@@ -74,6 +74,8 @@ class UiScreenshotActivity : ComponentActivity() {
             android.util.Log.i("ThemeQA", "theme=$theme dark=${SonHarfTheme.IsDark} active=${SonHarfCosmetics.activeThemeId}")
         }
         setContent {
+            val statusBarBackground = SonHarfTheme.Background
+            SideEffect { applyThemeStatusBar(window, statusBarBackground) }
             if (intent.hasExtra("review_stage")) EntryAndStoreReview(intent.getStringExtra("review_stage").orEmpty())
             else if (intent.hasExtra("game_stage")) GameStageFixture(intent.getStringExtra("game_stage").orEmpty())
             else if (intent.getBooleanExtra("walnut_ivory_board", false)) WalnutIvoryScreenshotFixture()

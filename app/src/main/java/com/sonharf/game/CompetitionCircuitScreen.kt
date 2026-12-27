@@ -41,6 +41,7 @@ import com.sonharf.game.data.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Instant
@@ -140,10 +141,10 @@ private fun circuitError(error: Throwable): String {
     var lastAccepted by remember { mutableStateOf("") }
     var burst by remember { mutableLongStateOf(0L) }
     // A retry of the same word and phase reuses the request ID, including after an uncertain response.
-    var requestKey by remember { mutableStateOf("") }
+    var requestKey by remember { mutableStateOf<CircuitMoveIntent?>(null) }
     var requestId by remember { mutableStateOf("") }
     fun accept(next: CircuitRoom) {
-        if(room?.id!=next.id || room?.phaseNo!=next.phaseNo) { word=""; target=1; defense=false; requestKey=""; lastAccepted=""; burst=0L; keyboard?.hide();focus.clearFocus() }
+        if(room?.id!=next.id || room?.phaseNo!=next.phaseNo) { word=""; target=1; defense=false; requestKey=null; lastAccepted=""; burst=0L; keyboard?.hide();focus.clearFocus() }
         syncError=""
         room=next
         if(user!=null) prefs.edit().putString("room:$user",next.id).apply()
@@ -152,7 +153,12 @@ private fun circuitError(error: Throwable): String {
         if(busy) return
         busy=true;notice=""
         scope.launch {
-            try { lock.withLock { accept(block()) } }
+            try {
+                withTimeoutOrNull(12_000L) {
+                    lock.withLock { accept(block()) }
+                    true
+                } ?: throw java.io.IOException("arena_request_timeout")
+            }
             catch(e:CancellationException) { throw e }
             catch(e:Exception) { notice=circuitError(e) }
             finally { busy=false }
@@ -160,11 +166,16 @@ private fun circuitError(error: Throwable): String {
     }
     fun forget() {
         if(user!=null) prefs.edit().remove("room:$user").apply()
-        room=null;word="";notice="";syncError=""
+        room=null;word="";notice="";syncError="";requestKey=null
     }
     LaunchedEffect(user) {
         val saved=user?.let { prefs.getString("room:$it",null) } ?: return@LaunchedEffect
-        try { lock.withLock { val next=CompetitionCircuit.state(saved);if(next.status=="cancelled")forget()else accept(next) } }
+        try {
+            withTimeoutOrNull(8_000L) {
+                lock.withLock { val next=CompetitionCircuit.state(saved);if(next.status=="cancelled")forget()else accept(next) }
+                true
+            } ?: throw java.io.IOException("arena_restore_timeout")
+        }
         catch(e:CancellationException){throw e}
         catch(e:Exception){notice=circuitError(e)}
     }
@@ -190,7 +201,10 @@ private fun circuitError(error: Throwable): String {
     LaunchedEffect(mode,foreground,room?.id) {
         if(mode!=CircuitMode.CLUBS || !foreground || room!=null) return@LaunchedEffect
         while(true) {
-            try { map=CompetitionCircuit.warMap() }
+            try {
+                map=withTimeoutOrNull(8_000L) { CompetitionCircuit.warMap() }
+                    ?: throw java.io.IOException("arena_map_timeout")
+            }
             catch(e:CancellationException){throw e}
             catch(e:Exception){notice=circuitError(e)}
             delay(20_000)
@@ -274,12 +288,15 @@ private fun circuitError(error: Throwable): String {
             CircuitMatch(current,user.orEmpty(),now,word,target,defense,busy||!foreground,syncError.ifBlank { notice },lastAccepted,burst,
                 onWord={word=it;notice=""},onTarget={target=it},onDefense={defense=it},onSubmit={
                     val typed=word
-                    val key="${current.id}:${current.phaseNo}:${CircuitRules.normalize(typed,current.language)}:$target:$defense"
-                    if(key!=requestKey){requestKey=key;requestId=UUID.randomUUID().toString()}
+                    // Freeze every move parameter before the coroutine waits for a room poll.
+                    // A delayed request must never attack a newly selected castle or reuse its ID.
+                    val intent=CircuitMoveIntent(current.id,current.phaseNo,CircuitRules.normalize(typed,current.language),target,defense)
+                    if(intent!=requestKey){requestKey=intent;requestId=UUID.randomUUID().toString()}
+                    val submissionId=requestId
                     request {
-                        val result=CompetitionCircuit.submit(current,typed,requestId,target,defense)
+                        val result=CompetitionCircuit.submit(current,typed,submissionId,intent.target,intent.defense)
                         if(result.accepted==true) {
-                            lastAccepted=typed;burst++;word="";requestKey=""
+                            lastAccepted=typed;burst++;word="";requestKey=null
                             when {
                                 result.lastAction == "capture" -> SonHarfSoundFx.castleCapture()
                                 result.lastAction == "critical" -> SonHarfSoundFx.streak()
@@ -295,7 +312,16 @@ private fun circuitError(error: Throwable): String {
     if(exit && current!=null) AlertDialog(onDismissRequest={exit=false},title={Text(sh("Maçtan ayrıl?","Leave the match?"))},
         text={Text(if(current.status=="waiting")sh("Bekleme odası kapanır. Yeni bir oda açabilirsin.","The waiting room will close. You can open another room.")else sh("Ayrılırsan bire bir maçta hükmen kaybedersin. Kulüp savaşında takımın devam eder.","Leaving forfeits a duel. In a club war, your team continues."))},
         confirmButton={TextButton(onClick={
-            if(!busy){busy=true;scope.launch {try{lock.withLock{CompetitionCircuit.leave(current.id);forget();exit=false}}catch(e:CancellationException){throw e}catch(e:Exception){notice=circuitError(e);exit=false}finally{busy=false}}}
+            if(!busy){busy=true;scope.launch {
+                try {
+                    withTimeoutOrNull(12_000L) {
+                        lock.withLock { CompetitionCircuit.leave(current.id);forget();exit=false }
+                        true
+                    } ?: throw java.io.IOException("arena_leave_timeout")
+                } catch(e:CancellationException) { throw e }
+                catch(e:Exception) { notice=circuitError(e);exit=false }
+                finally { busy=false }
+            }}
         }){Text(sh("Ayrıl","Leave"))}},dismissButton={TextButton(onClick={exit=false}){Text(sh("Devam et","Continue"))}})
 }
 
@@ -343,7 +369,8 @@ internal fun circuitUpper(value:String,language:String)=value.uppercase(if(langu
     val deadline=remember(room.phase,room.endsAt,room.turnDeadline){if(room.phase=="deathmatch")minOf(circuitTime(room.endsAt),circuitTime(room.turnDeadline))else circuitTime(room.endsAt)}
     val seconds=CircuitRules.secondsLeft(deadline,now)
     val myTurn=room.phase!="deathmatch"||room.turnUser==user
-    val enabled=!busy&&myTurn&&now>=starts&&seconds>0&&room.players.firstOrNull{it.id==user}?.withdrawn!=true
+    val activePlayer=room.players.any { it.id==user && !it.withdrawn }
+    val enabled=CircuitRules.inputOpen(room.status,starts,deadline,now,busy,myTurn,activePlayer)
     val rack=room.phase in listOf("mind","castles")
     val validRack=!rack||CircuitRules.fits(word,room.letters,room.language)
     LaunchedEffect(seconds,room.phaseNo) {if(enabled&&seconds in 1..5)SonHarfSoundFx.heartbeat()}
@@ -397,8 +424,8 @@ internal fun circuitUpper(value:String,language:String)=value.uppercase(if(langu
                     }
                 }
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected=!defense,onClick={onDefense(false)},label={Text(sh("SALDIR","ATTACK"))},leadingIcon={Icon(Icons.Rounded.Bolt,null,modifier=Modifier.size(16.dp))})
-                    FilterChip(selected=defense,onClick={onDefense(true)},label={Text(sh("SAVUN","DEFEND"))},leadingIcon={Icon(Icons.Rounded.Shield,null,modifier=Modifier.size(16.dp))})
+                    FilterChip(selected=!defense,onClick={onDefense(false)},enabled=enabled,label={Text(sh("SALDIR","ATTACK"))},leadingIcon={Icon(Icons.Rounded.Bolt,null,modifier=Modifier.size(16.dp))})
+                    FilterChip(selected=defense,onClick={onDefense(true)},enabled=enabled,label={Text(sh("SAVUN","DEFEND"))},leadingIcon={Icon(Icons.Rounded.Shield,null,modifier=Modifier.size(16.dp))})
                     Text(if(word.length<3)"—"else if(defense)"+${CircuitRules.defenseRepair(word.length)}"else "−${CircuitRules.attackDamage(word.length)}",color=CircuitHeading,fontSize=17.sp,modifier=Modifier.align(Alignment.CenterVertically))
                 }
             }

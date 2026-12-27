@@ -33,7 +33,7 @@ import java.time.Instant
         players=listOf(CircuitPlayer("qa-1","Ümit",0),CircuitPlayer("qa-2","Selin",1)),
         castles=forts,
         words=if(stage=="circuit-result")listOf(CircuitWord("qa-1","kalem",1,3,"mind",50),CircuitWord("qa-2","kalem",1,3,"mind",50),CircuitWord("qa-1","elma",1,3,"mind",40))else emptyList())
-    Column(Modifier.fillMaxSize().background(CircuitInk).statusBarsPadding().navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(CircuitBackground).statusBarsPadding().navigationBarsPadding()) {
         if(stage=="circuit-obi") {
             CircuitStudio(emotion=mood,event=burst,modifier=Modifier.fillMaxWidth().weight(1f))
             Row(Modifier.fillMaxWidth()) {

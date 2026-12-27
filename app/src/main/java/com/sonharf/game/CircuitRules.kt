@@ -16,8 +16,18 @@ internal object CircuitRules {
     }
     fun secondsLeft(deadline: Long, serverNow: Long): Int = if (deadline <= 0 || serverNow <= 0) 0
         else ceil(((deadline - serverNow).coerceAtLeast(0)) / 1000.0).toInt()
+    /** Inputs fail closed if a player or a valid server clock is missing. */
+    fun inputOpen(status: String, starts: Long, deadline: Long, now: Long, busy: Boolean,
+        myTurn: Boolean, activePlayer: Boolean): Boolean =
+        status == "playing" && !busy && myTurn && activePlayer &&
+            starts > 0 && deadline > starts && now >= starts && now < deadline
+
     fun attackDamage(length: Int): Int = length.coerceIn(3, 24) * 6
     fun defenseRepair(length: Int): Int = length.coerceIn(3, 24) * 4
     fun displayScore(value: Int): String = if (value < 0) "?" else value.toString()
     fun nextStage(round: Int): String = when (round) { 1 -> "deathmatch"; 2 -> "castles"; else -> "mind" }
 }
+
+/** Immutable identity of one server-authoritative move; retries keep the same identity. */
+internal data class CircuitMoveIntent(val roomId: String, val phaseNo: Int, val normalizedWord: String,
+    val target: Int, val defense: Boolean)
