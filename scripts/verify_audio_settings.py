@@ -7,6 +7,7 @@ from pathlib import Path
 
 APP = "com.sonharf.game"
 LABELS = ("Müzik", "Ses efektleri", "Titreşim")
+TAGS = dict(zip(LABELS, ("audio-music", "audio-effects", "audio-vibration")))
 
 def adb(*args):
     return subprocess.check_output(["adb", *args], timeout=60)
@@ -15,22 +16,41 @@ def start(theme):
     adb("shell", "input", "keyevent", "3")
     time.sleep(2)
     adb("shell", "am", "force-stop", APP)
-    adb("shell", "am", "start", "-W", "-n", APP + "/.UiScreenshotActivity",
-        "--es", "review_stage", "audio-settings", "--es", "theme_review", theme)
+    output = adb("shell", "am", "start", "-W", "-n", APP + "/.UiScreenshotActivity",
+        "--es", "review_stage", "audio-settings", "--es", "theme_review", theme).decode()
+    print(output.strip(), flush=True)
+    assert "Error" not in output, output
     time.sleep(3)
 
 def switches():
-    for attempt in range(5):
+    for attempt in range(8):
         try:
-            adb("shell", "uiautomator", "dump", "--compressed", "/sdcard/qa-audio.xml")
+            adb("shell", "rm", "-f", "/sdcard/qa-audio.xml")
+            adb("shell", "uiautomator", "dump", "/sdcard/qa-audio.xml")
             root = ET.fromstring(adb("shell", "cat", "/sdcard/qa-audio.xml"))
-            found = {n.get("content-desc"): n for n in root.iter("node")
-                     if n.get("checkable") == "true" and n.get("content-desc") in LABELS}
+            found = {}
+            for n in root.iter("node"):
+                if n.get("checkable") != "true":
+                    continue
+                for label, tag in TAGS.items():
+                    desc = (n.get("content-desc") or "").strip()
+                    resource = (n.get("resource-id") or "").split("/")[-1]
+                    if resource == tag or desc == label:
+                        assert label in desc, (label, desc, resource)
+                        found[label] = n
             if set(found) == set(LABELS):
                 return found
         except (ET.ParseError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
             pass
         time.sleep(2)
+    try:
+        raw = adb("shell", "cat", "/sdcard/qa-audio.xml")
+        Path("Game-revision-audio-failure.xml").write_bytes(raw)
+        print(raw.decode()[:12000], flush=True)
+        Path("Game-revision-audio-failure.png").write_bytes(adb("exec-out", "screencap", "-p"))
+        print(adb("shell", "dumpsys", "activity", "activities").decode()[-3500:], flush=True)
+    except Exception as exc:
+        print("Audio diagnostic collection:", exc, flush=True)
     raise AssertionError("Audio switches inaccessible or incomplete")
 
 def states(nodes):

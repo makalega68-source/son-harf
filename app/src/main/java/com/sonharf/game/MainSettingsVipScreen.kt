@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -447,6 +449,7 @@ internal fun MainAudioSettingsGroup() {
             title = sh("Müzik", "Music"),
             subtitle = "Warm Beginnings",
             checked = music,
+            automationId = "audio-music",
         ) {
             music = it
             SonHarfPreferences.setMusicEnabled(context, it)
@@ -457,6 +460,7 @@ internal fun MainAudioSettingsGroup() {
             title = sh("Ses efektleri", "Sound effects"),
             subtitle = sh("Butonlar ve oyun geri bildirimleri", "Buttons and game feedback"),
             checked = sound,
+            automationId = "audio-effects",
         ) {
             sound = it
             SonHarfPreferences.setSoundEnabled(context, it)
@@ -468,6 +472,7 @@ internal fun MainAudioSettingsGroup() {
             title = sh("Titreşim", "Vibration"),
             subtitle = sh("Harfler ve oyun hareketleri", "Letter and game haptics"),
             checked = vibration,
+            automationId = "audio-vibration",
         ) {
             vibration = it
             SonHarfPreferences.setVibrationEnabled(context, it)
@@ -498,6 +503,7 @@ private fun MainToggleSetting(
     subtitle: String,
     checked: Boolean,
     enabled: Boolean = true,
+    automationId: String? = null,
     onChange: (Boolean) -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -510,7 +516,11 @@ private fun MainToggleSetting(
         Switch(
             checked = checked,
             onCheckedChange = onChange,
-            modifier = Modifier.semantics { contentDescription = title },
+            modifier = Modifier.then(if (automationId != null) Modifier.testTag(automationId) else Modifier)
+                .semantics {
+                    contentDescription = title
+                    if (automationId != null) testTagsAsResourceId = true
+                },
             enabled = enabled,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,

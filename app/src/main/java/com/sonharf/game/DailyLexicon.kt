@@ -245,7 +245,10 @@ internal fun dailyDeck(day: String, english: Boolean, mode: DailyWordEvent, base
         // Stable cross-device puzzle selection; no adjacent repeat at the cycle boundary.
         val expanded = original + dailyPairsV2.map { EventWord(it[offset], it[offset+1]) }
         check(expanded.size == 240 && expanded.map { it.word }.distinct().size == 240)
-        deck = expanded.shuffled(Random(if (english) 7601 else 7602))
+        // Start with entirely new words so the last days of v1 cannot repeat at upgrade.
+        val newWords = expanded.drop(original.size)
+        deck = newWords.shuffled(Random(if (english) 7601 else 7602)) +
+            original.shuffled(Random(if (english) 7603 else 7604))
         val sinceStart = epoch - LocalDate.parse(DAILY_DECK_V2_START).toEpochDay()
         start = Math.floorMod(sinceStart, 16L).toInt() * 15
     }
