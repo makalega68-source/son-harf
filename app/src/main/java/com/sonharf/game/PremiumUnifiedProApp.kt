@@ -156,9 +156,16 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
     LaunchedEffect(Unit) {
         backend.currentUserId()?.let { id ->
             AccountCaches.ensureFor(shellContext, id)
-            runCatching { backend.getEquippedCosmetics() }.onSuccess { SonHarfCosmetics.applyAndPersist(shellContext,it) }
-            isPro = runCatching { backend.getProfile(id).isVip }.getOrDefault(false)
-            runCatching { backend.getInventory() }.onSuccess { WordSiegeBoardSkins.reconcileOwned(shellContext,id,it) }
+            val login = AccountCaches.session ?: return@LaunchedEffect
+            val equipped = gameRequestResult { backend.getEquippedCosmetics() }
+            if (!login.accepts(AccountCaches.session,backend.currentUserId())) return@LaunchedEffect
+            equipped.onSuccess { SonHarfCosmetics.applyAndPersist(shellContext,it) }
+            val profile = gameRequestResult { backend.getProfile(id).isVip }
+            if (!login.accepts(AccountCaches.session,backend.currentUserId())) return@LaunchedEffect
+            isPro = profile.getOrDefault(false)
+            val inventory = gameRequestResult { backend.getInventory() }
+            if (!login.accepts(AccountCaches.session,backend.currentUserId())) return@LaunchedEffect
+            inventory.onSuccess { WordSiegeBoardSkins.reconcileOwned(shellContext,id,it) }
         }
     }
     LaunchedEffect(homeRequest) {

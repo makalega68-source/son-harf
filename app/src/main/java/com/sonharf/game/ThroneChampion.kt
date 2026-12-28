@@ -7,41 +7,52 @@ import androidx.compose.ui.platform.LocalContext
 import com.sonharf.game.data.SupabaseProvider
 import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 
-/**
- * Whether this player holds the throne. The server already marks the week's owner with the
- * throne frame and its expiry; the same answer turns the whole gold package on for that week.
- */
+/** Legacy cosmetic only. Club ownership comes exclusively from the club RPC. */
 internal object ThroneChampion {
     private const val PREFS = "throne_champion"
     private const val KEY_UNTIL = "until"
-
-    fun restore(context: Context) {
-        SonHarfCosmetics.throneUntil = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY_UNTIL, 0L)
+    private const val KEY_OWNER = "reward_owner"
+    fun bindAccount(context: Context, next:AccountCacheSession) {
+        val prefs=context.getSharedPreferences(PREFS,Context.MODE_PRIVATE)
+        // An older build saved an anonymous deadline. Never attribute it to a
+        // new login. The first successful profile fetch restores earned time.
+        SonHarfCosmetics.throneUntil=next.restoredDeadline(
+            prefs.getString(KEY_OWNER,null),prefs.getLong(KEY_UNTIL,0L),System.currentTimeMillis())
     }
 
-    suspend fun refresh(context: Context) {
-        if (!SupabaseProvider.configured) return
-        val me = runCatching { SupabaseProvider.client.auth.currentUserOrNull()?.id }.getOrNull() ?: return
+    fun clearLocal(context:Context) {
+        SonHarfCosmetics.throneUntil=0L
+        context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).edit().clear().apply()
+    }
+
+    private fun signedIn()=runCatching { SupabaseProvider.client.auth.currentUserOrNull()?.id }.getOrNull()
+
+    suspend fun refresh(context: Context, request:AccountCacheSession) {
+        if (!SupabaseProvider.configured || !request.accepts(AccountCaches.session,signedIn())) return
+        val me=request.owner
         PublicFrames.invalidate(me)
-        val frame = runCatching { PublicFrames.get(me) }.getOrElse { return }
-        val now = System.currentTimeMillis()
-        // Without an expiry the next check (every few minutes) decides again.
-        val until = if (frame == ProfileFrameCollection.throneFrame.id) PublicFrames.rewardDeadline(me) ?: (now + 10 * 60_000L) else 0L
-        SonHarfCosmetics.throneUntil = until
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(KEY_UNTIL, until).apply()
+        val frame=try { PublicFrames.get(me) }
+            catch(cancelled:CancellationException) { throw cancelled }
+            catch(_:Exception) { return }
+        if (!request.accepts(AccountCaches.session,signedIn())) return
+        val until=if(frame==ProfileFrameCollection.throneFrame.id) PublicFrames.rewardDeadline(me) ?: 0L else 0L
+        SonHarfCosmetics.throneUntil=until
+        context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).edit()
+            .putString(KEY_OWNER,me).putLong(KEY_UNTIL,until).apply()
     }
 }
 
-/** Keeps the throne owner's gold rewards in step with the server while the app is open. */
 @Composable
 internal fun ThroneChampionWatcher() {
     val context = LocalContext.current
     val foreground = rememberAppForeground()
-    LaunchedEffect(foreground) {
-        if (!foreground) return@LaunchedEffect
+    val request = AccountCaches.session
+    LaunchedEffect(foreground,request) {
+        if (!foreground || request==null) return@LaunchedEffect
         while (true) {
-            ThroneChampion.refresh(context)
+            ThroneChampion.refresh(context,request)
             delay(5 * 60_000L)
         }
     }
