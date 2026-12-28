@@ -229,11 +229,20 @@ def castles(path):
     tracks=[]
     for side,material in [(-1,blue),(1,red)]:
         for j in range(4):
-            p=(side*(1.9+j*.15),-.53,.60)
-            rig=m.node("Soldier",position=p)
-            m.node("Armor",rig,scale=(.045,.075,.04),shape="cylinder",material=material)
-            m.node("Helmet",rig,position=(0,.1,0),scale=(.048,.046,.05),shape="sphere",material=gold)
-            tracks.append((rig,"translation",[(0,p),(.5,[p[0]-side*.2,p[1]+.03,p[2]]),(1,[p[0]-side*.4,p[1],p[2]]),(2,p),(3,p)]))
+            # Small readable sentries in front of the fortress, not background specks.
+            # Shared meshes keep this detail inexpensive; separate named rigs react to a confirmed hit.
+            p=(side*(1.28+j*.30),-.53,.64+(j%2)*.12)
+            rig=m.node(f"Soldier{side}_{j}",position=p)
+            m.node("Armor",rig,scale=(.062,.084,.053),shape="cylinder",material=material)
+            m.node("Helmet",rig,position=(0,.108,0),scale=(.068,.059,.069),shape="sphere",material=gold)
+            m.node("Visor",rig,position=(0,.104,.066),scale=(.043,.017,.009),shape="box",material=dark)
+            m.node("Shield",rig,position=(side*.065,-.003,.055),scale=(.046,.067,.018),shape="gem",material=gold)
+            m.node("ShieldInset",rig,position=(side*.065,-.003,.071),scale=(.034,.049,.009),shape="gem",material=material)
+            for leg in (-1,1):
+                m.node("Boot",rig,position=(leg*.032,-.095,.015),scale=(.025,.036,.04),shape="box",material=dark)
+            # Stagger the patrol; no synchronized bouncing.
+            shift=.12*j
+            tracks.append((rig,"translation",[(0,p),(.45+shift,[p[0]-side*.13,p[1]+.035,p[2]]),(1.25+shift,[p[0]-side*.25,p[1],p[2]]),(2.1+shift,p),(3,p)]))
     m.clip("Idle",tracks)
     m.write(path)
 

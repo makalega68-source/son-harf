@@ -500,6 +500,23 @@ class PremierFinalDeviceTest {
         } finally { close(activity) }
     }
 
+    @Test fun castleMotionRendersDamageRepairAndOwnershipTransitions() {
+        val activity=launchStage("classic","circuit-castle-motion","game_stage")
+        try {
+            await("Kale 2 · 60")
+            await("Üç boyutlu üç kale savaş alanı")
+            SystemClock.sleep(700)
+            capture("initial","Game-castle-motion")
+            touch("SURLARA SALDIR");await("Kale 2 · 15")
+            SystemClock.sleep(650);capture("damaged","Game-castle-motion")
+            touch("SURLARI ONAR");await("Kale 2 · 75")
+            SystemClock.sleep(650);capture("repaired","Game-castle-motion")
+            touch("KALEYİ ELE GEÇİR");await("Kale oyuncunun")
+            SystemClock.sleep(1_100);await("Kale 2 · 100")
+            capture("captured","Game-castle-motion")
+        } finally { close(activity) }
+    }
+
     @Test fun humanAndAiFinalAndSevenThemes() {
         play("black",false)
         play("walnut",true)

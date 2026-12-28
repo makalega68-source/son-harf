@@ -146,7 +146,8 @@ internal fun CircuitStudio(
 
 private class CircuitCastleRig(engine: Engine, asset: FilamentAsset) {
     private val tm = engine.transformManager
-    private val names = (0..2).flatMap { slot -> listOf("Wall$slot") + (-1..1).map { "Flag${slot}_$it" } }
+    private val soldierNames=(-1..1).filter{it!=0}.flatMap{side->(0..3).map{"Soldier${side}_$it"}}
+    private val names = (0..2).flatMap { slot -> listOf("Wall$slot") + (-1..1).map { "Flag${slot}_$it" } } + soldierNames
     private val instances = names.mapNotNull { name ->
         val entity = asset.getFirstEntityByName(name)
         if (entity == 0) null else name to entity
@@ -156,8 +157,14 @@ private class CircuitCastleRig(engine: Engine, asset: FilamentAsset) {
     private val matrix = FloatArray(16)
     private val owner = IntArray(3) { -2 }
     private val changed = LongArray(3)
+    private val motion=Array(3){CastleMotionTimeline()}
     fun apply(castles: List<CircuitCastle>, frame: Long) {
+        var strike=0f
+        var targetX=0f
         castles.forEach { castle ->
+            if(castle.slot !in 0..2)return@forEach
+            val visual=motion[castle.slot].sample(castle,frame)
+            if(visual.impact>strike){strike=visual.impact;targetX=(castle.slot-1)*1.9f}
             if (owner[castle.slot] != castle.owner) { owner[castle.slot] = castle.owner; changed[castle.slot] = frame }
             for (owner in -1..1) {
                 val name = "Flag${castle.slot}_$owner"
@@ -180,9 +187,18 @@ private class CircuitCastleRig(engine: Engine, asset: FilamentAsset) {
             instances[name]?.let { entity ->
                 val id=tm.getInstance(entity)
                 rest.getValue(name).copyInto(matrix)
-                matrix[13] -= (1f - castle.health / 100f) * .28f
+                matrix[13] -= (1f - visual.wallHealth / 100f) * .53f
                 tm.setTransform(id, matrix)
             }
+        }
+        if(strike>0f) soldierNames.forEach { name ->
+            val entity=instances[name] ?: return@forEach
+            val id=tm.getInstance(entity)
+            // The GLB animator restored this frame's base march before this event offset.
+            tm.getTransform(id,matrix)
+            matrix[12]+=(targetX-matrix[12]).coerceIn(-1.2f,1.2f)*.18f*strike
+            matrix[13]+=.045f*strike
+            tm.setTransform(id,matrix)
         }
     }
 }
@@ -191,6 +207,18 @@ private class CircuitCastleRig(engine: Engine, asset: FilamentAsset) {
     // Low-end renderer also reacts exactly once to a confirmed press event.
     // A resumed frame or theme recomposition cannot replay an old strike.
     val cycle = remember { androidx.compose.animation.core.Animatable(0f) }
+    val castleMotion=remember(reduceMotion) { Array(3){CastleMotionTimeline()} }
+    var castleFrames by remember { mutableStateOf<Map<Int,CastleMotionFrame>>(emptyMap()) }
+    LaunchedEffect(asset,castles,reduceMotion) {
+        if(asset=="castles" && !reduceMotion) {
+            val start=withFrameNanos{it}
+            fun render(now:Long) { castleFrames=castles.filter{it.slot in 0..2}.associate { it.slot to castleMotion[it.slot].sample(it,now) } }
+            render(start)
+            // Stop invalidating the canvas after the finite damage/rebuild envelope.
+            var frame:Long
+            do { frame=withFrameNanos{it};render(frame) } while(frame-start<1_050_000_000L)
+        } else castleFrames=emptyMap()
+    }
     var consumed by remember { mutableLongStateOf(event) }
     LaunchedEffect(asset,event,reduceMotion) {
         if (asset != "press" || event <= 0L || event == consumed || reduceMotion) {
@@ -222,10 +250,12 @@ private class CircuitCastleRig(engine: Engine, asset: FilamentAsset) {
             val fort = castles.firstOrNull { it.slot == slot }
             val x = 62f+slot*118f
             val color = when(fort?.owner) { 0 -> CircuitBlue; 1 -> CircuitRed; else -> CircuitGold }
-            val level = (fort?.health ?: 100).coerceIn(0,100)
-            val y = 74f-level*.23f
+            val visual=if(!reduceMotion) castleFrames[slot] ?: CastleMotionFrame((fort?.health?:100).coerceIn(0,100).toFloat()) else CastleMotionFrame((fort?.health?:100).coerceIn(0,100).toFloat())
+            val level=visual.wallHealth.coerceIn(0f,100f)
+            val y=74f-level*.23f
             block(x-48f,127f,96f,14f,steel,shadow)
-            block(x-41f,y+18f,82f,109f-y,Color(0xFF93B2BC),Color(0xFF244454))
+            val wallY=y+18f+(1f-level/100f)*26f
+            block(x-41f,wallY,82f,(127f-wallY).coerceAtLeast(0f),Color(0xFF93B2BC),Color(0xFF244454))
             block(x-1f,14f,2f,y+10f,CircuitGold,brass)
             block(x+1f,15f,24f,14f,color,color.copy(.55f),1f)
             for (offset in listOf(-45f,23f)) {
@@ -234,7 +264,16 @@ private class CircuitCastleRig(engine: Engine, asset: FilamentAsset) {
                 block(x+offset,y+8f,22f,4f,CircuitGold,brass)
                 block(x+offset+8f,y+19f,6f,15f,shadow,Color(0xFF174150))
             }
-            block(x-13f,98f,26f,31f,shadow,Color(0xFF163646),9f)
+            if(level>10f) block(x-13f,98f+(1f-level/100f)*16f,26f,(31f-(1f-level/100f)*16f).coerceAtLeast(4f),shadow,Color(0xFF163646),9f)
+            // Compact troops use no continuous animation on reduced-motion devices.
+            for(j in 0..2) {
+                val advance=visual.impact*(4f+j*2f)
+                val sx=x-27f+j*27f+(if(j<1)advance else -advance)
+                val sy=131f-visual.repair*3f
+                block(sx-3f,sy-9f,6f,10f,color,shadow,2f)
+                block(sx-4f,sy-13f,8f,5f,ivory,brass,2f)
+                block(sx+3f,sy-8f,3f,6f,brass,shadow,1f)
+            }
             block(x-14f,y+20f,28f,7f,color,color.copy(.6f))
             block(x-40f,145f,80f,4f,shadow,shadow)
             if(level>0) block(x-40f,145f,.8f*level,4f,color,color)

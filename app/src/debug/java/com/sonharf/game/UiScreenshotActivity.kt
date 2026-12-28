@@ -147,6 +147,7 @@ private fun WalnutIvoryScreenshotFixture() {
  val players=listOf(ThroneRow(1,"preview-1","Ümit",1189,gender="erkek"),ThroneRow(2,"preview-2","Selin",357,gender="kadın"),ThroneRow(3,"preview-3","Arda",120,gender="erkek"))
  val me=ProfileDto("preview-1","Ümit",gender="erkek",rating=617)
  when(stage) {
+  "circuit-castle-motion" -> CircuitCastleMotionReview()
   "circuit-mind", "circuit-castles", "circuit-final", "circuit-result", "circuit-obi" -> CircuitReview(stage)
   "workshop-ai" -> WorkshopAiScreen(onBack = {})
   // Only the rack is seeded; production AI, canonical dictionary, actual clock and UI are unchanged.

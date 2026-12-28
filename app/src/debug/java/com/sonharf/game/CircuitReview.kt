@@ -51,3 +51,19 @@ import java.time.Instant
             })
     }
 }
+
+/** Synthetic visual inputs only: actual capture and repair rules are verified by the server tests. */
+@Composable internal fun CircuitCastleMotionReview() {
+    var middle by remember { mutableStateOf(CircuitCastle(1,-1,60)) }
+    var event by remember { mutableLongStateOf(0L) }
+    Column(Modifier.fillMaxSize().background(CircuitBackground).statusBarsPadding().navigationBarsPadding().padding(12.dp),
+        verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Text("Kale 2 · ${middle.health}",color=CircuitText)
+        Text(if(middle.owner<0)"Tarafsız kale" else "Kale oyuncunun",color=CircuitText)
+        CircuitStudio(asset="castles",event=event,castles=listOf(CircuitCastle(0,0,80),middle,CircuitCastle(2,1,80)),
+            modifier=Modifier.fillMaxWidth().height(210.dp))
+        Button(onClick={middle=middle.copy(health=15);event++}) { Text("SURLARA SALDIR") }
+        Button(onClick={middle=middle.copy(health=75);event++}) { Text("SURLARI ONAR") }
+        Button(onClick={middle=middle.copy(owner=0,health=100,captures=middle.captures+1);event++}) { Text("KALEYİ ELE GEÇİR") }
+    }
+}
