@@ -1,0 +1,86 @@
+name: Club War Network Acceptance (isolated)
+on:
+  push:
+    branches: [codex/kelime-tahti-stabilization]
+    paths:
+      - 'scripts/verify_club_network.py'
+      - '.github/workflows/club-network-acceptance.yml'
+      - 'supabase/migrations/**'
+      - 'supabase/tests/circuit_ci_fixture.sql'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-network:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_PASSWORD: circuit-local-only
+          POSTGRES_DB: circuit
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build isolated fixture with production arena functions
+        env:
+          CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from uuid import UUID
+          f=Path('supabase/tests/circuit_ci_fixture.sql').read_text()
+          files=['20261223044921_competition_circuit_v1.sql','20261223053939_competition_circuit_queue_serialization.sql','20261226142000_arena_pace_and_reviews.sql','20261227131311_circuit_distinct_club_participation.sql','20261228010000_club_throne_v1.sql','20261228012000_club_emblem_v1.sql','20261228013000_club_throne_emblem_snapshots.sql','20261228014000_club_member_management_v1.sql']
+          parts=[f]+[Path('supabase/migrations',p).read_text() for p in files]
+          parts.append(Path('supabase/tests/competition_circuit_clubs_ci.sql').read_text().split('do $clubs$')[0])
+          # PostgREST authenticates the JWT and sets request.jwt.claims; use that
+          # in the isolated auth.uid shim. It isn't a live Supabase auth server.
+          parts.append("""CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
+          SELECT nullif(coalesce(nullif(current_setting('request.jwt.claim.sub',true),''),nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'sub'),'')::uuid
+          $$;
+          GRANT USAGE ON SCHEMA public TO authenticated,anon;
+          GRANT USAGE ON SCHEMA private TO authenticated;
+          REVOKE ALL ON FUNCTION private.create_club_v1(text,text,text), public.create_club_v1(text,text,text), public.join_club_v1(uuid) FROM PUBLIC,anon;
+          GRANT EXECUTE ON FUNCTION private.create_club_v1(text,text,text), public.create_club_v1(text,text,text), public.join_club_v1(uuid) TO authenticated;
+          INSERT INTO public.dictionary_words(language,normalized_word) VALUES ('tr','sanat'),('tr','sakat'),('tr','kare'),('tr','alem');
+          """)
+          for i in range(11):
+              uid=UUID(int=i+10001)
+              parts.append(f"INSERT INTO auth.users(id) VALUES ('{uid}'); INSERT INTO public.profiles(id,display_name,diamonds) VALUES ('{uid}','CIPlayer{i}',{1000 if i in (0,5) else 0});")
+          parts.append("COMMIT;")
+          Path('/tmp/club-network.sql').write_text('\n'.join(parts))
+          PY
+          docker exec -i "$CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d circuit < /tmp/club-network.sql
+      - name: Launch loopback-only PostgREST with independent signed JWTs
+        env:
+          CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          secret="$(openssl rand -hex 32)"
+          echo "::add-mask::$secret"
+          echo "QA_JWT_SECRET=$secret" >> "$GITHUB_ENV"
+          network="$(docker inspect --format '{{range $key,$value := .NetworkSettings.Networks}}{{$key}}{{end}}' "$CONTAINER_ID")"
+          address="$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$CONTAINER_ID")"
+          docker run --name club-network-rest -d --network "$network" -p 127.0.0.1:18765:3000 \
+            -e PGRST_DB_URI="postgres://postgres:circuit-local-only@$address:5432/circuit" \
+            -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon -e PGRST_JWT_SECRET="$secret" \
+            postgrest/postgrest:v12.2.3
+          for _ in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:18765/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          docker logs club-network-rest
+          exit 1
+      - name: Verify ten network identities and real concurrent requests
+        run: python3 -u scripts/verify_club_network.py
+      - name: Stop disposable HTTP service
+        if: always()
+        run: docker rm -f club-network-rest || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Club-Network-Acceptance
+          path: Club-Network-Acceptance.json
+          if-no-files-found: warn
+          retention-days: 7
