@@ -478,6 +478,7 @@ private fun WordSiegePracticeBoardCell(
         else -> PracticeSiegeRival
     }
     val letter = pendingLetter?.toString() ?: cell.letter
+    val useSolidTile = !WordSiegeWalnutIvory.enabled || hasIndependentSiegeMaterial()
     val canPlace = enabled && (cell.letter == null || pending)
     val activeZone = if (letter == null && !cell.bonusUsed) cell.bonus else null
     if(flatSocketGrid && letter==null){
@@ -582,12 +583,12 @@ private fun WordSiegePracticeBoardCell(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        if (letter != null && !WordSiegeWalnutIvory.enabled) {
+        if (letter != null && useSolidTile) {
             SiegeSolidTile(letter, practiceLetterValue(letter), displayCellColor,
                 if (!pending && owner != 0) Color.White else PracticeSiegeLightTileText,
-                Modifier.matchParentSize(), if (centerSeal) "" else sh("Taş $letter", "Tile $letter"))
+                Modifier.matchParentSize(), if (centerSeal) "" else sh("Taş $letter", "Tile $letter"),neutralCollectionFace=pending || owner==0)
         }
-        if (WordSiegeWalnutIvory.enabled && letter != null) {
+        if (!useSolidTile && letter != null) {
             Box(
                 Modifier.matchParentSize()
                     .padding(if (owner != 0) 4.dp else .75.dp)
@@ -618,7 +619,7 @@ private fun WordSiegePracticeBoardCell(
         }
 
         if (letter != null) {
-            if (WordSiegeWalnutIvory.enabled) {
+            if (!useSolidTile) {
             Text(
                 letter,
                 color = if (WordSiegeWalnutIvory.enabled) WordSiegeWalnutIvory.ink else if (!pending && owner != 0) Color.White else PracticeSiegeLightTileText,
@@ -664,6 +665,7 @@ internal fun WordSiegePracticeRackTile(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    val useSolidTile = !WordSiegeWalnutIvory.enabled || hasIndependentSiegeMaterial()
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val pressScale by animateFloatAsState(if (pressed) .95f else 1f, tween(if (pressed) 65 else 150), label = "practice rack press")
@@ -681,20 +683,20 @@ internal fun WordSiegePracticeRackTile(
             cameraDistance = density * 14f
         }
             .combinedClickable(interactionSource = interaction, indication = null, onClick = onClick, enabled = enabled),
-        color = if (!WordSiegeWalnutIvory.enabled) Color.Transparent else when {
+        color = if (useSolidTile) Color.Transparent else when {
             used -> WordSiegeGameUi.SurfaceSoft
             WordSiegeWalnutIvory.enabled -> WordSiegeWalnutIvory.ivory
             selected -> Color(0xFFD6C38D)
             else -> Color(0xFFE3D6B0)
         },
         shape = RoundedCornerShape(9.dp),
-        border = if (!WordSiegeWalnutIvory.enabled) null else BorderStroke(if (selected) 2.dp else 1.dp, if (WordSiegeWalnutIvory.enabled) (if (selected) WordSiegeWalnutIvory.selection else WordSiegeWalnutIvory.bevel) else (if (selected) PracticeSiegeMineBorder else PracticeSiegeTileBorder.copy(alpha = .7f))),
+        border = if (useSolidTile) null else BorderStroke(if (selected) 2.dp else 1.dp, if (WordSiegeWalnutIvory.enabled) (if (selected) WordSiegeWalnutIvory.selection else WordSiegeWalnutIvory.bevel) else (if (selected) PracticeSiegeMineBorder else PracticeSiegeTileBorder.copy(alpha = .7f))),
         shadowElevation = if (pressed) 0.dp else if (selected) 3.dp else 1.5.dp,
     ) {
-        if (!WordSiegeWalnutIvory.enabled) {
+        if (useSolidTile) {
             SiegeSolidTile(letter.toString(), practiceLetterValue(letter.toString()),
                 if (selected) Color(0xFFFFDA71) else Color(0xFFFFF2CB), Color(0xFF293B35),
-                Modifier.fillMaxSize(), "", used)
+                Modifier.fillMaxSize(), "", used,neutralCollectionFace=!selected)
         } else Box((if (WordSiegeWalnutIvory.enabled) Modifier.background(WordSiegeWalnutIvory.tile).siegeFlatMaterial(visibleSiegeMaterial()) else Modifier).siegeEnamel(used), contentAlignment = Alignment.Center) {
             Text(
                 letter.toString(),

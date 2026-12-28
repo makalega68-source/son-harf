@@ -72,7 +72,7 @@ internal fun StoreProductPreview(
                 BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 val tileSize = minOf(if(expanded) 65.dp else 34.dp, (maxWidth - 6.dp).coerceAtLeast(12.dp) / 3)
                 Row(horizontalArrangement=Arrangement.spacedBy(3.dp), verticalAlignment=Alignment.CenterVertically) {
-                    SiegeSolidTile("A","1",Color(0xFFFFF2CB),Color(0xFF293B35),Modifier.size(tileSize),sh("Nötr taş","Neutral tile"),material=material)
+                    SiegeSolidTile("A","1",Color(0xFFFFF2CB),Color(0xFF293B35),Modifier.size(tileSize),sh("Nötr taş","Neutral tile"),material=material,neutralCollectionFace=true)
                     SiegeSolidTile("T","1",Color(0xFF2E9E54),Color.White,Modifier.size(tileSize),sh("Oyuncu taşı","Player tile"),material=material)
                     SiegeSolidTile("K","1",Color(0xFFD83B35),Color.White,Modifier.size(tileSize),sh("Rakip taşı","Rival tile"),material=material)
                 }

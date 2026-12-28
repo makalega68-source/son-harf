@@ -1161,6 +1161,7 @@ private fun PanSiegeBoardCell(
         else -> PanSiegeRival
     }
     val letter = pendingLetter?.toString() ?: cell.letter
+    val useSolidTile = !WordSiegeWalnutIvory.enabled || hasIndependentSiegeMaterial()
     val canPlace = enabled && (cell.letter == null || pending)
     val activeBonus = if (letter == null && !cell.bonusUsed) cell.bonus else null
     if(flatSocketGrid && letter==null){
@@ -1259,17 +1260,17 @@ private fun PanSiegeBoardCell(
             ),
         ) {
             Box(
-                modifier = (if (WordSiegeWalnutIvory.enabled && letter != null) Modifier.background(WordSiegeWalnutIvory.tile) else Modifier)
+                modifier = (if (!useSolidTile && letter != null) Modifier.background(WordSiegeWalnutIvory.tile) else Modifier)
                     .drawBehind {
                         val glow = lastMoveHighlight()
                         if (glow > 0f) drawRect(PanSiegeLastMove.copy(alpha = .2f * glow))
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                if (letter != null && !WordSiegeWalnutIvory.enabled) {
+                if (letter != null && useSolidTile) {
                     SiegeSolidTile(letter, panSiegeLetterValue(letter), displayBase,
                         if (!pending && owner != 0) Color.White else Color(0xFF4A3217),
-                        Modifier.matchParentSize(), sh("Taş $letter", "Tile $letter"))
+                        Modifier.matchParentSize(), sh("Taş $letter", "Tile $letter"),neutralCollectionFace=pending || owner==0)
                 }
                 if (WordSiegeWalnutIvory.enabled && owner != 0 && !pending) {
                     Box(
@@ -1280,7 +1281,7 @@ private fun PanSiegeBoardCell(
                     )
                 }
                 if (letter != null) {
-                    if (WordSiegeWalnutIvory.enabled) {
+                    if (!useSolidTile) {
                     Text(
                         letter,
                         color = if (WordSiegeWalnutIvory.enabled) WordSiegeWalnutIvory.ink else if (!pending && owner != 0) Color.White else Color(0xFF4A3217),
@@ -1326,6 +1327,7 @@ private fun PanSiegeRackTile(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    val useSolidTile = !WordSiegeWalnutIvory.enabled || hasIndependentSiegeMaterial()
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val pressScale by animateFloatAsState(if (pressed) .95f else 1f, tween(if (pressed) 65 else 150), label = "siege rack press")
@@ -1340,20 +1342,20 @@ private fun PanSiegeRackTile(
             cameraDistance = density * 14f
         }
             .combinedClickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick),
-        color = if (!WordSiegeWalnutIvory.enabled) Color.Transparent else when {
+        color = if (useSolidTile) Color.Transparent else when {
             used -> WordSiegeGameUi.SurfaceSoft
             WordSiegeWalnutIvory.enabled -> WordSiegeWalnutIvory.ivory
             selected -> Color(0xFFD6C38D)
             else -> Color(0xFFE3D6B0)
         },
         shape = RoundedCornerShape(9.dp),
-        border = if (!WordSiegeWalnutIvory.enabled) null else BorderStroke(if (selected) 2.dp else 1.dp, if (WordSiegeWalnutIvory.enabled) (if (selected) WordSiegeWalnutIvory.selection else WordSiegeWalnutIvory.bevel) else (if (selected) PanSiegeMineBorder else Color(0xFFC9A560))),
+        border = if (useSolidTile) null else BorderStroke(if (selected) 2.dp else 1.dp, if (WordSiegeWalnutIvory.enabled) (if (selected) WordSiegeWalnutIvory.selection else WordSiegeWalnutIvory.bevel) else (if (selected) PanSiegeMineBorder else Color(0xFFC9A560))),
         shadowElevation = if (WordSiegeWalnutIvory.enabled) (if (pressed) 0.dp else if (selected) 4.dp else 2.dp) else (if (pressed) 0.dp else if (selected) 3.dp else 1.5.dp),
     ) {
-        if (!WordSiegeWalnutIvory.enabled) {
+        if (useSolidTile) {
             SiegeSolidTile(letter.toString(), panSiegeLetterValue(letter.toString()),
                 if (selected) Color(0xFFFFDA71) else Color(0xFFFFF2CB), Color(0xFF293B35),
-                Modifier.fillMaxSize(), if (used) sh("Tahtada $letter", "On board $letter") else sh("Raftaki $letter", "Rack $letter"), used)
+                Modifier.fillMaxSize(), if (used) sh("Tahtada $letter", "On board $letter") else sh("Raftaki $letter", "Rack $letter"), used,neutralCollectionFace=!selected)
         } else Box((if (WordSiegeWalnutIvory.enabled) Modifier.background(WordSiegeWalnutIvory.tile) else Modifier).arenaTileFinish().siegeEnamel(used), contentAlignment = Alignment.Center) {
             Text(
                 letter.toString(),

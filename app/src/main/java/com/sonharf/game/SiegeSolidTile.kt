@@ -34,6 +34,21 @@ internal fun tileCollectionMaterial(id: String?): SiegeTileMaterial? = when(id) 
     "tile_lapis" -> SiegeTileMaterial.LAPIS
     else -> null
 }
+internal data class SiegeTilePalette(val face:Color,val ink:Color)
+
+/** Only neutral rack/pending stones adopt the collection's full material colour.
+ * Committed player/rival territory remains green/red, independent of ownership. */
+internal fun collectionTilePalette(material:SiegeTileMaterial,base:Color,ink:Color,neutral:Boolean):SiegeTilePalette {
+    if(!neutral) return SiegeTilePalette(base,ink)
+    return when(material) {
+        SiegeTileMaterial.WALNUT -> SiegeTilePalette(Color(0xFF75451F),Color(0xFFFFF4D9))
+        SiegeTileMaterial.PORCELAIN -> SiegeTilePalette(Color(0xFFF2EEE3),Color(0xFF332A23))
+        SiegeTileMaterial.LAPIS -> SiegeTilePalette(Color(0xFF20385D),Color(0xFFFFE9AD))
+        else -> SiegeTilePalette(base,ink)
+    }
+}
+internal fun hasIndependentSiegeMaterial():Boolean = tileCollectionMaterial(SonHarfCosmetics.tileSkinId)!=null
+
 internal fun selectedSiegeMaterial(board: WordSiegeBoardSkin?, itemId: String?): SiegeTileMaterial =
     tileCollectionMaterial(itemId) ?: tileMaterialForBoard(board)
 internal fun tileMaterialForBoard(skin:WordSiegeBoardSkin?):SiegeTileMaterial=when(skin) {
@@ -251,12 +266,13 @@ private object SiegeTileBitmaps {
 
 /** Cached sprites keep the bevel, material, glyph and territory colours intact while moving. */
 @Composable internal fun SiegeSolidTile(text: String, value: String, face: Color, ink: Color,
-    modifier: Modifier, description: String, used: Boolean = false,material:SiegeTileMaterial=selectedSiegeMaterial(WordSiegeBoardSkins.active, SonHarfCosmetics.tileSkinId)) {
+    modifier: Modifier, description: String, used: Boolean = false,material:SiegeTileMaterial=selectedSiegeMaterial(WordSiegeBoardSkins.active, SonHarfCosmetics.tileSkinId),neutralCollectionFace:Boolean=false) {
+    val style=collectionTilePalette(material,face,ink,neutralCollectionFace)
     val accessible = if (description.isBlank()) modifier else modifier.semantics { contentDescription = description }
     Canvas(accessible.drawWithCache {
         val side=size.minDimension
         val detail=if(side>=90f) 6 else 2
-        val texture=if(side>=2f && side<=320f) SiegeTileBitmaps.get(text,value,face.toArgb(),ink.toArgb(),detail,material,
+        val texture=if(side>=2f && side<=320f) SiegeTileBitmaps.get(text,value,style.face.toArgb(),style.ink.toArgb(),detail,material,
             if(side>=90f) 256 else 128) else null
         val target=RectF(0f,0f,size.width,size.height)
         val paint=Paint(Paint.FILTER_BITMAP_FLAG).apply{alpha=if(used)75 else 255}
@@ -269,7 +285,7 @@ private object SiegeTileBitmaps {
                     val token=canvas.save()
                     try {
                         if(used)canvas.saveLayerAlpha(0f,0f,size.width,size.height,75)
-                        canvas.drawPicture(SiegeTilePictures.get(text,value,face.toArgb(),ink.toArgb(),detail,material),target)
+                        canvas.drawPicture(SiegeTilePictures.get(text,value,style.face.toArgb(),style.ink.toArgb(),detail,material),target)
                     }finally{canvas.restoreToCount(token)}
                 }
             }

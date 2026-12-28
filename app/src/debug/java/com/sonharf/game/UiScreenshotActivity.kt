@@ -57,6 +57,10 @@ class UiScreenshotActivity : ComponentActivity() {
             WordSiegeBoardSkins.select(this, null)
             WordSiegeBoardCompanionPreference.setVisible(this, false)
         }
+        if(intent.getStringExtra("game_stage")=="tile-match") {
+            // Debug-only entitlement preview; never persists or modifies real ownership.
+            SonHarfCosmetics.tileSkinId=intent.getStringExtra("tile_review")?.takeIf { it in SiegeTileCollectionIds }
+        }
         TickerMotion.enabled = intent.getBooleanExtra("board_motion", false)
         MascotWelcomeTourGate.enabled = false
         if (intent.getStringExtra("review_stage") == "mascot-drag" && intent.getBooleanExtra("reset_mascot_position", false)) {
@@ -174,7 +178,7 @@ private fun WalnutIvoryScreenshotFixture() {
          StoreProductPreview(ShopItemDto(id,"tile_skin",tr,en,diamondPrice=1400),Modifier.fillMaxWidth().height(110.dp),expanded=true)
      }
   }
-  "premium-board" -> PremiumSiegeReview()
+  "premium-board", "tile-match" -> PremiumSiegeReview()
   "sculpted-board" -> SculptedSiegeReview()
   "fallback"->FallbackRuntimeFixture()
   "entry" -> EntryReview()

@@ -117,7 +117,7 @@ class PremierFinalDeviceTest {
         SystemClock.sleep(140)
     }
 
-    private fun launchStage(theme: String, stage: String, extra: String): Activity {
+    private fun launchStage(theme: String, stage: String, extra: String, tile: String?=null): Activity {
         // startActivitySync waits for main-loop idleness, potentially only after the
         // continuously animated 20-second fixture has completed. Observe creation instead.
         val monitor = instrumentation.addMonitor(UiScreenshotActivity::class.java.name, null, false)
@@ -126,6 +126,7 @@ class PremierFinalDeviceTest {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 putExtra(extra,stage)
                 putExtra("theme_review", theme)
+                tile?.let { putExtra("tile_review",it) }
             })
             requireNotNull(monitor.waitForActivityWithTimeout(8_000L)) { "Final fixture activity did not launch" }
         } finally { instrumentation.removeMonitor(monitor) }
@@ -350,6 +351,20 @@ class PremierFinalDeviceTest {
             await("Kayıtlı")
             capture("saved-word","Game-learning")
         } finally { close(learning) }
+    }
+
+    @Test fun purchasedTileCollectionsLookDistinctInActualMatch() {
+        for(theme in listOf("classic","black")) {
+            for(item in listOf("tile_walnut","tile_porcelain","tile_lapis")) {
+                val activity=launchStage(theme,"tile-match","game_stage",item)
+                try {
+                    await("Raftaki K",20_000L)
+                    assertEquals(item, SonHarfCosmetics.tileSkinId)
+                    capture("$theme-$item","Game-tile-match")
+                } finally { close(activity) }
+            }
+        }
+        instrumentation.runOnMainSync { SonHarfCosmetics.tileSkinId=null }
     }
 
     @Test fun workshopAiRealClockAndRepeatedTiles() {
