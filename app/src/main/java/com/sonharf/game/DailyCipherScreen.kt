@@ -27,14 +27,22 @@ import com.sonharf.game.data.getDailyCipherStatus
 import com.sonharf.game.data.submitDailyCipherGuess
 import kotlinx.coroutines.launch
 
-private val CipherBg = Color(0xFFF7F9FC)
-private val CipherPanel = Color.White
-private val CipherPanel2 = Color(0xFFF0F4F8)
-private val CipherCyan = Color(0xFF1769E0)
-private val CipherGold = Color(0xFFF3A81A)
-private val CipherGreen = Color(0xFF22B95F)
-private val CipherText = Color(0xFF182235)
-private val CipherMuted = Color(0xFF718096)
+private val CipherBg get() = LobbyPalette.Ground
+private val CipherPanel get() = LobbyPalette.Paper
+private val CipherPanel2 get() = SonHarfTheme.SurfaceSecondary
+private val CipherCyan get() = LobbyPalette.Accent
+private val CipherGold get() = if (SonHarfTheme.IsDark) Color(0xFFF2C14E) else Color(0xFF89600D)
+private val CipherGreen get() = if (SonHarfTheme.IsDark) Color(0xFF85D6A1) else Color(0xFF246B3B)
+private val CipherText get() = LobbyPalette.Ink
+private val CipherMuted get() = LobbyPalette.Muted
+// Fixed semantic clue surfaces have their own foreground, independent of the current menu theme.
+private val CipherExactTile = Color(0xFF246B3B)
+private val CipherMisplacedTile = Color(0xFFF2C14E)
+private fun cipherTileInk(color:Color):Color = when(color) {
+    CipherExactTile -> Color.White
+    CipherMisplacedTile -> Color(0xFF382608)
+    else -> CipherText
+}
 
 @Composable
 fun DailyCipherScreen(onBack: () -> Unit) {
@@ -105,7 +113,7 @@ fun DailyCipherScreen(onBack: () -> Unit) {
 
     Box(
         Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(Color.White, CipherBg, Color(0xFFF1F6FC)))
+            Brush.verticalGradient(listOf(CipherPanel2, CipherBg, CipherBg))
         )
     ) {
         Column(
@@ -225,8 +233,8 @@ private fun CipherHowToCard(compact: Boolean) {
             Modifier.fillMaxWidth().padding(if (compact) 7.dp else 12.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
-            CipherLegend("A", CipherGreen, sh("Doğru yer", "Exact"), compact)
-            CipherLegend("R", CipherGold, sh("Var, yeri farklı", "Wrong spot"), compact)
+            CipherLegend("A", CipherExactTile, sh("Doğru yer", "Exact"), compact)
+            CipherLegend("R", CipherMisplacedTile, sh("Var, yeri farklı", "Wrong spot"), compact)
             CipherLegend("K", CipherPanel2, sh("Yok", "Absent"), compact)
         }
     }
@@ -237,7 +245,7 @@ private fun CipherLegend(letter: String, color: Color, label: String, compact: B
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Surface(shape = RoundedCornerShape(8.dp), color = color) {
             Box(Modifier.size(if (compact) 28.dp else 34.dp), contentAlignment = Alignment.Center) {
-                Text(letter, color = CipherText, fontWeight = FontWeight.Black)
+                Text(letter, color = cipherTileInk(color), fontWeight = FontWeight.Black)
             }
         }
         Spacer(Modifier.height(if (compact) 2.dp else 4.dp))
@@ -251,8 +259,8 @@ private fun CipherGuessRow(word: String, feedback: String, compact: Boolean) {
         repeat(5) { index ->
             val marker = feedback.getOrNull(index)
             val color = when (marker) {
-                'G' -> CipherGreen
-                'Y' -> CipherGold
+                'G' -> CipherExactTile
+                'Y' -> CipherMisplacedTile
                 'X' -> CipherPanel2
                 else -> Color.Transparent
             }
@@ -268,7 +276,7 @@ private fun CipherGuessRow(word: String, feedback: String, compact: Boolean) {
                 border = BorderStroke(1.dp, if (marker == null) CipherMuted.copy(alpha = .35f) else color),
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text(word.getOrNull(index)?.toString().orEmpty(), color = CipherText, fontSize = if (compact) 18.sp else 22.sp, fontWeight = FontWeight.Black)
+                    Text(word.getOrNull(index)?.toString().orEmpty(), color = cipherTileInk(color), fontSize = if (compact) 18.sp else 22.sp, fontWeight = FontWeight.Black)
                 }
             }
         }

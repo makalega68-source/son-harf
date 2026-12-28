@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 import time
+import statistics
 from pathlib import Path
 from verify_son_harf import adb
 from verify_circuit import rgb_rows
@@ -39,9 +40,18 @@ def capture(theme,stage_kind,stage):
     assert len(colors)>50,(theme,stage,"blank or incomplete color frame")
     assert f"theme={theme} dark={'true' if theme in ('black','petrol','aurora','neon') else 'false'}" in log,log
     assert "FATAL EXCEPTION" not in log,log
+    # The outer gutter must use the selected palette, not a fixed white debug/host root.
+    # This specifically catches white text on a white background in dark event/journal screens.
+    gutter=None
+    if stage in ("learning","special-day"):
+        samples=[rows[y][x*bpp:x*bpp+3] for x in (5,10,w-6,w-11)
+                 for y in range(h//5,h*4//5,17)]
+        gutter=statistics.median(.2126*r+.7152*g+.0722*b for r,g,b in samples)
+        dark=theme in ("black","petrol","aurora","neon")
+        assert (gutter<100 if dark else gutter>160),(theme,stage,"wrong root surface",gutter)
     print("Rendered",theme,stage,w,h,flush=True)
     return {"theme":theme,"screen":stage,"stage_kind":stage_kind,"width":w,"height":h,"distinct_sample_colors":len(colors),
-            "sha256":hashlib.sha256(png).hexdigest()}
+            "gutter_luma":gutter,"sha256":hashlib.sha256(png).hexdigest()}
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)

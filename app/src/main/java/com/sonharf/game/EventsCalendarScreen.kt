@@ -3,6 +3,7 @@ package com.sonharf.game
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.*
@@ -68,7 +69,7 @@ internal fun EventsCalendarScreen(onBack: () -> Unit, onAtelier: () -> Unit, onT
     }
     val server = tournament?.serverTime?.let(::tournamentTimeMillis) ?: 0L
     val now = if (server > 0L) server + (elapsed - loadedAt).coerceAtLeast(0L) else 0L
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(Modifier.fillMaxSize().background(LobbyPalette.Ground), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { MainScreenHeader(sh("Etkinlikler", "Events"), sh("Türkiye saati", "Istanbul time"), onBack = onBack) }
         if(GameAvailability.dailyPuzzles) item {
             ActivityTile(sh("Kelime Defterim","My Word Journal")) {

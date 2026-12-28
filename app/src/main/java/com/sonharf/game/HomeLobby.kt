@@ -37,13 +37,24 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Lobby colours: deep petrol board behind the logo; the action tiles reuse its green and red. */
+/** Brand stage stays high-contrast; every owned theme has its own material tint. */
+internal data class LobbyStageColors(val sky:Color,val grid:Color,val band:Color,val nav:Color,val chip:Color)
+internal fun lobbyStageColors(id:String?, petrol:Boolean):LobbyStageColors = when {
+    id in BlackGameThemeIds -> LobbyStageColors(Color(0xFF343B43),Color(0xFF636D79),Color(0xFF1C222A),Color(0xFF101419),Color(0xFF3D4854))
+    id==WALNUT_IVORY_THEME_ID -> LobbyStageColors(Color(0xFF68482F),Color(0xFFC8A879),Color(0xFF4A3020),Color(0xFF302016),Color(0xFF714A2E))
+    id=="theme_neon" -> LobbyStageColors(Color(0xFF3F305B),Color(0xFF79639D),Color(0xFF29203D),Color(0xFF171226),Color(0xFF594376))
+    id=="theme_aurora" -> LobbyStageColors(Color(0xFF234659),Color(0xFF56868C),Color(0xFF183447),Color(0xFF101D2A),Color(0xFF365D68))
+    id=="theme_monster_blue" -> LobbyStageColors(Color(0xFF325F84),Color(0xFF8DAFC8),Color(0xFF1C415E),Color(0xFF132D43),Color(0xFF365E80))
+    petrol -> LobbyStageColors(Color(0xFF14596A),Color(0xFF2A7486),Color(0xFF0D3C48),Color(0xFF0B323C),Color(0xFF1F7489))
+    else -> LobbyStageColors(Color(0xFF45576C),Color(0xFF8196AA),Color(0xFF2A3848),Color(0xFF1D2936),Color(0xFF415972))
+}
 internal object LobbyBrand {
-    val Sky = Color(0xFF14596A)
-    val Grid = Color(0xFF2A7486)
-    val Band = Color(0xFF0D3C48)
-    val NavBar = Color(0xFF0B323C)
-    val Chip = Color(0xFF1F7489)
+    private val stage get()=lobbyStageColors(SonHarfCosmetics.activeThemeId,SonHarfCosmetics.petrolMenus)
+    val Sky get() = stage.sky
+    val Grid get() = stage.grid
+    val Band get() = stage.band
+    val NavBar get() = stage.nav
+    val Chip get() = stage.chip
     val Play = Color(0xFF2E8B45)      // the logo's green tiles
     val PlayEdge = Color(0xFF1D5E2D)
     val Games = Color(0xFFC9372C)     // the logo's red tiles

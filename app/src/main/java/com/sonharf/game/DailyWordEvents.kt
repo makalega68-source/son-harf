@@ -1,6 +1,7 @@
 package com.sonharf.game
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -91,7 +92,7 @@ internal fun DailyWordEventScreen(event:DailyWordEvent,user:String,archiveDay:St
     }
     val answer=picked.joinToString("") { letters[it].toString() }
     val revealed=event==DailyWordEvent.MEMORY && countdown>0
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
+    Column(Modifier.fillMaxSize().background(LobbyPalette.Ground).verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
         MainScreenHeader(special?.event?.title(english) ?: dailyEventTitle(event),if(special!=null) sh("Özel gün · Ücretsiz alıştırma","Special day · Free practice") else archiveDay?.let { sh("$it · Alıştırma","$it · Practice") } ?: sh("Günün 5 bulmacası","Today's 5 puzzles"),onBack=onExit)
         if(word==null) {
             LobbyCard(Modifier.fillMaxWidth()) {

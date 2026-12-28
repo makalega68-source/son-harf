@@ -1,6 +1,7 @@
 package com.sonharf.game
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,7 +31,7 @@ import androidx.compose.ui.unit.sp
     val next=due.firstOrNull { it.word !in learned }
     var suggestionRevealed by remember(browse){mutableStateOf(false)}
     BackHandler(onBack=onBack)
-    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+    LazyColumn(Modifier.fillMaxSize().background(LobbyPalette.Ground),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item { MainScreenHeader(sh("Kelime Defterim","My Word Journal"),sh("Öğren · Hatırla · Geliş","Learn · Recall · Improve"),onBack=onBack) }
         item {
             ActivityTile(sh("Öğrenme durumun","Your learning progress")) {
