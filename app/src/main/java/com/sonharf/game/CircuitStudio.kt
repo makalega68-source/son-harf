@@ -71,7 +71,7 @@ internal fun CircuitStudio(
         } }) {
         if (!foreground) return@Box
         if (asset == "obi") OriginalObi(emotion, event, Modifier.fillMaxSize())
-        else if (lowRam || lite) CircuitCompatibleStage(asset, castles)
+        else if (lowRam || lite) CircuitCompatibleStage(asset, castles, event, lite)
         else CircuitLiveModel(asset, emotion, event, castles, aspect.coerceAtLeast(.2f))
     }
 }
@@ -187,7 +187,22 @@ private class CircuitCastleRig(engine: Engine, asset: FilamentAsset) {
     }
 }
 
-@Composable private fun CircuitCompatibleStage(asset: String, castles: List<CircuitCastle>) {
+@Composable private fun CircuitCompatibleStage(asset: String, castles: List<CircuitCastle>, event: Long, reduceMotion: Boolean) {
+    // Low-end renderer also reacts exactly once to a confirmed press event.
+    // A resumed frame or theme recomposition cannot replay an old strike.
+    val cycle = remember { androidx.compose.animation.core.Animatable(0f) }
+    var consumed by remember { mutableLongStateOf(event) }
+    LaunchedEffect(asset,event,reduceMotion) {
+        if (asset != "press" || event <= 0L || event == consumed || reduceMotion) {
+            consumed=event
+            cycle.snapTo(0f)
+        } else {
+            consumed=event
+            cycle.snapTo(0f)
+            cycle.animateTo(1f,androidx.compose.animation.core.tween(180))
+            cycle.animateTo(0f,androidx.compose.animation.core.tween(420))
+        }
+    }
     androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
@@ -224,24 +239,69 @@ private class CircuitCastleRig(engine: Engine, asset: FilamentAsset) {
             block(x-40f,145f,80f,4f,shadow,shadow)
             if(level>0) block(x-40f,145f,.8f*level,4f,color,color)
         } else {
-            block(61f,128f,238f,18f,steel,shadow)
-            block(75f,118f,210f,10f,CircuitGold,brass)
-            for (x in listOf(79f,264f)) {
-                block(x,37f,17f,88f,ivory,brass)
-                block(x-3f,98f,23f,21f,steel,shadow)
+            val strike=cycle.value.coerceIn(0f,1f)
+            val travel=11f*strike
+            val woodLight=Color(0xFFAE7845)
+            val woodDark=Color(0xFF42271B)
+            val brassLight=Color(0xFFFFDCA0)
+            val frameLight=Color(0xFF7498A9)
+            fun polygon(color:Color,vararg pairs:Pair<Float,Float>) {
+                val path=androidx.compose.ui.graphics.Path()
+                pairs.forEachIndexed { i,(x,y)->val p=point(x,y);if(i==0)path.moveTo(p.x,p.y)else path.lineTo(p.x,p.y) }
+                path.close();drawPath(path,color)
             }
-            block(61f,19f,238f,33f,steel,shadow,6f)
-            block(66f,22f,228f,4f,CircuitBlue,Color(0xFF317878))
-            for(x in listOf(78f,282f)) drawCircle(CircuitGold,4f*u,point(x,37f))
-            for(x in listOf(122f,225f)) block(x,52f,13f,23f,ivory,brass)
-            block(103f,70f,154f,15f,CircuitGold,brass)
-            block(110f,85f,140f,4f,CircuitBlue,steel)
+            fun rivet(x:Float,y:Float,r:Float=3f) {
+                drawCircle(shadow,r*u,point(x+.5f,y+1f))
+                drawCircle(brassLight,(r-.5f)*u,point(x,y))
+                drawCircle(brass,(r*.46f)*u,point(x+.35f,y+.35f))
+                drawLine(ivory,point(x-r*.36f,y-r*.37f),point(x,y-r*.56f),.6f*u)
+            }
+            // Perspective base slab and contact shadow, then the warm oak feed bed.
+            drawOval(Brush.radialGradient(listOf(Color.Black.copy(.48f),Color.Transparent),point(180f,145f),136f*u),
+                point(48f,130f),Size(264f*u,26f*u))
+            polygon(Color(0xFF273A43),61f to 127f,78f to 116f,314f to 116f,299f to 127f)
+            polygon(shadow,299f to 127f,314f to 116f,314f to 135f,299f to 146f)
+            block(61f,127f,238f,19f,frameLight,shadow,4f)
+            block(67f,130f,226f,3f,steel,shadow,1f)
+            polygon(woodLight,75f to 116f,89f to 107f,300f to 107f,285f to 116f)
+            block(75f,116f,210f,10f,woodLight,woodDark)
+            for (i in 0..3) drawLine(woodDark.copy(.27f),point(78f,118f+i*1.7f),point(282f,118.4f+i*1.7f),.5f*u)
+            for (x in listOf(79f,264f)) {
+                block(x,37f,17f,88f,brassLight,brass)
+                block(x+2f,39f,4f,78f,ivory,woodLight,1.2f)
+                block(x-3f,98f,23f,21f,steel,shadow)
+                block(x-1f,100f,19f,3f,frameLight,steel,1f)
+                rivet(x+8f,111f,3f)
+            }
+            // Upper casting with separate bevels, inset control panel, and drive fasteners.
+            polygon(Color(0xFF9DB9C2),61f to 19f,77f to 11f,312f to 11f,299f to 19f)
+            polygon(shadow,299f to 19f,312f to 11f,312f to 43f,299f to 52f)
+            block(61f,19f,238f,33f,frameLight,shadow,5f)
+            block(67f,22f,226f,3f,CircuitBlue,Color(0xFF317878),1.2f)
+            block(108f,29f,144f,16f,shadow,Color(0xFF263D49),4f)
+            for(x in listOf(78f,282f)) rivet(x,37f,4f)
+            for(i in 0..6) {
+                val glow=if(strike>.2f)CircuitGold else if(i%2==0)CircuitBlue else brassLight
+                drawCircle(glow.copy(.22f),4.3f*u,point(138f+i*14f,37f))
+                drawCircle(glow,2.5f*u,point(138f+i*14f,37f))
+            }
+            // A single confirmed word compresses the piston and platen on this lightweight rig.
+            for(x in listOf(122f,225f)) {
+                block(x-3f,52f,19f,13f,steel,shadow,2f)
+                block(x,62f,13f,13f+travel,ivory,brass)
+                block(x+2f,64f,3f,7f+travel,Color.White,brassLight,1f)
+            }
+            val y=70f+travel
+            polygon(brassLight,103f to y,112f to y-5f,266f to y-5f,257f to y)
+            block(103f,y,154f,15f,brassLight,brass,3f)
+            block(107f,y+2f,146f,2.2f,ivory,brassLight,1f)
+            block(110f,y+15f,140f,4f,CircuitBlue,steel,1.2f)
             for(i in 0..6) {
                 val x=103f+i*22f
-                block(x,97f,20f,21f,ivory,Color(0xFFCBAC74))
-                block(x+4f,101f,12f,3f,Color.White,ivory)
+                block(x,97f+strike*.8f,20f,21f-strike*.8f,ivory,Color(0xFFB68A50),2.5f)
+                block(x+3f,99f,14f,2f,Color.White,ivory,1f)
+                drawLine(brass.copy(.52f),point(x+3f,115f),point(x+17f,115f),1.1f*u)
             }
-            for(i in 0..6) drawCircle(if(i%2==0)CircuitBlue else CircuitGold,2.5f*u,point(138f+i*14f,38f))
         }
     }
 }

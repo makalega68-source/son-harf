@@ -95,6 +95,38 @@ class PremierFinalDeviceTest {
         finally { bitmap.recycle() }
     }
 
+    // A matched accessibility node can precede the first fully opaque Android
+    // frame. Capture actual settled materials, not a pale entrance transition.
+    private fun captureSettledTileMatch(name:String) {
+        val deadline=SystemClock.elapsedRealtime()+12_000L
+        SystemClock.sleep(900L)
+        var spread=0
+        while(SystemClock.elapsedRealtime()<deadline) {
+            val bitmap=automation.takeScreenshot() ?: continue
+            try {
+                val sample=Bitmap.createScaledBitmap(bitmap,80,160,false)
+                val values=IntArray(80*144)
+                try {
+                    sample.getPixels(values,0,80,0,8,80,144)
+                    for(i in values.indices) {
+                        val pixel=values[i]
+                        values[i]=(54*android.graphics.Color.red(pixel)+183*android.graphics.Color.green(pixel)+19*android.graphics.Color.blue(pixel))/256
+                    }
+                    values.sort()
+                    spread=values[values.size*99/100]-values[values.size/100]
+                } finally { if(sample!==bitmap)sample.recycle() }
+                if(spread>=105) {
+                    File(evidence,"Game-tile-match-$name-Android.png").outputStream().use {
+                        assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))
+                    }
+                    return
+                }
+            } finally { bitmap.recycle() }
+            SystemClock.sleep(300L)
+        }
+        fail("Tile match frame never reached visible contrast: $name, spread=$spread")
+    }
+
     private fun launch(theme: String, ai: Boolean): Activity {
         PremierFinalFixtureTiming.reset()
         return launchStage(theme, if(ai) "simultaneous-final-ai" else "simultaneous-final", "review_stage")
@@ -360,7 +392,7 @@ class PremierFinalDeviceTest {
                 try {
                     await("Raftaki K",20_000L)
                     assertEquals(item, SonHarfCosmetics.tileSkinId)
-                    capture("$theme-$item","Game-tile-match")
+                    captureSettledTileMatch("$theme-$item")
                 } finally { close(activity) }
             }
         }

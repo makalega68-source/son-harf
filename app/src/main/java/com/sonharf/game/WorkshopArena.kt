@@ -134,7 +134,7 @@ internal fun workshopPaceShare(mine: Int, rival: Int?): Float {
                 }
                 if (!tiny) {
                     ForgeStage(accepted, event, run.count, light, Modifier.fillMaxWidth()
-                        .height((space * (if (compact) .216f else .32f)).coerceIn(94.dp,270.dp)))
+                        .height((space * (if (compact) .216f else .37f)).coerceIn(94.dp,305.dp)))
                 }
                 Text(when {
                     notice.isNotBlank() -> notice
