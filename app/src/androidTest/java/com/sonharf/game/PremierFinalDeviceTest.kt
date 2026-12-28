@@ -209,6 +209,66 @@ class PremierFinalDeviceTest {
         } finally { close(activity) }
     }
 
+    @Test fun memberProfileShowsClubPrestigeNotIndividualThrone() {
+        val activity=launchStage("walnut","club-prestige","game_stage")
+        try {
+            await("[KK] Kuzey Kalesi")
+            await("Kulübün tahtı savunuyor")
+            capture("club-prestige","Game-profile")
+        } finally { close(activity) }
+    }
+    @Test fun clubWarMapShowsAuthoritativeFixtureOwnershipTransfer() {
+        val activity=launchStage("black","club-war-map","game_stage")
+        try {
+            await("HAFTALIK SAVAŞ HARİTASI")
+            await("Kuzey Kalesi",timeoutMs=8000)
+            capture("club-map-transfer","Game-club-throne")
+        } finally { close(activity) }
+    }
+
+    @Test fun independentTileCollectionsRenderOnDarkAndLightThemes() {
+        for(theme in listOf("classic","black")) {
+            val activity=launchStage(theme,"tile-collections","game_stage")
+            try {
+                await("Usta Ceviz")
+                await("Saray Porseleni")
+                await("Lacivert Mücevher")
+                SystemClock.sleep(600L)
+                capture("tile-collections-$theme","Game-store")
+            } finally { close(activity) }
+        }
+    }
+
+    @Test fun boardSelectionIsAccountScopedAndPreservesOwnedChoice() {
+        val isolated = object : android.content.ContextWrapper(context) {
+            override fun getSharedPreferences(name:String,mode:Int):android.content.SharedPreferences =
+                super.getSharedPreferences("qa_board_account_" + name,mode)
+        }
+        val prefs = isolated.getSharedPreferences("word_siege_board_skin",android.content.Context.MODE_PRIVATE)
+        prefs.edit().clear().putString("selected","board_frost_citadel").commit()
+        instrumentation.runOnMainSync {
+            try {
+                WordSiegeBoardSkins.unbindAccount()
+                WordSiegeBoardSkins.bindAccount(isolated,"account-A",null)
+                assertNull(WordSiegeBoardSkins.selectedId)
+                WordSiegeBoardSkins.reconcileOwned(isolated,"account-A",setOf("board_frost_citadel"))
+                assertEquals("board_frost_citadel",WordSiegeBoardSkins.selectedId)
+                WordSiegeBoardSkins.bindAccount(isolated,"account-B","account-A")
+                WordSiegeBoardSkins.reconcileOwned(isolated,"account-B",emptySet())
+                assertNull(WordSiegeBoardSkins.selectedId)
+                WordSiegeBoardSkins.select(isolated,"board_obsidian")
+                assertNull(WordSiegeBoardSkins.selectedId)
+                WordSiegeBoardSkins.bindAccount(isolated,"account-A","account-B")
+                assertEquals("board_frost_citadel",WordSiegeBoardSkins.selectedId)
+                WordSiegeBoardSkins.reconcileOwned(isolated,"account-A",setOf("board_frost_citadel"))
+                assertEquals("board_frost_citadel",WordSiegeBoardSkins.selectedId)
+            } finally {
+                WordSiegeBoardSkins.unbindAccount()
+                prefs.edit().clear().commit()
+            }
+        }
+    }
+
     @Test fun specialDayAndWordJournalUseProductionScreens() {
         val special=launchStage("classic","special-day","game_stage")
         try {

@@ -5,6 +5,11 @@ on:
     paths:
       - 'app/src/main/java/com/sonharf/game/PremierWordDuelScreen.kt'
       - 'app/src/main/java/com/sonharf/game/MainSettingsVipScreen.kt'
+      - 'app/src/main/java/com/sonharf/game/SiegeSolidTile.kt'
+      - 'app/src/main/java/com/sonharf/game/WordSiegeBoardSkin.kt'
+      - 'app/src/main/java/com/sonharf/game/StoreProductPreview.kt'
+      - 'app/src/main/java/com/sonharf/game/AccountCaches.kt'
+      - 'app/src/main/java/com/sonharf/game/MainPlayerProfileScreen.kt'
       - 'app/src/main/java/com/sonharf/game/ThroneExperience.kt'
       - 'app/src/main/java/com/sonharf/game/ThronePremium.kt'
       - 'app/src/main/java/com/sonharf/game/data/CompetitionCircuit.kt'
@@ -20,7 +25,8 @@ permissions:
   contents: read
 concurrency:
   group: stabilization-device-${{ github.ref }}
-  cancel-in-progress: true
+  # Preserve an in-flight real-device acceptance run; only the newest waiting run is needed.
+  cancel-in-progress: false
 jobs:
   device:
     runs-on: ubuntu-latest
@@ -61,7 +67,7 @@ jobs:
             adb shell settings put global hide_error_dialogs 1 || true
             adb shell settings put global animator_duration_scale 0
             adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            python3 scripts/verify_audio_settings.py; audio_status=$?; adb shell am instrument -w -r -e class com.sonharf.game.PremierFinalDeviceTest com.sonharf.game.test/androidx.test.runner.AndroidJUnitRunner | tee final-instrumentation.txt; grep -Eq '^OK \(([4-9]|[1-9][0-9]+) tests\)' final-instrumentation.txt; final_status=$?; adb exec-out run-as com.sonharf.game tar -C files -cf - qa-evidence | tar -xf -; test "$audio_status" = 0 && test "$final_status" = 0
+            python3 scripts/verify_audio_settings.py; audio_status=$?; adb shell am instrument -w -r -e class com.sonharf.game.PremierFinalDeviceTest com.sonharf.game.test/androidx.test.runner.AndroidJUnitRunner | tee final-instrumentation.txt; grep -Eq '^OK \(([8-9]|[1-9][0-9]+) tests\)' final-instrumentation.txt; final_status=$?; adb exec-out run-as com.sonharf.game tar -C files -cf - qa-evidence | tar -xf -; test "$audio_status" = 0 && test "$final_status" = 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:

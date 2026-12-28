@@ -151,6 +151,27 @@ private fun WalnutIvoryScreenshotFixture() {
          StoreProductPreview(ShopItemDto(id,"board_skin",tr,en,diamondPrice=0),Modifier.fillMaxWidth().height(144.dp),expanded=true)
      }
   }
+  "club-prestige" -> Column(Modifier.fillMaxSize().background(SonHarfTheme.Background).statusBarsPadding().navigationBarsPadding().padding(12.dp)) {
+      ClubProfilePrestigeCard(MyClubDto("club-fixture","Kuzey Kalesi","KK",memberCount=10),ClubEmblem("club-fixture","castle","forest"),ClubThroneState("w","w","end","now","club-fixture",ClubThroneOwner("club-fixture","Kuzey Kalesi"),"crowned")){}
+  }
+  "club-war-map" -> {
+      var current by remember { mutableStateOf(CircuitWarMap("2026-09-28","2026-10-04T21:00:00Z",List(9){CircuitRegion(it)})) }
+      var selected by remember { mutableIntStateOf(4) }
+      LaunchedEffect(Unit) {
+          delay(1600)
+          current=current.copy(regions=current.regions.map { if(it.region==4)CircuitRegion(4,"club-fixture","Kuzey Kalesi","castle","forest")else it })
+      }
+      Column(Modifier.fillMaxSize().background(SonHarfTheme.Background).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(12.dp)) {
+          CircuitWarMapCard(current,selected){selected=it}
+      }
+  }
+  "tile-collections" -> Column(Modifier.fillMaxSize().background(SonHarfTheme.Background).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+     Text("3B harf taşı koleksiyonları",color=SonHarfTheme.TextPrimary,fontWeight=FontWeight.Black,fontSize=20.sp)
+     listOf(Triple("tile_walnut","Usta Ceviz","Crafted Walnut"),Triple("tile_porcelain","Saray Porseleni","Palace Porcelain"),Triple("tile_lapis","Lacivert Mücevher","Lapis Jewel")).forEach { (id,tr,en)->
+         Text(tr,color=SonHarfTheme.TextPrimary,fontWeight=FontWeight.Bold)
+         StoreProductPreview(ShopItemDto(id,"tile_skin",tr,en,diamondPrice=1400),Modifier.fillMaxWidth().height(110.dp),expanded=true)
+     }
+  }
   "premium-board" -> PremiumSiegeReview()
   "sculpted-board" -> SculptedSiegeReview()
   "fallback"->FallbackRuntimeFixture()

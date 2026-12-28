@@ -579,24 +579,86 @@ internal fun circuitUpper(value:String,language:String)=value.uppercase(if(langu
     }
 }
 
-@Composable private fun CircuitWarMapCard(map:CircuitWarMap?,selected:Int,onSelect:(Int)->Unit) {
+/** Only animate a real ownership transfer from two complete snapshots of the same week. */
+internal fun changedWarRegions(before: CircuitWarMap?, after: CircuitWarMap?): Set<Int> {
+    if (before == null || after == null || before.week != after.week) return emptySet()
+    val prior = before.regions.associateBy { it.region }
+    return after.regions.filter { current ->
+        current.region in 0..8 && prior.containsKey(current.region) &&
+            prior[current.region]?.owner != current.owner
+    }.map { it.region }.toSet()
+}
+
+private fun warRegionName(region: Int): String = when(region) {
+    0 -> sh("Kuzey Geçidi","North Pass")
+    1 -> sh("Kar Hisarı","Snow Keep")
+    2 -> sh("Şafak Burcu","Dawn Bastion")
+    3 -> sh("Yeşil Vadi","Green Valley")
+    4 -> sh("Taht Kalesi","Throne Citadel")
+    5 -> sh("Gümüş Liman","Silver Harbor")
+    6 -> sh("Ceviz Ormanı","Walnut Forest")
+    7 -> sh("Güneş Ovası","Sun Plain")
+    8 -> sh("Gece Burnu","Night Cape")
+    else -> sh("Bölge","Region")
+}
+
+@Composable internal fun CircuitWarMapCard(map:CircuitWarMap?,selected:Int,onSelect:(Int)->Unit) {
+    var previous by remember { mutableStateOf<CircuitWarMap?>(null) }
+    var changed by remember { mutableStateOf<Set<Int>>(emptySet()) }
+    val pulse=remember { Animatable(0f) }
+    LaunchedEffect(map) {
+        changed=changedWarRegions(previous,map)
+        previous=map ?: previous
+        if(changed.isNotEmpty()) {
+            pulse.snapTo(1f)
+            pulse.animateTo(0f,tween(1000))
+            changed=emptySet()
+        } else pulse.snapTo(0f)
+    }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CircuitSurface).padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
         Text(sh("HAFTALIK SAVAŞ HARİTASI","WEEKLY WAR MAP"),color=CircuitHeading,fontWeight=FontWeight.Black,fontSize=14.sp)
-        Text(sh("Savaşta kazanmak istediğin bölgeyi seç.","Choose the region you want to win."),color=CircuitMuted,fontSize=12.sp)
+        val selectedParcel=map?.regions?.firstOrNull { it.region==selected }
+        if(map==null) Text(sh("Harita yükleniyor…","Loading map…"),color=CircuitMuted,fontSize=12.sp)
+        else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+            Text(warRegionName(selected),color=CircuitHeading,fontWeight=FontWeight.Bold,fontSize=13.sp,modifier=Modifier.weight(1f))
+            Text(selectedParcel?.name?.ifBlank{sh("Tarafsız","Neutral")}?:sh("Tarafsız","Neutral"),
+                color=CircuitMuted,fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f),textAlign=TextAlign.End)
+        }
         for(row in 0..2)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             for(col in 0..2) {
                 val index=row*3+col
                 val parcel=map?.regions?.firstOrNull{it.region==index}
-                Column(Modifier.weight(1f).aspectRatio(1.2f).clip(RoundedCornerShape(12.dp)).background(CircuitRaised)
-                    .border(if(selected==index)2.dp else 1.dp,if(selected==index)CircuitGold else Color(0xFF356173),RoundedCornerShape(12.dp))
-                    .clickable{onSelect(index)}.padding(7.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-                    if(parcel?.owner!=null) ClubEmblemBadge(parcel.symbol,parcel.tone,26.dp)
-                    else Icon(Icons.Rounded.Castle,null,tint=if(selected==index)CircuitHeading else CircuitPlayer,modifier=Modifier.size(22.dp))
-                    Text(parcel?.name?.ifBlank{sh("Tarafsız","Neutral")}?:"…",color=CircuitText,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
-                    Text("${index+1}",color=CircuitHeading,fontSize=10.sp)
+                val owner=parcel?.name?.ifBlank{sh("Tarafsız","Neutral")} ?: if(map==null)"…" else sh("Tarafsız","Neutral")
+                val shape=RoundedCornerShape(12.dp)
+                val flash=if(index in changed)pulse.value else 0f
+                val selectedColor=if(selected==index)CircuitGold else CircuitRaised
+                Box(Modifier.weight(1f).aspectRatio(1.06f).clip(shape).background(CircuitRaised)
+                    .border(if(selected==index || flash>0f)2.dp else 1.dp,if(flash>0f)CircuitGold.copy(.45f+.55f*flash)else selectedColor,shape)
+                    .clickable{onSelect(index)}
+                    .semantics { contentDescription=warRegionName(index)+", "+owner },
+                    contentAlignment=Alignment.Center) {
+                    // Terrain lines are static; only a server-confirmed transfer drives the flash.
+                    Canvas(Modifier.matchParentSize()) {
+                        val tint=if(index==4)CircuitGold else if(index<3)CircuitPlayer else CircuitBlue
+                        drawRect(Brush.verticalGradient(listOf(tint.copy(alpha=.16f),Color.Transparent)))
+                        for(i in 0..2) {
+                            val y=size.height*(.73f+i*.10f)
+                            drawLine(tint.copy(alpha=.15f),Offset(0f,y),Offset(size.width,y-size.height*.12f),1.dp.toPx())
+                        }
+                        if(flash>0f)drawRect(CircuitGold.copy(alpha=flash*.20f))
+                    }
+                    Column(Modifier.padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                        Box(Modifier.graphicsLayer { scaleX=1f+.12f*flash;scaleY=scaleX }) {
+                            if(parcel?.owner!=null) ClubEmblemBadge(parcel.symbol,parcel.tone,30.dp)
+                            else Icon(Icons.Rounded.Castle,null,tint=if(selected==index)CircuitHeading else CircuitPlayer,modifier=Modifier.size(28.dp))
+                        }
+                        Text(warRegionName(index),color=CircuitHeading,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.Bold)
+                        Text(owner,color=CircuitText,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    }
                 }
             }
         }
+        if(changed.isNotEmpty()) Text(sh("Bölge sancağı değişti!","A territory changed hands!"),color=CircuitGold,fontWeight=FontWeight.Bold,fontSize=11.sp)
         map?.standings?.take(3)?.forEachIndexed{i,c->
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 ClubEmblemBadge(c.symbol,c.tone,24.dp)
