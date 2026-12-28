@@ -121,7 +121,7 @@ internal fun DailyWordEventScreen(event:DailyWordEvent,user:String,archiveDay:St
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         row.forEach { i ->
                             OutlinedButton(onClick={picked=if(event==DailyWordEvent.MISSING)listOf(i) else picked+i},enabled=i !in picked && feedback==null,
-                                modifier=Modifier.weight(1f).heightIn(min=56.dp),contentPadding=PaddingValues(4.dp)) { Text(letters[i].toString(),fontSize=23.sp,fontWeight=FontWeight.Bold) }
+                                modifier=Modifier.weight(1f).heightIn(min=56.dp),contentPadding=PaddingValues(4.dp)) { Text(letters[i].toString(),color=if(i in picked || feedback!=null)LobbyPalette.Muted else LobbyPalette.Ink,fontSize=23.sp,fontWeight=FontWeight.Bold) }
                         }
                         repeat(4-row.size){Spacer(Modifier.weight(1f))}
                     }
@@ -140,7 +140,7 @@ internal fun DailyWordEventScreen(event:DailyWordEvent,user:String,archiveDay:St
                         },enabled=answer.length==(if(event==DailyWordEvent.MISSING)1 else word.word.length),modifier=Modifier.weight(1f)) { Text(sh("Kontrol et","Check")) }
                     }
                 } else {
-                    Text(if(feedback==true)sh("Doğru! +20 puan","Correct! +20 points") else sh("Doğru kelime: ${word.word}","The word was: ${word.word}"),color=if(feedback==true)LobbyPalette.Accent else Hf.Red,fontSize=18.sp)
+                    Text(if(feedback==true)sh("Doğru! +20 puan","Correct! +20 points") else sh("Doğru kelime: ${word.word}","The word was: ${word.word}"),color=if(feedback==true)LobbyPalette.SuccessText else LobbyPalette.ErrorText,fontSize=18.sp)
                     Text(word.clue,color=LobbyPalette.Muted)
                     OutlinedButton(onClick={ if(journal.add(word.word,word.clue)) saved=journal.entries().map { it.word }.toSet() },enabled=word.word !in saved && saved.size<LEARNING_LIMIT,modifier=Modifier.fillMaxWidth()) { Text(if(word.word in saved)sh("Defterde kayıtlı","Saved in journal") else if(saved.size>=LEARNING_LIMIT)sh("Defter dolu","Journal full")else sh("Kelime defterine ekle","Save to word journal")) }
                     Button(onClick={round=answers.length},modifier=Modifier.fillMaxWidth()) { Text(if(round==4)sh("Sonucu gör","See result")else sh("Sonraki","Next")) }

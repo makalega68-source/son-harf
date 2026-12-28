@@ -46,13 +46,13 @@ import androidx.compose.ui.unit.sp
             ActivityTile(sh("Yeni kelime keşfet","Discover a word")) {
                 Text(suggestion.word,color=LobbyPalette.Ink,fontSize=27.sp,fontWeight=FontWeight.Black)
                 if(suggestionRevealed) Text(suggestion.clue,color=LobbyPalette.Ink)
-                else TextButton(onClick={suggestionRevealed=true}) { Text(sh("Anlamını göster","Reveal meaning")) }
+                else TextButton(onClick={suggestionRevealed=true}) { Text(sh("Anlamını göster","Reveal meaning"),color=LobbyPalette.Accent) }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     val saved=entries.any { it.word==suggestion.word }
                     Button(onClick={if(journal.add(suggestion.word,suggestion.clue))entries=journal.entries()},enabled=!saved && entries.size<LEARNING_LIMIT,modifier=Modifier.weight(1f)) {
                         Text(if(saved)sh("Kayıtlı","Saved")else if(entries.size>=LEARNING_LIMIT)sh("Defter dolu","Journal full")else sh("Deftere ekle","Save"))
                     }
-                    OutlinedButton(onClick={browse=(browse+1)%words.size},modifier=Modifier.weight(1f)){Text(sh("Başka kelime","Next word"))}
+                    OutlinedButton(onClick={browse=(browse+1)%words.size},modifier=Modifier.weight(1f)){Text(sh("Başka kelime","Next word"),color=LobbyPalette.Accent)}
                 }
             }
         }
@@ -60,7 +60,7 @@ import androidx.compose.ui.unit.sp
             ActivityTile(sh("Hatırlama alıştırması","Recall practice")) {
                 if(next==null) {
                     Text(if(due.isEmpty())sh("Şu anda tekrar bekleyen kelime yok.","No words are due right now.")else sh("Bu turun alıştırması bitti.","This review round is complete."),color=LobbyPalette.Muted)
-                    if(due.isNotEmpty()) TextButton(onClick={learned=emptySet();revealed=false}) { Text(sh("Tekrar başla","Review again")) }
+                    if(due.isNotEmpty()) TextButton(onClick={learned=emptySet();revealed=false}) { Text(sh("Tekrar başla","Review again"),color=LobbyPalette.Accent) }
                 } else {
                     Text(next.word,color=LobbyPalette.Ink,fontSize=27.sp,fontWeight=FontWeight.Black)
                     if(!revealed) {
@@ -68,9 +68,9 @@ import androidx.compose.ui.unit.sp
                         Button(onClick={revealed=true},modifier=Modifier.fillMaxWidth()){Text(sh("Anlamı göster","Show meaning"))}
                     } else {
                         if(next.clue.isNotBlank())Text(next.clue,color=LobbyPalette.Ink)
-                        else TextButton(onClick={lookup=next.word}){Text(sh("Sözlükte anlamını aç","Look up the meaning"))}
+                        else TextButton(onClick={lookup=next.word}){Text(sh("Sözlükte anlamını aç","Look up the meaning"),color=LobbyPalette.Accent)}
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick={journal.review(next.word,false,today);entries=journal.entries();learned=learned+next.word;revealed=false},modifier=Modifier.weight(1f)){Text(sh("Tekrar gerek","Review again"))}
+                            OutlinedButton(onClick={journal.review(next.word,false,today);entries=journal.entries();learned=learned+next.word;revealed=false},modifier=Modifier.weight(1f)){Text(sh("Tekrar gerek","Review again"),color=LobbyPalette.Accent)}
                             Button(onClick={journal.review(next.word,true,today);entries=journal.entries();learned=learned+next.word;revealed=false},modifier=Modifier.weight(1f)){Text(sh("Hatırladım","Remembered"))}
                         }
                     }
@@ -85,8 +85,8 @@ import androidx.compose.ui.unit.sp
                         Text(entry.word,color=LobbyPalette.Ink,fontWeight=FontWeight.Bold)
                         Text(if(entry.due<=today)sh("Tekrar zamanı","Due now")else sh("${entry.due-today} gün sonra tekrar","Review in ${entry.due-today} days"),color=LobbyPalette.Muted,fontSize=11.sp)
                     }
-                    TextButton(onClick={lookup=entry.word}){Text(sh("Anlam","Meaning"))}
-                    TextButton(onClick={remove=entry.word}){Text(sh("Sil","Remove"),color=Hf.Red)}
+                    TextButton(onClick={lookup=entry.word}){Text(sh("Anlam","Meaning"),color=LobbyPalette.Accent)}
+                    TextButton(onClick={remove=entry.word}){Text(sh("Sil","Remove"),color=LobbyPalette.ErrorText)}
                 }
             }
         }

@@ -23,10 +23,10 @@ internal fun StoreDailyRewardCard(state: StorefrontDto?, busy: Boolean, onClaim:
             Icon(Icons.Rounded.CardGiftcard, null, Modifier.size(26.dp), tint = SonHarfTheme.Primary)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(sh("Günlük hediyen", "Your daily gift"), fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 19.sp)
+                Text(sh("Günlük hediyen", "Your daily gift"), color = SonHarfTheme.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 19.sp)
                 Text(state?.let { "${it.dailyReward} ${goldUnit()}" } ?: sh("Yükleniyor…", "Loading…"), color = SonHarfMuted, fontSize = 12.sp, lineHeight = 17.sp)
             }
-            TextButton(onClick = onClaim, enabled = state != null && !state.dailyClaimed && !busy) {
+            TextButton(colors = ButtonDefaults.textButtonColors(contentColor = LobbyPalette.Accent, disabledContentColor = LobbyPalette.Muted), onClick = onClaim, enabled = state != null && !state.dailyClaimed && !busy) {
                 Text(if (state?.dailyClaimed == true) sh("Alındı", "Claimed") else sh("Ücretsiz al", "Claim free"))
             }
         }
@@ -37,10 +37,10 @@ internal fun StorePromoCard(title: String, subtitle: String, action: String, onC
     OutlinedCard(shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, SonHarfTheme.Border)) {
         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(title, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
+                Text(title, color = SonHarfTheme.TextPrimary, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
                 Text(subtitle, color = SonHarfMuted, fontSize = 12.sp, lineHeight = 17.sp)
             }
-            TextButton(onClick = onClick) { Text(action) }
+            TextButton(onClick = onClick) { Text(action, color = LobbyPalette.Accent) }
         }
     }
 }
@@ -51,12 +51,12 @@ internal fun StoreBundleCard(bundle: StoreBundleDto, ownedItems: Set<String>, bu
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(sh(bundle.nameTr, bundle.nameEn), fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(sh(bundle.nameTr, bundle.nameEn), color = SonHarfTheme.TextPrimary, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
                     bundle.availableUntil?.take(10)?.let { end ->
                         Text(sh("$end tarihine kadar", "Available until $end"), color = SonHarfMuted, fontSize = 11.sp, lineHeight = 15.sp)
                     }
                 }
-                Text("${bundle.diamondPrice} ${goldUnit()}", color = SonHarfTheme.Primary, fontWeight = FontWeight.Bold)
+                Text("${bundle.diamondPrice} ${goldUnit()}", color = LobbyPalette.Accent, fontWeight = FontWeight.Bold)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 bundle.items.forEach { product ->

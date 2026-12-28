@@ -57,9 +57,24 @@ def capture(theme,stage_kind,stage):
         gutter=statistics.median(.2126*r+.7152*g+.0722*b for r,g,b in samples)
         dark=theme in ("black","petrol","aurora","neon")
         assert (gutter<100 if dark else gutter>160),(theme,stage,"wrong root surface",gutter)
+    reward_contrast=None
+    # Compact CI fixture has a fixed top bar and offer strip. Quantiles avoid
+    # treating a single bright pixel as readable type. Test the title alone.
+    if stage=="store-light" and (w,h)==(720,1280):
+        def linear(channel):
+            c=channel/255
+            return c/12.92 if c<=.04045 else ((c+.055)/1.055)**2.4
+        light=[]
+        for y in range(755,795):
+            for x in range(137,360):
+                r,g,b=rows[y][x*bpp:x*bpp+3]
+                light.append(.2126*linear(r)+.7152*linear(g)+.0722*linear(b))
+        light.sort()
+        reward_contrast=(light[-len(light)//10]+.05)/(light[len(light)//10]+.05)
+        assert reward_contrast>=4.5,(theme,stage,"daily gift title contrast",reward_contrast)
     print("Rendered",theme,stage,w,h,flush=True)
     return {"theme":theme,"screen":stage,"stage_kind":stage_kind,"width":w,"height":h,"distinct_sample_colors":len(colors),
-            "gutter_luma":gutter,"sha256":hashlib.sha256(png).hexdigest()}
+            "reward_title_contrast":reward_contrast,"gutter_luma":gutter,"sha256":hashlib.sha256(png).hexdigest()}
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)

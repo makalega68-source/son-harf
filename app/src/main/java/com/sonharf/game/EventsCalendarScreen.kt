@@ -102,7 +102,7 @@ internal fun EventsCalendarScreen(onBack: () -> Unit, onAtelier: () -> Unit, onT
                 else sh("Son Harf maçlarında ×2 XP kazan.", "Earn ×2 XP in Last Letter matches."), color = LobbyPalette.Muted)
             Button(onClick=onThrone) { Text(sh("Tahtı aç", "Open Throne")) }
         } }
-        if (failed) item { TextButton(onClick = { retry++ }) { Text(sh("Takvim güncellenemedi · Yenile", "Calendar unavailable · Retry"), color = Hf.Red) } }
+        if (failed) item { TextButton(onClick = { retry++ }) { Text(sh("Takvim güncellenemedi · Yenile", "Calendar unavailable · Retry"), color = LobbyPalette.ErrorText) } }
         if (GameAvailability.wordWorkshop && tournament == null && !failed) item { LinearProgressIndicator(Modifier.fillMaxWidth(), color = Hf.Green) }
         tournament?.let { event ->
             item(key="atelier_tournament") {
@@ -135,7 +135,7 @@ internal fun EventsCalendarScreen(onBack: () -> Unit, onAtelier: () -> Unit, onT
                     dates.forEach { d -> FilterChip(selected=date==d,onClick={date=d},label={Text(d.takeLast(5))}) }
                 }
                 DailyWordEvent.entries.forEach { mode ->
-                    TextButton(onClick={archiveDay=date;selected=mode}) { Text(dailyEventTitle(mode)) }
+                    TextButton(onClick={archiveDay=date;selected=mode}) { Text(dailyEventTitle(mode),color=LobbyPalette.Accent) }
                 }
             }
         }
