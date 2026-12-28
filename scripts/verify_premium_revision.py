@@ -42,7 +42,7 @@ def verify_ai():
     started = time.monotonic()
     nodes = await_ui("AKIL SAVAŞI", "KELİMENİ KUR", "GÖNDER",
                      "Kelimeler süre bitene kadar gizli.", timeout=45)
-    rack = [n["content-desc"].split()[-1] for n in nodes if n.get("content-desc", "").startswith("Raftaki ")]
+    rack = [n["content-desc"].split()[1].rstrip(",") for n in nodes if n.get("content-desc", "").startswith("Raftaki ")]
     assert len(rack) == 7, rack
     available = Counter(tr_lower("".join(rack)))
     words = Path("app/src/main/assets/dictionary/tr.txt").read_text().splitlines()
@@ -60,7 +60,7 @@ def verify_ai():
         for ch in word:
             i=next(i for i,v in enumerate(rack) if v==ch and i not in used)
             used.add(i)
-            tap([rack_nodes[i]], "Raftaki "+ch)
+            tap([rack_nodes[i]], rack_nodes[i]["content-desc"])
         tap(nodes, "GÖNDER")
         time.sleep(1.2)
         if attempt==0:
@@ -86,7 +86,7 @@ def verify_ai():
     capture("revision-ai-result")
     tap(result, "AI İLE RÖVANŞ")
     fresh=await_ui("AKIL SAVAŞI", "KELİMENİ KUR", "GÖNDER", "Kelimeler süre bitene kadar gizli.", timeout=45)
-    rack=[n["content-desc"].split()[-1] for n in fresh if n.get("content-desc","").startswith("Raftaki ")]
+    rack=[n["content-desc"].split()[1].rstrip(",") for n in fresh if n.get("content-desc","").startswith("Raftaki ")]
     assert len(rack)==7
     sample="".join(rack[:3])
     selected=rack_spell(fresh,sample)
@@ -97,7 +97,7 @@ def verify_ai():
     coords=list(map(int,re.findall(r"\d+",shuffle["bounds"])))
     adb("shell","input","tap",str((coords[0]+coords[2])//2),str((coords[1]+coords[3])//2))
     mixed=await_ui("KELİMENİ KUR")
-    rerack=[n["content-desc"].split()[-1] for n in mixed if n.get("content-desc","").startswith("Raftaki ")]
+    rerack=[n["content-desc"].split()[1].rstrip(",") for n in mixed if n.get("content-desc","").startswith("Raftaki ")]
     assert sorted(rerack)==sorted(rack), "Shuffle changed the hand"
     print("PASS: real Atelier menu, three AI levels, seven-letter rack, accepted/duplicate words, hidden scores, full timed result and rematch", flush=True)
 
@@ -117,7 +117,7 @@ def verify_wood_actions():
     x1,y1,x2,y2=map(int,re.findall(r"-?\d+",seal['bounds']))
     assert (x2-x1)*15/1080 >= .86, ('Board still letterboxed',seal['bounds'])
     rack=[n for n in nodes if n.get('content-desc','').startswith('Raftaki ')]
-    letters=[n['content-desc'].split()[-1] for n in rack]
+    letters=[n['content-desc'].split()[1].rstrip(',') for n in rack]
     available=Counter(tr_lower(''.join(letters)))
     choices=sorted({tr_lower(w.strip()) for w in Path('app/src/main/assets/dictionary/tr.txt').read_text().splitlines()
                     if 2<=len(w.strip())<=5 and not Counter(tr_lower(w.strip()))-available},key=lambda w:(len(w),w))
