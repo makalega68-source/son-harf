@@ -92,7 +92,8 @@ object SharedDictionaryService {
             .replace('\n', ' ')
             .replace('\t', ' ')
             .trim()
-        val lower = if (lang == "tr") cleaned.lowercase(turkishLocale) else cleaned.lowercase(englishLocale)
+        val recomposed = Normalizer.normalize(cleaned, Normalizer.Form.NFC)
+        val lower = if (lang == "tr") recomposed.lowercase(turkishLocale) else recomposed.lowercase(englishLocale)
         val stripped = if (lang == "tr") {
             lower.replace('â', 'a').replace('î', 'i').replace('û', 'u')
         } else {
