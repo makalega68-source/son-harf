@@ -33,6 +33,7 @@ internal data class WeeklyMatchRow(
     @SerialName("finished_at") val finishedAt: String? = null,
 )
 
+@Serializable
 internal data class WeeklyPeriod(val matches: Int = 0, val wins: Int = 0) {
     val winRate: Int? get() = if (matches == 0) null else (wins * 100L / matches).toInt()
 }
@@ -64,6 +65,11 @@ internal fun weeklyModeReport(rows: List<WeeklyMatchRow>, user: String, now: Ins
 
 private suspend fun fetchAtelierPersonalReport(language:String):AtelierPersonalReport =
     SupabaseProvider.client.postgrest.rpc("atelier_personal_weekly_v1",buildJsonObject { put("p_language",language) }).decodeAs<AtelierPersonalReport>()
+
+@Serializable internal data class ArenaReportMode(val format:String,val current:WeeklyPeriod,val previous:WeeklyPeriod)
+@Serializable internal data class ArenaPersonalReport(val modes:List<ArenaReportMode> = emptyList())
+private suspend fun fetchArenaPersonalReport(language:String):ArenaPersonalReport =
+    SupabaseProvider.client.postgrest.rpc("tahti_personal_weekly_v1",buildJsonObject { put("p_language",language) }).decodeAs<ArenaPersonalReport>()
 
 internal fun weeklyRateChange(report:WeeklyModeReport):Int? {
     if(report.incomplete)return null
@@ -99,6 +105,7 @@ internal fun WeeklyPerformanceSection(backend: OnlineGameBackend, user: String) 
     val journal=remember(context,user,english){LearningJournal(context,user,english)}
     var expanded by remember(user) { mutableStateOf(false) }
     var atelier by remember(user,english) { mutableStateOf<AtelierPersonalReport?>(null) }
+    var arena by remember(user,english) { mutableStateOf<ArenaPersonalReport?>(null) }
     var duel by remember(user) { mutableStateOf<WeeklyModeReport?>(null) }
     var siege by remember(user) { mutableStateOf<WeeklyModeReport?>(null) }
     var failed by remember(user) { mutableStateOf(false) }
@@ -115,12 +122,14 @@ internal fun WeeklyPerformanceSection(backend: OnlineGameBackend, user: String) 
                 val d = async { gameRequestResult { fetchWeeklyRows(user, now, false) } }
                 val s = async { gameRequestResult { fetchWeeklyRows(user, now, true) } }
                 val workshop=if(GameAvailability.wordWorkshop) async { gameRequestResult { fetchAtelierPersonalReport(if(english)"en" else "tr") } } else null
-                val a = d.await(); val b = s.await(); val w=workshop?.await()
+                val arenaRequest=async { gameRequestResult { fetchArenaPersonalReport(if(english)"en" else "tr") } }
+                val a = d.await(); val b = s.await(); val w=workshop?.await(); val ar=arenaRequest.await()
                 if (backend.currentUserId() != user) return@coroutineScope
                 duel = a.getOrNull()?.let { weeklyModeReport(it, user, now, it.size >= WEEKLY_ROW_LIMIT) }
                 siege = b.getOrNull()?.let { weeklyModeReport(it, user, now, it.size >= WEEKLY_ROW_LIMIT) }
                 atelier=w?.getOrNull()
-                failed = a.isFailure || b.isFailure || w?.isFailure==true
+                arena=ar.getOrNull()
+                failed = a.isFailure || b.isFailure || w?.isFailure==true || ar.isFailure
             }
         } finally { loading = false }
     }
@@ -136,6 +145,7 @@ internal fun WeeklyPerformanceSection(backend: OnlineGameBackend, user: String) 
         duel?.let { WeeklyModeLine(sh("Son Harf", "Last Letter"), it) }
         siege?.let { WeeklyModeLine(sh("Kelime Kuşatması", "Word Siege"), it) }
         atelier?.let { WorkshopReportLine(it) }
+        arena?.let { ArenaReportLines(it) }
         if(GameAvailability.dailyPuzzles){
             val entries=journal.entries();val due=entries.count{it.due<=studyToday()}
             Text(sh("Kelime defteri · ${entries.size} kayıt · $due tekrar bekliyor","Word journal · ${entries.size} saved · $due due"),color=LobbyPalette.Ink,fontSize=12.sp)
@@ -196,4 +206,23 @@ private fun WeeklyModeLine(title: String, report: WeeklyModeReport) {
             }
         }
     }
+}
+
+@Composable private fun ArenaReportLines(report:ArenaPersonalReport) {
+    HorizontalDivider(color=LobbyPalette.Line)
+    Text(sh("Taht Arenası · Seçili dil","Crown Arena · Selected language"),color=LobbyPalette.Ink,fontSize=13.sp,fontWeight=FontWeight.Bold)
+    val played=report.modes.filter { it.current.matches>0 || it.previous.matches>0 }
+    if(played.isEmpty()) Text(sh("Son 14 günde tamamlanmış arena maçı yok.","No completed arena matches in the last 14 days."),color=LobbyPalette.Muted,fontSize=11.sp)
+    played.forEach { mode ->
+        val title=when(mode.format) {
+            "deathmatch" -> sh("Ölüm Kalım","Deathmatch")
+            "mind" -> sh("Akıl Savaşı","Mind Battle")
+            "castles" -> sh("Üç Kale","Three Castles")
+            "throne" -> sh("Üçlü Seri","Three-game Series")
+            "clubs" -> sh("Kulüp Savaşları","Club Wars")
+            else -> null
+        }
+        if(title!=null) WeeklyModeLine(title,WeeklyModeReport(mode.current,mode.previous,false))
+    }
+    if(played.any { it.format=="clubs" }) Text(sh("Kulüp savaşlarında kişisel katılım sonuçları gösterilir; kulüp ligi puanı ayrı hesaplanır.","Club wars show personal match participation; club league points are calculated separately."),color=LobbyPalette.Muted,fontSize=10.sp)
 }

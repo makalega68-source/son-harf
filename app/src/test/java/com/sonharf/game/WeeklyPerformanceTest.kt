@@ -31,6 +31,15 @@ class WeeklyPerformanceTest {
         assertTrue(weeklyModeReport(listOf(row("1", null)), "me", now, false).incomplete)
         assertTrue(weeklyModeReport(emptyList(), "me", now, true).incomplete)
     }
+    @Test fun serverArenaReportKeepsModesAndPeriodsSeparate() {
+        val json="""{"modes":[{"format":"mind","current":{"matches":3,"wins":2},"previous":{"matches":2,"wins":1}},{"format":"clubs","current":{"matches":0,"wins":0},"previous":{"matches":1,"wins":1}}]}"""
+        val report=kotlinx.serialization.json.Json.decodeFromString<ArenaPersonalReport>(json)
+        assertEquals(listOf("mind","clubs"),report.modes.map { it.format })
+        assertEquals(66,report.modes.first().current.winRate)
+        assertEquals(50,report.modes.first().previous.winRate)
+        assertNull(report.modes.last().current.winRate)
+        assertEquals(100,report.modes.last().previous.winRate)
+    }
     @Test fun winRateChangeRequiresCompleteNonEmptyPeriods() {
         assertEquals(25,weeklyRateChange(WeeklyModeReport(WeeklyPeriod(4,3),WeeklyPeriod(2,1),false)))
         assertNull(weeklyRateChange(WeeklyModeReport(WeeklyPeriod(4,3),WeeklyPeriod(0,0),false)))
