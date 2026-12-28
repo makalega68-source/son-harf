@@ -1,0 +1,27 @@
+name: Siege Tile Collection Acceptance
+on:
+  push:
+    branches: [codex/kelime-tahti-stabilization, claude/mascot-animations-behavior-31rof9]
+    paths: ['supabase/migrations/20261228016000_independent_siege_tile_collections.sql','supabase/tests/siege_tile_collection_*','.github/workflows/siege-tile-collection.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sql-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_PASSWORD: tiles-local-only
+          POSTGRES_DB: tiles
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify tile purchase and equip without touching live records
+        env:
+          CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          cat supabase/tests/siege_tile_collection_fixture.sql supabase/migrations/20261228016000_independent_siege_tile_collections.sql supabase/tests/siege_tile_collection_test.sql > /tmp/tiles.sql
+          docker exec -i "$CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d tiles < /tmp/tiles.sql

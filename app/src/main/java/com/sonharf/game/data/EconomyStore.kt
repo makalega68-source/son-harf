@@ -70,6 +70,7 @@ data class EquippedCosmeticsDto(
     @SerialName("emoji_pack_id") val emojiPackId: String? = null,
     @SerialName("mascot_id") val mascotId: String? = null,
     @SerialName("mascot_hat_id") val mascotHatId: String? = null,
+    @SerialName("tile_skin_id") val tileSkinId: String? = null,
 )
 
 @Serializable

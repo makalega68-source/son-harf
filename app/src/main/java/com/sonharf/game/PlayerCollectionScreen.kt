@@ -28,6 +28,7 @@ private data class CollectionShelf(val kind: String, val icon: ImageVector, val 
 private fun collectionShelves() = listOf(
     CollectionShelf("game_theme", Icons.Rounded.Palette, sh("Temalar", "Themes")),
     CollectionShelf("board_skin", Icons.Rounded.GridOn, sh("Tahtalar", "Boards")),
+    CollectionShelf("tile_skin", Icons.Rounded.GridOn, sh("Taşlar", "Tiles")),
     CollectionShelf("profile_frame", Icons.Rounded.AccountCircle, sh("Çerçeveler", "Frames")),
     CollectionShelf("mascot_hat", Icons.Rounded.Pets, sh("Maskot", "Mascot")),
     CollectionShelf("keyboard_theme", Icons.Rounded.Keyboard, sh("Klavyeler", "Keyboards")),

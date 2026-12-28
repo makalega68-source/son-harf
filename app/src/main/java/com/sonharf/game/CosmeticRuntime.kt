@@ -31,6 +31,7 @@ object SonHarfCosmetics {
     var victoryEffectId by mutableStateOf<String?>(null)
     var emojiPackId by mutableStateOf<String?>(null)
     var mascotHatId by mutableStateOf<String?>(null)
+    var tileSkinId by mutableStateOf<String?>(null)
 
     // A keyboard or theme won with a rewarded video: worn for a day, then the equipped one returns.
     var rewardKeyboardId by mutableStateOf<String?>(null)
@@ -55,6 +56,7 @@ object SonHarfCosmetics {
         victoryEffectId = e?.victoryEffectId
         emojiPackId = e?.emojiPackId
         mascotHatId = e?.mascotHatId?.takeIf { it in MascotHats.ids }
+        tileSkinId = e?.tileSkinId?.takeIf { it in SiegeTileCollectionIds }
     }
 
     /** Forgets the equipped styles kept on this device (another account signed in, or sign-out). */
@@ -72,6 +74,7 @@ object SonHarfCosmetics {
         keyboardThemeId = prefs.getString("keyboard_theme_id", null)
         victoryEffectId = prefs.getString("victory_effect_id", null)
         mascotHatId = prefs.getString("mascot_hat_id", null)?.takeIf { it in MascotHats.ids }
+        tileSkinId = prefs.getString("tile_skin_id", null)?.takeIf { it in SiegeTileCollectionIds }
     }
 
     fun applyAndPersist(context: Context, e: EquippedCosmeticsDto?) {
@@ -83,6 +86,7 @@ object SonHarfCosmetics {
             .putString("keyboard_theme_id", keyboardThemeId)
             .putString("victory_effect_id", victoryEffectId)
             .putString("mascot_hat_id", mascotHatId)
+            .putString("tile_skin_id", tileSkinId)
             .apply()
     }
 

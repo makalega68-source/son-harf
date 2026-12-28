@@ -184,6 +184,7 @@ internal fun ShopItemDto.isRuntimeReadyStyle(): Boolean = active && when (kind) 
     "emoji_pack" -> id == "emoji_vip"
     "mascot_hat" -> id in MascotHats.ids
     "board_skin" -> id in WordSiegeBoardSkin.productIds
+    "tile_skin" -> id in SiegeTileCollectionIds
     else -> false
 }
 
@@ -197,6 +198,7 @@ internal fun EquippedCosmeticsDto?.isEquipped(item: ShopItemDto): Boolean = when
     "mascot_hat" -> this?.mascotHatId == item.id
     // Board skins are chosen on this device from Profile > Collection.
     "board_skin" -> WordSiegeBoardSkins.selectedId == item.id
+    "tile_skin" -> this?.tileSkinId == item.id
     else -> false
 }
 

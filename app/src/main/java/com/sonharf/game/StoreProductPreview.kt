@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.Text
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -66,6 +67,17 @@ internal fun StoreProductPreview(
             // Painted keyboards: the working keyboard itself, not a picture of it.
             item.kind == "keyboard_theme" && SonHarfCosmetics.keyboardPaletteFor(item.id).keyImage != null ->
                 KeyboardSkinPreview(item.id, Modifier.fillMaxSize().padding(if (expanded) 6.dp else 2.dp))
+            item.kind == "tile_skin" && tileCollectionMaterial(item.id) != null -> {
+                val material = requireNotNull(tileCollectionMaterial(item.id))
+                BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                val tileSize = minOf(if(expanded) 65.dp else 34.dp, (maxWidth - 6.dp).coerceAtLeast(12.dp) / 3)
+                Row(horizontalArrangement=Arrangement.spacedBy(3.dp), verticalAlignment=Alignment.CenterVertically) {
+                    SiegeSolidTile("A","1",Color(0xFFFFF2CB),Color(0xFF293B35),Modifier.size(tileSize),sh("Nötr taş","Neutral tile"),material=material)
+                    SiegeSolidTile("T","1",Color(0xFF2E9E54),Color.White,Modifier.size(tileSize),sh("Oyuncu taşı","Player tile"),material=material)
+                    SiegeSolidTile("K","1",Color(0xFFD83B35),Color.White,Modifier.size(tileSize),sh("Rakip taşı","Rival tile"),material=material)
+                }
+                }
+            }
             expanded && item.kind=="board_skin" && WordSiegeBoardSkin.fromId(item.id)!=null -> {
                 val skin=requireNotNull(WordSiegeBoardSkin.fromId(item.id))
                 val material=tileMaterialForBoard(skin)
@@ -169,6 +181,7 @@ internal fun storeItemEffect(item: ShopItemDto): String? = when {
     item.id == WALNUT_IVORY_THEME_ID -> sh("Uygulama, Kuşatma tahtası ve Son Harf ceviz-fildişi olur.", "The app, the siege board and Last Letter turn walnut and ivory.")
     item.kind == "game_theme" -> sh("Uygulama ve oyun alanları bu temaya bürünür.", "The app and game areas take this theme.")
     item.kind == "profile_frame" -> sh("Profil fotoğrafının çevresinde her yerde görünür.", "Shown around your photo everywhere.")
+    item.kind == "tile_skin" -> sh("Kuşatma taşlarının yüzeyini değiştirir; tahta, puan ve oyun gücü değişmez.", "Changes the siege tile surface; board, points and gameplay power stay the same.")
     item.kind == "board_skin" -> sh("Kuşatma tahtan bu görünüme bürünür. Profil > Koleksiyon > Tahta'dan seçilir.", "Your siege board takes this look. Pick it in Profile > Collection > Board.")
     else -> sh(item.descriptionTr, item.descriptionEn).takeIf { it.isNotBlank() }
 }

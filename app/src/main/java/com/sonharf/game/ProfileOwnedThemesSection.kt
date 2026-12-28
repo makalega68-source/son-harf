@@ -45,7 +45,7 @@ private const val LegacyDarkArenaThemeId = "theme_dark_arena"
 private val DarkThemeIds = BlackGameThemeIds
 
 /** Slots the player can return to the free built-in look from the profile. */
-private val ResettableKinds = listOf("board_skin", "profile_frame", "mascot_hat", "victory_effect", "keyboard_theme", "name_style")
+private val ResettableKinds = listOf("board_skin", "tile_skin", "profile_frame", "mascot_hat", "victory_effect", "keyboard_theme", "name_style")
 
 private fun EquippedCosmeticsDto?.slotFor(kind: String): String? = when (kind) {
     "keyboard_theme" -> this?.keyboardThemeId
@@ -55,6 +55,7 @@ private fun EquippedCosmeticsDto?.slotFor(kind: String): String? = when (kind) {
     "victory_effect" -> this?.victoryEffectId
     // Board skins are chosen on the device; no server slot.
     "board_skin" -> WordSiegeBoardSkins.selectedId
+    "tile_skin" -> this?.tileSkinId
     else -> null
 }
 
@@ -64,6 +65,7 @@ private fun defaultStyleTitle(kind: String) = when (kind) {
     "profile_frame" -> sh("Çerçevesiz", "No frame")
     "victory_effect" -> sh("Standart Zafer", "Standard Victory")
     "board_skin" -> sh("Klasik Tahta", "Classic Board")
+    "tile_skin" -> sh("Tahtayı takip et", "Match board")
     else -> sh("Standart İsim Rengi", "Standard Name Color")
 }
 
@@ -472,6 +474,7 @@ private fun BoxScope.DefaultSlotPreview(kind: String) {
             Icon(Icons.Rounded.Person, null, Modifier.size(34.dp), tint = Hf.TextMuted)
         }
         "mascot_hat" -> ObiHatPreview(hatId = "", modifier = Modifier.align(Alignment.Center).padding(6.dp))
+        "tile_skin" -> SiegeSolidTile("A", "1", Color(0xFFFFF2CB), Color(0xFF293B35), Modifier.align(Alignment.Center).size(58.dp), sh("Standart taş", "Standard tile"), material = SiegeTileMaterial.MAPLE)
         "board_skin" -> androidx.compose.foundation.Image(
             painter = androidx.compose.ui.res.painterResource(R.drawable.store_art_board_classic),
             contentDescription = null,

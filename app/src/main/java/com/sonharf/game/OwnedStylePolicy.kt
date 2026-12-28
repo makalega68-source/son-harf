@@ -22,5 +22,6 @@ internal fun ShopItemDto.isSupportedOwnedStyle(): Boolean = when (kind) {
     "emoji_pack" -> id == "emoji_vip"
     "mascot_hat" -> id in MascotHats.ids
     "board_skin" -> id in WordSiegeBoardSkin.productIds
+    "tile_skin" -> id in SiegeTileCollectionIds
     else -> false
 }

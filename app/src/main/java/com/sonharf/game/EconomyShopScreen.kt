@@ -85,7 +85,7 @@ fun EconomyShopScreen(
             }
         }
         if (shown in setOf(2, 6, 4, 5)) {
-            val choices = if (shown in setOf(2, 6)) listOf(2 to sh("Tahta & Tema", "Board & Theme"), 6 to sh("Klavye & İsim", "Keys & Name"))
+            val choices = if (shown in setOf(2, 6)) listOf(2 to sh("Tahta, Taş & Tema", "Board, Tiles & Theme"), 6 to sh("Klavye & İsim", "Keys & Name"))
                 else listOf(5 to sh("Aksesuar & Zafer", "Hats & Victory"), 4 to sh("Maskotlar", "Mascots"))
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 choices.forEach { (index, label) -> FilterChip(selected = shown == index, onClick = { tab = index },
@@ -198,7 +198,7 @@ private fun EconomyCatalogScreen(
                 profile = profileTask.await()
                 owned = ownedTask.await()
                 items = itemsTask.await().filter { it.isRuntimeReadyStyle() }
-                    .filter { it.kind != "board_skin" || GameAvailability.wordSiege || it.id in owned }
+                    .filter { it.kind !in setOf("board_skin", "tile_skin") || GameAvailability.wordSiege || it.id in owned }
                 equipped = equippedTask.await()
                 storefront = storefrontTask.await()
             }
@@ -258,6 +258,7 @@ private fun EconomyCatalogScreen(
     val featuredFirst = listOfNotNull(
         items.firstOrNull { it.kind == "game_theme" },
         items.firstOrNull { it.kind == "board_skin" },
+        items.firstOrNull { it.kind == "tile_skin" },
         items.firstOrNull { it.kind == "keyboard_theme" },
         items.firstOrNull { it.kind == "name_style" },
     )
@@ -269,13 +270,13 @@ private fun EconomyCatalogScreen(
     val selected = collections.firstOrNull { it.first.key == selectedSet }
     val filtered = when (section) {
         0 -> selected?.second ?: (featuredFirst + items).distinctBy { it.id }.take(8)
-        2 -> items.filter { it.kind == "game_theme" || it.kind == "board_skin" }.sortedByDescending { it.id == WALNUT_IVORY_THEME_ID }
+        2 -> items.filter { it.kind in setOf("game_theme", "board_skin", "tile_skin") }.sortedByDescending { it.id == WALNUT_IVORY_THEME_ID }
         5 -> items.filter { it.kind == "mascot_hat" || it.kind == "victory_effect" }
         6 -> items.filter { it.kind == "keyboard_theme" || it.kind == "name_style" }
         else -> emptyList()
     }
     val bundles = storefront?.bundles.orEmpty().filter { b -> b.items.isNotEmpty() && b.items.all {
-        it.isRuntimeReadyStyle() && (it.kind != "board_skin" || GameAvailability.wordSiege)
+        it.isRuntimeReadyStyle() && (it.kind !in setOf("board_skin", "tile_skin") || GameAvailability.wordSiege)
     } }
 
     LazyColumn(
@@ -695,6 +696,7 @@ private fun storeKindLabel(kind: String?): String = when (kind) {
     "name_style" -> sh("İsim stili", "Name style")
     "profile_frame" -> sh("Çerçeve", "Frame")
     "board_skin" -> sh("Tahta", "Board")
+    "tile_skin" -> sh("3B harf taşı", "3D letter tile")
     "victory_effect", "vfx" -> sh("Efekt", "Effect")
     else -> kind.replace('_', ' ').replaceFirstChar { it.uppercase() }
 }

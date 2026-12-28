@@ -26,7 +26,16 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 
 /** Surface-only treatments; territory face colours, letter values and hit targets stay identical. */
-internal enum class SiegeTileMaterial { MAPLE, RIVER_STONE, FROST, OBSIDIAN }
+internal enum class SiegeTileMaterial { MAPLE, RIVER_STONE, FROST, OBSIDIAN, WALNUT, PORCELAIN, LAPIS }
+internal val SiegeTileCollectionIds = setOf("tile_walnut", "tile_porcelain", "tile_lapis")
+internal fun tileCollectionMaterial(id: String?): SiegeTileMaterial? = when(id) {
+    "tile_walnut" -> SiegeTileMaterial.WALNUT
+    "tile_porcelain" -> SiegeTileMaterial.PORCELAIN
+    "tile_lapis" -> SiegeTileMaterial.LAPIS
+    else -> null
+}
+internal fun selectedSiegeMaterial(board: WordSiegeBoardSkin?, itemId: String?): SiegeTileMaterial =
+    tileCollectionMaterial(itemId) ?: tileMaterialForBoard(board)
 internal fun tileMaterialForBoard(skin:WordSiegeBoardSkin?):SiegeTileMaterial=when(skin) {
     WordSiegeBoardSkin.RIVER_VALLEY->SiegeTileMaterial.RIVER_STONE
     WordSiegeBoardSkin.FROST_CITADEL->SiegeTileMaterial.FROST
@@ -36,7 +45,8 @@ internal fun tileMaterialForBoard(skin:WordSiegeBoardSkin?):SiegeTileMaterial=wh
 
 /** Alternate walnut/dark renderer keeps its existing bevel, ink and territory layout.
  * The same material family is applied beneath text, cached at the current cell size. */
-internal fun visibleSiegeMaterial():SiegeTileMaterial=WordSiegeBoardSkins.active?.let(::tileMaterialForBoard)
+internal fun visibleSiegeMaterial():SiegeTileMaterial=tileCollectionMaterial(SonHarfCosmetics.tileSkinId)
+    ?: WordSiegeBoardSkins.active?.let(::tileMaterialForBoard)
     ?: if(SonHarfTheme.IsDark)SiegeTileMaterial.OBSIDIAN else SiegeTileMaterial.MAPLE
 internal fun Modifier.siegeFlatMaterial(material:SiegeTileMaterial):Modifier=drawWithCache {
     val w=size.width;val h=size.height
@@ -46,6 +56,11 @@ internal fun Modifier.siegeFlatMaterial(material:SiegeTileMaterial):Modifier=dra
         }}
         SiegeTileMaterial.FROST->List(5){i->ComposePath().apply { val x=w*(i-1)*.28f;moveTo(x,0f);lineTo(x+w*.45f,h) }}
         SiegeTileMaterial.OBSIDIAN->List(4){i->ComposePath().apply { val y=h*(i+1)/5;moveTo(0f,y);lineTo(w*.22f,y-h*.07f);lineTo(w*.43f,y+h*.04f);lineTo(w*.72f,y-h*.09f);lineTo(w,y-h*.03f) }}
+        SiegeTileMaterial.WALNUT->List(12){i->ComposePath().apply {
+            val y=h*(i+1)/13f;moveTo(0f,y);cubicTo(w*.25f,y-h*.06f,w*.45f,y+h*.06f,w*.64f,y);lineTo(w,y+h*.02f)
+        }}
+        SiegeTileMaterial.PORCELAIN->List(3){i->ComposePath().apply {val x=w*(i+1)*.19f;moveTo(x,0f);cubicTo(x+w*.1f,h*.2f,x+w*.17f,h*.3f,x+w*.12f,h*.64f)}}
+        SiegeTileMaterial.LAPIS->List(4){i->ComposePath().apply {val y=h*(i+1)/5f;moveTo(0f,y);lineTo(w*.3f,y-h*.13f);lineTo(w*.57f,y+h*.10f);lineTo(w,y-h*.04f)}}
         SiegeTileMaterial.RIVER_STONE->emptyList()
     }
     val width=(size.minDimension*.006f).coerceAtLeast(.5f)
@@ -91,8 +106,12 @@ private class SiegeSolidPainter(word: String, value: String, face: Int, ink: Int
         mix(face, 0xFF000000.toInt(), .32f), mix(face, 0xFF000000.toInt(), .65f))
     private val rim = gradient(mix(face, -1, .82f), mix(face, -1, .26f),
         mix(face, 0xFF000000.toInt(), .36f), mix(face, -1, .34f))
-    private val enamel = gradient(mix(face, -1, .48f), mix(face, -1, .16f), face,
-        mix(face, 0xFF000000.toInt(), .17f))
+    private val enamel = when(material) {
+        SiegeTileMaterial.WALNUT -> gradient(mix(face,-1,.34f),mix(face,-1,.10f),face,mix(face,0xFF38221A.toInt(),.18f))
+        SiegeTileMaterial.PORCELAIN -> gradient(mix(face,-1,.65f),mix(face,-1,.23f),face,mix(face,0xFF000000.toInt(),.10f))
+        SiegeTileMaterial.LAPIS -> gradient(mix(face,-1,.55f),mix(face,-1,.12f),face,mix(face,0xFF172E54.toInt(),.15f))
+        else -> gradient(mix(face, -1, .48f), mix(face, -1, .16f), face, mix(face, 0xFF000000.toInt(), .17f))
+    }
     private val gloss = LinearGradient(0f, 8f, 120f, 335f,
         intArrayOf(0x75FFFFFF, 0x08FFFFFF, 0x00FFFFFF), null, Shader.TileMode.CLAMP)
     private inline fun plane(canvas: NativeCanvas, depth: Float, draw: () -> Unit) {
@@ -125,6 +144,27 @@ private class SiegeSolidPainter(word: String, value: String, face: Int, ink: Int
                 paint.color=0x26FFFFFF;val x=i*93f-95f
                 canvas.drawLine(x,0f,x+220f,512f,paint)
                 paint.color=0x100E385C;canvas.drawLine(x+3f,0f,x+224f,512f,paint)
+            }
+            SiegeTileMaterial.WALNUT -> repeat(19){i->
+                paint.color=if(i%3==0)0x25765130 else 0x16FFFFFF
+                val y=18f+i*27f; val grain=Path().apply {moveTo(0f,y);cubicTo(110f,y-25f,220f,y+25f,330f,y-5f);lineTo(512f,y+7f)}
+                canvas.drawPath(grain,paint)
+            }
+            SiegeTileMaterial.PORCELAIN -> {
+                paint.color=0x38FFFFFF;paint.strokeWidth=4f
+                canvas.drawArc(RectF(37f,30f,475f,450f),205f,85f,false,paint)
+                paint.color=0x16FFFFFF;paint.strokeWidth=2f
+                canvas.drawArc(RectF(48f,40f,464f,439f),210f,67f,false,paint)
+            }
+            SiegeTileMaterial.LAPIS -> {
+                repeat(6){i->
+                    paint.color=if(i%2==0)0x23E8D3A3 else 0x14FFFFFF
+                    val y=65f+i*80f
+                    val vein=Path().apply{moveTo(0f,y);lineTo(140f,y-58f);lineTo(300f,y+23f);lineTo(512f,y-12f)}
+                    canvas.drawPath(vein,paint)
+                }
+                paint.style=Paint.Style.FILL
+                repeat(21){i->paint.color=0x27F4D486;canvas.drawCircle((i*89%490+10).toFloat(),(i*137%490+10).toFloat(),(i%3+1).toFloat(),paint)}
             }
             SiegeTileMaterial.OBSIDIAN -> repeat(5){i->
                 paint.color=if(i%2==0)0x25F5DAA0 else 0x13FFFFFF
@@ -192,7 +232,7 @@ internal object SiegeTilePictures {
 
 /** Replay one cached display list; no projection, shader creation or renderer thread per frame. */
 @Composable internal fun SiegeSolidTile(text: String, value: String, face: Color, ink: Color,
-    modifier: Modifier, description: String, used: Boolean = false,material:SiegeTileMaterial=tileMaterialForBoard(WordSiegeBoardSkins.active)) {
+    modifier: Modifier, description: String, used: Boolean = false,material:SiegeTileMaterial=selectedSiegeMaterial(WordSiegeBoardSkins.active, SonHarfCosmetics.tileSkinId)) {
     val target = remember { RectF() }
     val accessible = if (description.isBlank()) modifier else modifier.semantics { contentDescription = description }
     Canvas(accessible) {
