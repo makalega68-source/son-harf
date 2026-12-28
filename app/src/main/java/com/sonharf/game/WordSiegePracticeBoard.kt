@@ -293,7 +293,9 @@ internal fun WordSiegePracticeBoard(
                     // The skin's slab belongs to the board: it zooms and pans with the cells.
                     .wordSiegeBoardFrame(boardSkin, LocalWordSiegePlate.current)
                     .graphicsLayer {
-                        compositingStrategy = if (cacheAllowed && movingGrid)
+                        // The free sculpted board is already a cached field bitmap; a second
+                        // full-size offscreen layer only adds GPU work and memory pressure.
+                        compositingStrategy = if (cacheAllowed && movingGrid && boardSkin != WordSiegeBoardSkin.STONE_KEEP)
                             CompositingStrategy.Offscreen else CompositingStrategy.Auto
                     }
                     .then(socketGrid),

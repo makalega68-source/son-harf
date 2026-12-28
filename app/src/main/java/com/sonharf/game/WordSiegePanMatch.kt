@@ -999,7 +999,9 @@ private fun PanSiegeBoard(
                     // The skin's slab belongs to the board: it zooms and pans with the cells.
                     .wordSiegeBoardFrame(boardSkin, LocalWordSiegePlate.current)
                     .graphicsLayer {
-                        compositingStrategy = if (cacheAllowed && movingGrid)
+                        // The free sculpted board already caches its field; avoid a second
+                        // full-board offscreen raster during pinch on that presentation.
+                        compositingStrategy = if (cacheAllowed && movingGrid && boardSkin != WordSiegeBoardSkin.STONE_KEEP)
                             CompositingStrategy.Offscreen else CompositingStrategy.Auto
                     }
                     .then(socketGrid),

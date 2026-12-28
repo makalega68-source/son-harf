@@ -370,7 +370,7 @@ class PremierFinalDeviceTest {
     @Test fun workshopAiRealClockAndRepeatedTiles() {
         val activity=launchStage("black","workshop-ai-repeat","game_stage")
         try {
-            await("AI MAÇINI BAŞLAT",30_000L,clickable=true)
+            await("AI MAÇINI BAŞLAT",30_000L)
             touch("AI MAÇINI BAŞLAT")
             await("Raftaki M, taş 1",15_000L)
             // Wait for the three-second shared start, not a bypass of the production clock.
