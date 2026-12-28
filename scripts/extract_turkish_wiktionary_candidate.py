@@ -133,6 +133,7 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     counts = collections.Counter()
     origins = collections.defaultdict(set)
+    verb_origins = collections.defaultdict(set)
     review_rows = collections.defaultdict(list)
     # The raw English edition is very large. Scan each compressed line first;
     # only potential Turkish lexical entries require JSON decoding.
@@ -156,6 +157,8 @@ def main():
             if value is not None:
                 word, raw = value
                 origins[word].add(raw)
+                if entry.get("pos") == "verb" and word.endswith(("mak","mek")):
+                    verb_origins[word].add(raw)
     if not origins:
         raise ValueError("Source yielded no Turkish lexical entries")
     wiki_prefix = "https://" + args.edition + ".wiktionary.org/wiki/"
@@ -170,7 +173,12 @@ def main():
         for word in sorted(origins):
             for page in sorted(origins[word]):
                 out.write(word + "\t" + wiki_prefix + quote(page, safe="") + "\n")
+    with (args.output / "verb-lemmas.tsv").open("w", encoding="utf-8") as out:
+        for word in sorted(verb_origins):
+            for page in sorted(verb_origins[word]):
+                out.write(word + "\t" + wiki_prefix + quote(page, safe="") + "\n")
     report = audit(candidate, manifest, REQUIRED)
+    report["verb_lemma_count"] = len(verb_origins)
     report["candidate_length_distribution"] = dict(sorted(collections.Counter(map(len, origins)).items()))
     if args.baseline:
         previous = {word for raw in args.baseline.read_text(encoding="utf-8").splitlines()
