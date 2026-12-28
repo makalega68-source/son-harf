@@ -28,6 +28,9 @@ internal fun WordDefinitionDialog(
 ) {
     val context=androidx.compose.ui.platform.LocalContext.current
     val english=language.lowercase()!="tr"
+    val uriHandler=androidx.compose.ui.platform.LocalUriHandler.current
+    val sourcePage=remember(word,language){DictionaryDefinitionService.pageUrl(word,language)}
+    var linkError by remember(word,language){mutableStateOf(false)}
     val user=remember { com.sonharf.game.data.OnlineGameBackend().currentUserId() ?: "guest" }
     val journal=remember(context,user,english){LearningJournal(context,user,english)}
     var saved by remember(word,journal){mutableStateOf(journal.entries().any { it.word==studyWord(word,english) })}
@@ -38,7 +41,9 @@ internal fun WordDefinitionDialog(
         loading = true
         val local=offlineStudyMeaning(word,english)
         definition = if(local!=null) DictionaryDefinition(studyWord(word,english),listOf(local),sh("Kelime Tahtı · özgün öğrenme notu","Kelime Tahtı · original learning note"))
-            else runCatching { DictionaryDefinitionService.lookup(word, language) }.getOrNull()
+            else try { DictionaryDefinitionService.lookup(word, language) }
+            catch(e:kotlinx.coroutines.CancellationException){throw e}
+            catch(_:Exception){null}
         loading = false
     }
 
@@ -58,7 +63,7 @@ internal fun WordDefinitionDialog(
                 }
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    text = definition?.headword ?: word.lowercase(),
+                    text = definition?.headword ?: studyWord(word,english),
                     color = MainUi.Text,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Black,
@@ -113,22 +118,24 @@ internal fun WordDefinitionDialog(
 
                     else -> {
                         Text(
-                            text = if (language.lowercase() == "tr") {
-                                sh(
-                                    "Kelime oyun sözlüğünde geçerli. TDK anlam servisine şu anda ulaşılamadı. Biraz sonra tekrar deneyebilirsin.",
-                                    "The word is valid in the game dictionary, but the TDK definition service is temporarily unavailable. Please try again shortly.",
-                                )
-                            } else {
-                                sh(
-                                    "Kelime anlamı özelliği şu anda Türkçe sözlük için kullanılabilir.",
-                                    "Word definitions are currently available for the Turkish dictionary.",
-                                )
-                            },
+                            text = sh(
+                                "Bu kelime için güvenilir bir açıklama yüklenemedi. Kelimeyi kaydedebilir veya açık sözlükte inceleyebilirsin. Anlam bulunması oyun geçerliliğini değiştirmez.",
+                                "A reliable definition could not be loaded. Save the word or look it up in the open dictionary. A definition does not determine game validity.",
+                            ),
                             color = MainUi.Muted,
                             fontSize = 15.sp,
                             lineHeight = 21.sp,
                         )
                     }
+                }
+                val attributed=definition?.sourceUrl
+                val link=attributed ?:sourcePage
+                if(!loading && link!=null) {
+                    TextButton(onClick={linkError=runCatching{uriHandler.openUri(link)}.isFailure}) {
+                        Text(if(attributed!=null)sh("Kaynak ve katkıcılar","Source and contributors")else sh("Vikisözlük'te aç","Open Wiktionary"))
+                    }
+                    if(attributed!=null)TextButton(onClick={linkError=runCatching{uriHandler.openUri("https://creativecommons.org/licenses/by-sa/4.0/")}.isFailure}){Text("CC BY-SA 4.0")}
+                    if(linkError)Text(sh("Bağlantı açılamadı.","Link could not open."),color=MainUi.Muted,fontSize=12.sp)
                 }
             }
         },
