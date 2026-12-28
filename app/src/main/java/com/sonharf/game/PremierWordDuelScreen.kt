@@ -74,6 +74,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -3269,7 +3271,15 @@ private fun PremierInputBar(
 }
 
 @Composable
-private fun PremierKeyboard(language: String, value: String, required: String, enabled: Boolean, keyHeight: Dp, onInput: (String) -> Unit, onSubmit: () -> Unit) {
+private fun PremierKeyboard(language: String, value: String, required: String, enabled: Boolean, keyHeight: Dp, onInput: (String) -> Unit, onSubmit: () -> Unit, onKeyBounds: ((String,android.graphics.Rect)->Unit)? = null) {
+    val view=LocalView.current
+    fun measured(id:String):Modifier = if(onKeyBounds==null) Modifier else Modifier.onGloballyPositioned { coordinates ->
+        val b=coordinates.boundsInWindow()
+        val screen=IntArray(2);val window=IntArray(2)
+        view.getLocationOnScreen(screen);view.getLocationInWindow(window)
+        val dx=screen[0]-window[0];val dy=screen[1]-window[1]
+        onKeyBounds(id,android.graphics.Rect(b.left.toInt()+dx,b.top.toInt()+dy,b.right.toInt()+dx,b.bottom.toInt()+dy))
+    }
     val palette = SonHarfCosmetics.keyboardPalette
     val guided = if (enabled) nextLinkKey(required, premierUpper(value, language)) else null
     val rows = if (language == "en") listOf(
@@ -3307,7 +3317,7 @@ private fun PremierKeyboard(language: String, value: String, required: String, e
                     row.forEach { key ->
                         val guide = if (key.firstOrNull() == guided) Modifier
                             .border(2.dp, Color(0xFFFFBE36), RoundedCornerShape(6.dp)) else Modifier
-                        PremierKey(key, enabled && value.length < 30, Modifier.weight(1f).then(guide), keyHeight = keyHeight, keyDescription = pt(language, "Harf $key", "Letter $key")) {
+                        PremierKey(key, enabled && value.length < 30, Modifier.weight(1f).then(guide).then(measured(key)), keyHeight = keyHeight, keyDescription = pt(language, "Harf $key", "Letter $key")) {
                             SonHarfSoundFx.typingClick()
                             onInput((value + key).take(30))
                         }
@@ -3325,7 +3335,7 @@ private fun PremierKeyboard(language: String, value: String, required: String, e
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 PremierKey(pt(language, "TEMİZLE", "CLEAR"), enabled && value.isNotEmpty(), Modifier.weight(1.3f), keyHeight = keyHeight, alt = true) { onInput(""); SonHarfSoundFx.tap() }
-                PremierKey(pt(language, "GÖNDER  ➤", "SEND  ➤"), enabled && value.length >= maxOf(2, required.length), Modifier.weight(2.7f), keyHeight = keyHeight, action = true) { onSubmit(); SonHarfSoundFx.tap() }
+                PremierKey(pt(language, "GÖNDER  ➤", "SEND  ➤"), enabled && value.length >= maxOf(2, required.length), Modifier.weight(2.7f).then(measured("submit")), keyHeight = keyHeight, action = true, keyDescription=pt(language,"GÖNDER","SEND")) { onSubmit(); SonHarfSoundFx.tap() }
             }
         }
     }
@@ -3555,6 +3565,8 @@ internal fun PremierSimultaneousFinal(
     submit: suspend (String) -> PremierFinalSubmitDto,
     onRoom: (GameRoomDto) -> Unit,
     onForfeit: () -> Unit,
+    onKeyBounds: ((String,android.graphics.Rect)->Unit)? = null,
+    onKeyboardReady: ((Boolean)->Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val fetchLatest by rememberUpdatedState(fetch)
@@ -3575,6 +3587,7 @@ internal fun PremierSimultaneousFinal(
     val seconds = premierFinalSeconds(if (prep > 0L) prep else play)
     val preparing = prep > 0L
     val enabled = meId != null && !locked && !busy && !preparing && prompt != null && play > 0L
+    if(onKeyboardReady!=null) SideEffect { onKeyboardReady(enabled) }
 
     LaunchedEffect(room.id) {
         while (true) { now = SystemClock.elapsedRealtime(); delay(100L) }
@@ -3638,6 +3651,10 @@ internal fun PremierSimultaneousFinal(
         val compact = maxHeight < 680.dp
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal=14.dp,vertical=8.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
+            // The non-weighted input and keyboard are measured first, so the send
+            // row cannot be squeezed off the bottom on short screens/font scaling.
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 IconButton(onClick=onForfeit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack,pt(language,"Pes et","Surrender"),tint=PremierBoard.Ink) }
                 Text(pt(language,"ÖLÜM KALIM FİNALİ","SUDDEN FINAL"),Modifier.weight(1f),
@@ -3646,8 +3663,8 @@ internal fun PremierSimultaneousFinal(
             }
             Text(pt(language,"1 – 1  •  En uzun geçerli kelime kazanır","1 – 1  •  Longest valid word wins"),
                 color=PremierBoard.Muted,fontSize=13.sp,textAlign=TextAlign.Center)
-            Spacer(Modifier.weight(1f))
-            DuelCrest(true,Modifier.size(if(compact) 90.dp else 138.dp,if(compact) 62.dp else 94.dp))
+            Spacer(Modifier.height(if(compact) 2.dp else 6.dp))
+            DuelCrest(true,Modifier.size(if(compact) 78.dp else 112.dp,if(compact) 48.dp else 74.dp))
             Text(if (clock==null) "…" else seconds.toString(), color=if(!preparing && seconds in 1..5) PremierBoard.Danger else PremierBoard.Ink,
                 fontSize=if(compact) 52.sp else 68.sp,fontWeight=FontWeight.Black)
             Text(when {
@@ -3673,20 +3690,23 @@ internal fun PremierSimultaneousFinal(
                 else pt(language,"Rakibin kelimesi gizli","Rival word stays hidden"),
                 color=PremierBoard.Muted,fontSize=12.sp)
             if(syncing) Text(pt(language,"Bağlantı yenileniyor…","Reconnecting…"),color=PremierBoard.Muted,fontSize=11.sp)
-            Spacer(Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(6.dp))
             Surface(shape=RoundedCornerShape(16.dp),color=PremierBoard.Card,border=BorderStroke(1.dp,PremierBoard.CardBorder)) {
                 Column(Modifier.fillMaxWidth().padding(10.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                    Box(Modifier.fillMaxWidth().height(36.dp),contentAlignment=Alignment.Center) {
                     if(input.isNotEmpty()) Box(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = pt(language,"Kelimen: $input","Your word: $input") }) {
                         DuelLetterRack(input,Modifier.fillMaxWidth().height(36.dp),preferred=34.dp,typing=true)
                     }
                     else Text(if(locked) pt(language,"GÖNDERİLDİ","SUBMITTED") else pt(language,"KELİMENİ YAZ","TYPE YOUR WORD"),
                         color=PremierBoard.Ink,fontWeight=FontWeight.Bold)
+                    }
                     Text(feedback.ifBlank { if(locked) pt(language,"Sürenin tamamlanması bekleniyor","Waiting for the shared deadline") else " " },
-                        color=if(feedback.isBlank()) PremierBoard.Muted else PremierBoard.Danger,fontSize=11.sp,textAlign=TextAlign.Center)
+                        color=if(feedback.isBlank()) PremierBoard.Muted else PremierBoard.Danger,fontSize=11.sp,textAlign=TextAlign.Center,maxLines=1,overflow=TextOverflow.Ellipsis)
                 }
             }
             Spacer(Modifier.height(6.dp))
-            PremierKeyboard(language,input,prompt ?: "★",enabled,if(compact) 32.dp else 40.dp,onInput={input=it},onSubmit={send()})
+            PremierKeyboard(language,input,prompt ?: "★",enabled,if(compact) 32.dp else 40.dp,onInput={input=it},onSubmit={send()},onKeyBounds=onKeyBounds)
         }
         PremierHeartbeatEdge(enabled && seconds in 1..5,seconds)
     }

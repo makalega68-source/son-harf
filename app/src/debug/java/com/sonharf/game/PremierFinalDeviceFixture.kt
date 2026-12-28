@@ -16,7 +16,9 @@ internal object PremierFinalFixtureTiming {
     @Volatile var startsAt=0L
     @Volatile var acceptedWord:String?=null
     @Volatile var acceptedAt=0L
-    fun reset(){startsAt=0L;acceptedWord=null;acceptedAt=0L}
+    @Volatile var keyboardReady=false
+    val bounds=java.util.concurrent.ConcurrentHashMap<String,android.graphics.Rect>()
+    fun reset(){startsAt=0L;acceptedWord=null;acceptedAt=0L;keyboardReady=false;bounds.clear()}
 }
 
 /** Debug-only deterministic transport; the production final UI and keyboard run unchanged.
@@ -60,5 +62,7 @@ internal fun PremierFinalDeviceFixture(bot: Boolean) {
             PremierFinalSubmitDto(room.copy(finalV1HostLocked=submitted!=null),accepted,if(accepted)"accepted" else "not_in_dictionary")
         },
         onRoom={room=it},onForfeit={},
+        onKeyBounds={id,bounds->PremierFinalFixtureTiming.bounds[id]=bounds},
+        onKeyboardReady={PremierFinalFixtureTiming.keyboardReady=it},
     )
 }

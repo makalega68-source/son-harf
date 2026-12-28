@@ -144,26 +144,18 @@ class PremierFinalDeviceTest {
         val activity=launch(theme,ai)
         try {
             val start=waitForFixtureStart()
-            // Capture keyboard geometry during the real ten-second countdown. The keys
-            // are disabled then, but their positions are already laid out. Accessibility
-            // searches during the live window can block long enough to lose the match.
-            val keys=listOf("Harf M","Harf A","Harf S","GÖNDER")
-            var geometry=emptyMap<String,Rect>()
-            while(SystemClock.elapsedRealtime()<start-500 && geometry.size<keys.size) {
-                val snapshot=nodes()
-                if(snapshot.any { matches(it,"FİNALE HAZIRLAN") }) {
-                    geometry=keys.mapNotNull { key->snapshot.firstOrNull{matches(it,key)}?.let { key to Rect().also(it::getBoundsInScreen) } }.toMap()
-                }
-                if(geometry.size<keys.size)SystemClock.sleep(40)
-            }
-            assertEquals("Keyboard geometry unavailable during preparation",keys.toSet(),geometry.keys)
-            assertTrue("Preparation time exhausted before test ready",SystemClock.elapsedRealtime()<start+500)
+            // Real Compose layout bounds, observed during preparation. This does
+            // not trigger input: every letter and submit still use physical touch.
+            val keys=listOf("M","A","S","submit")
+            while(SystemClock.elapsedRealtime()<start-500 && !keys.all{PremierFinalFixtureTiming.bounds[it]?.let{r->r.width()>10 && r.height()>10}==true})SystemClock.sleep(25)
+            assertTrue("All keyboard targets must be visibly laid out: "+PremierFinalFixtureTiming.bounds,keys.all{PremierFinalFixtureTiming.bounds[it]?.let{r->r.width()>10 && r.height()>10}==true})
             capture("prep-$theme")
-            sleepUntil(start+900)
-            assertTrue("Live typing expired before first touch",SystemClock.elapsedRealtime()<start+4_000L)
-            "MASA".forEach { ch->physicalTap(requireNotNull(geometry["Harf $ch"])) }
+            sleepUntil(start+650L)
+            while(!PremierFinalFixtureTiming.keyboardReady && SystemClock.elapsedRealtime()<start+3_000L)SystemClock.sleep(20)
+            assertTrue("Production screen never enabled live keyboard",PremierFinalFixtureTiming.keyboardReady)
+            "MASA".forEach { ch->physicalTap(requireNotNull(PremierFinalFixtureTiming.bounds[ch.toString()])) }
             capture("live-$theme")
-            physicalTap(requireNotNull(geometry["GÖNDER"]))
+            physicalTap(requireNotNull(PremierFinalFixtureTiming.bounds["submit"]))
             val until=minOf(start+10_000L,SystemClock.elapsedRealtime()+3_000L)
             while(PremierFinalFixtureTiming.acceptedWord==null && SystemClock.elapsedRealtime()<until)SystemClock.sleep(30)
             assertEquals("Production keyboard did not submit the expected word", "masa",PremierFinalFixtureTiming.acceptedWord)
