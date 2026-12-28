@@ -55,6 +55,7 @@ internal fun MainPlayerProfileScreen(
     onRivals: () -> Unit = onSocial,
     onCompete: () -> Unit = {},
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var profile by remember { mutableStateOf<ProfileDto?>(OwnProfile.snapshot()) }
     var growth by remember { mutableStateOf<GrowthDashboardDto?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -65,12 +66,12 @@ internal fun MainPlayerProfileScreen(
         val id = backend.currentUserId()
         val profileTask = async { id?.let { runCatching { backend.getProfile(it) }.getOrNull() } }
         val growthTask = async { runCatching { backend.getGrowthDashboard() }.getOrNull() }
-        val cosmeticsTask = async { runCatching { backend.getEquippedCosmetics() }.getOrNull() }
+        val cosmeticsTask = async { gameRequestResult { backend.getEquippedCosmetics() } }
 
         val loadedProfile = profileTask.await()
         profile = loadedProfile
         growth = growthTask.await()
-        SonHarfCosmetics.apply(cosmeticsTask.await())
+        cosmeticsTask.await().onSuccess { SonHarfCosmetics.applyAndPersist(context,it) }
         loading = false
     }
 
@@ -143,9 +144,10 @@ internal fun MainPlayerProfileScreen(
             ProfileStatTile(Icons.Rounded.Star, sh("Puan", "Rating"), profileGrouped(rating), Modifier.weight(1f).fillMaxHeight())
         }
 
+        ProfileClubIdentity(backend,onCompete)
         ProfileRecordsSection(backend, onRivals = onRivals)
 
-        // Friends, Throne and events live on the home; the profile keeps only who you are.
+        // Full battles and events live on the home; the profile holds only identity and collection.
         ProfileCollectionEntry(onCollection)
         Spacer(Modifier.height(8.dp))
     }
@@ -367,4 +369,57 @@ private fun ChangeNameDialog(current: String, onDismiss: () -> Unit, onChanged: 
         },
         dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(sh("Vazgeç", "Cancel")) } },
     )
+}
+
+
+/** A member's profile identifies their club; it never awards an individual the weekly throne. */
+internal fun profileClubDefendsThrone(club: MyClubDto, state: ClubThroneState?): Boolean =
+    state != null && state.myClubId == club.clubId && state.owner?.clubId == club.clubId && state.state == "crowned"
+
+@Composable private fun ProfileClubIdentity(backend: OnlineGameBackend,onCompete:()->Unit) {
+    var club by remember { mutableStateOf<MyClubDto?>(null) }
+    var loaded by remember { mutableStateOf(false) }
+    var emblem by remember { mutableStateOf<ClubEmblem?>(null) }
+    var throne by remember { mutableStateOf<ClubThroneState?>(null) }
+    val foreground=rememberAppForeground()
+    LaunchedEffect(backend,foreground) {
+        if(!foreground)return@LaunchedEffect
+        // A network error is not evidence that the user has left their club.
+        gameRequestResult { backend.getMyClub() }.onSuccess { fresh ->
+            club=fresh
+            loaded=true
+            emblem=null
+            throne=null
+            if(fresh!=null) {
+                coroutineScope {
+                    val e=async { gameRequestResult { ClubEmblemsBackend.get(fresh.clubId) }.getOrNull() }
+                    val t=async { gameRequestResult { CompetitionCircuit.clubThrone() }.getOrNull() }
+                    emblem=e.await()?.takeIf { it.clubId==fresh.clubId }
+                    throne=t.await()?.takeIf { it.myClubId==fresh.clubId }
+                }
+            }
+        }
+    }
+    if(!loaded)return
+    ClubProfilePrestigeCard(club,emblem,throne,onCompete)
+}
+
+@Composable internal fun ClubProfilePrestigeCard(club:MyClubDto?,emblem:ClubEmblem?,throne:ClubThroneState?,onCompete:()->Unit) {
+    val defending=club!=null && profileClubDefendsThrone(club,throne)
+    val rank=throne?.standings?.firstOrNull { it.clubId==club?.clubId }
+    Surface(onClick=onCompete,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),
+        color=LobbyPalette.Paper,border=BorderStroke(if(defending)2.dp else 1.dp,if(defending)LobbyBrand.Gold else LobbyPalette.Line)) {
+        Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            if(club!=null && emblem!=null && emblem.clubId==club.clubId) ClubEmblemBadge(emblem.symbol,emblem.tone,42.dp)
+            else Icon(Icons.Rounded.EmojiEvents,null,tint=LobbyPalette.Accent,modifier=Modifier.size(36.dp))
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                Text(club?.let{"[${it.tag}] ${it.name}"}?:sh("Kulübünü bul","Find your club"),fontWeight=FontWeight.Bold,color=LobbyPalette.Ink,maxLines=1,overflow=TextOverflow.Ellipsis)
+                if(defending) Text(sh("Kulübün tahtı savunuyor","Your club is defending the throne"),fontWeight=FontWeight.Bold,color=LobbyPalette.Accent,fontSize=12.sp)
+                else if(rank!=null) Text(sh("${rank.wins} savaş galibiyeti · ${rank.regions} bölge","${rank.wins} war wins · ${rank.regions} regions"),color=LobbyPalette.Muted,fontSize=12.sp)
+                else if(club!=null) Text(sh("${club.memberCount}/${club.maxMembers} üye","${club.memberCount}/${club.maxMembers} members"),color=LobbyPalette.Muted,fontSize=12.sp)
+                else Text(sh("Takımınla Taht Savaşı’na katıl","Join the throne war with a team"),color=LobbyPalette.Muted,fontSize=12.sp)
+            }
+            Icon(Icons.Rounded.ChevronRight,null,tint=LobbyPalette.Accent)
+        }
+    }
 }
