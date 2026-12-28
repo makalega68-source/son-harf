@@ -999,12 +999,11 @@ private fun PanSiegeBoard(
                     }
                     // The skin's slab belongs to the board: it zooms and pans with the cells.
                     .wordSiegeBoardFrame(boardSkin, LocalWordSiegePlate.current)
-                    .graphicsLayer {
-                        // The free sculpted board already caches its field; avoid a second
-                        // full-board offscreen raster during pinch on that presentation.
-                        compositingStrategy = if (cacheAllowed && movingGrid && !cachedField)
-                            CompositingStrategy.Offscreen else CompositingStrategy.Auto
-                    }
+                    // A cached field is a single raster already. Do not create a second
+                    // RenderNode at all; purchased noncached skins can still use the pinch cache.
+                    .then(if(!cachedField && cacheAllowed) Modifier.graphicsLayer {
+                        compositingStrategy = if (movingGrid) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                    } else Modifier)
                     .then(socketGrid),
             ) {
                 repeat(WordSiegeBoardSpec.Size) { row ->

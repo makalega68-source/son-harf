@@ -137,9 +137,18 @@ private fun drawSiegeMaterialSocket(canvas:android.graphics.Canvas,bounds:androi
     paint.style=android.graphics.Paint.Style.FILL
 }
 
+/** Only the actual recessed sockets invalidate the raster; ownership/score updates do not. */
+internal data class SiegeSocketTile(val occupied:Boolean,val bonus:String?)
+internal fun siegeSocketLayout(board:List<WordSiegeCellDto>):List<SiegeSocketTile> =
+    List(WordSiegeBoardSpec.CellCount) { index ->
+        val cell=board.getOrElse(index){WordSiegeCellDto(bonus=WordSiegeBoardSpec.bonusAt(index))}
+        val occupied=cell.letter!=null
+        SiegeSocketTile(occupied,cell.bonus.takeUnless { occupied || cell.bonusUsed })
+    }
+
 /** One raster of the committed empty field, instead of a separate clip, gradient and draw call
  * for every square. Text, taps, drag targets, pending stones and highlights remain live. */
-internal fun Modifier.siegeSocketGrid(board: List<WordSiegeCellDto>, lowMemory:Boolean, palette:SiegeMaterialFieldPalette?=null): Modifier = drawWithCache {
+internal fun Modifier.siegeSocketGrid(sockets: List<SiegeSocketTile>, lowMemory:Boolean, palette:SiegeMaterialFieldPalette?=null): Modifier = drawWithCache {
     val count=WordSiegeBoardSpec.Size
     // Limit the static RGBA field to ~8 MiB (low-memory devices ~3.5 MiB).
     val cellSide=minOf(if(lowMemory)64 else 96,(size.minDimension/count).toInt().coerceAtLeast(1))
@@ -151,9 +160,9 @@ internal fun Modifier.siegeSocketGrid(board: List<WordSiegeCellDto>, lowMemory:B
     val inset=cellSide*(1.25f/52f)
     repeat(count){row->repeat(count){column->
         val index=WordSiegeBoardSpec.index(row,column)
-        val cell=board.getOrElse(index){WordSiegeCellDto(bonus=WordSiegeBoardSpec.bonusAt(index))}
-        if(cell.letter==null) {
-            val bonus=cell.bonus.takeUnless{cell.bonusUsed}
+        val socket=sockets[index]
+        if(!socket.occupied) {
+            val bonus=socket.bonus
             val left=column*cellSide+inset;val top=row*cellSide+inset
             bounds.set(left,top,(column+1)*cellSide-inset,(row+1)*cellSide-inset)
             if(palette==null) {
@@ -171,10 +180,11 @@ internal fun Modifier.siegeSocketGrid(board: List<WordSiegeCellDto>, lowMemory:B
     val context=LocalContext.current
     val cached=hasCachedSiegeField(skin)
     val palette=if(cached && skin==null)currentSiegeMaterialFieldPalette()else null
-    return remember(context,board,skin,cached,palette) {
+    val sockets=remember(board,cached){if(cached) siegeSocketLayout(board) else emptyList()}
+    return remember(context,sockets,skin,cached,palette) {
         if(!cached) Modifier else {
             val memory=context.getSystemService(ActivityManager::class.java)
-            Modifier.siegeSocketGrid(board, memory==null || memory.isLowRamDevice || memory.memoryClass<192,palette)
+            Modifier.siegeSocketGrid(sockets, memory==null || memory.isLowRamDevice || memory.memoryClass<192,palette)
         }
     }
 }

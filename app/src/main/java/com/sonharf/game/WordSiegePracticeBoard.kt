@@ -293,12 +293,11 @@ internal fun WordSiegePracticeBoard(
                     }
                     // The skin's slab belongs to the board: it zooms and pans with the cells.
                     .wordSiegeBoardFrame(boardSkin, LocalWordSiegePlate.current)
-                    .graphicsLayer {
-                        // The free sculpted board is already a cached field bitmap; a second
-                        // full-size offscreen layer only adds GPU work and memory pressure.
-                        compositingStrategy = if (cacheAllowed && movingGrid && !cachedField)
-                            CompositingStrategy.Offscreen else CompositingStrategy.Auto
-                    }
+                    // A cached field is a single raster already. Do not create a second
+                    // RenderNode at all; purchased noncached skins can still use the pinch cache.
+                    .then(if(!cachedField && cacheAllowed) Modifier.graphicsLayer {
+                        compositingStrategy = if (movingGrid) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                    } else Modifier)
                     .then(socketGrid),
             ) {
                 // The mascot's answer tiles pulse gold while they sit on the board, so it is clear
