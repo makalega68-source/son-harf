@@ -109,6 +109,7 @@ internal fun WordSiegePracticeBoard(
     val boardPx = tilePx * WordSiegeBoardSpec.Size
     val cacheAllowed = rememberSiegeGridCacheAllowed(boardPx)
     var movingGrid by remember { mutableStateOf(false) }
+    var gestureOverview by remember { mutableStateOf(true) }
     var viewport by remember { mutableStateOf(IntSize.Zero) }
     var closePan by remember { mutableStateOf(Offset.Zero) }
     var closeScale by remember { mutableFloatStateOf(WORD_SIEGE_PRACTICE_DOUBLE_TAP_SCALE) }
@@ -145,7 +146,7 @@ internal fun WordSiegePracticeBoard(
     var highlightedIndices by remember { mutableStateOf<Set<Int>>(emptySet()) }
     val highlightAlpha = remember { Animatable(0f) }
     // Invalidate the grid only when crossing the detail threshold, not for each zoom delta.
-    val overviewMode by remember(fitScale) { derivedStateOf { closeScale <= fitScale * 1.3f } }
+    val overviewMode by remember(fitScale) { derivedStateOf { if (movingGrid) gestureOverview else closeScale <= fitScale * 1.3f } }
 
     LaunchedEffect(moveEventKey, resolvedIndices) {
         val key = moveEventKey
@@ -256,7 +257,7 @@ internal fun WordSiegePracticeBoard(
                             movingGrid = false
                             reportZoom(closeScale)
                         }) { centroid, pan, zoom ->
-                            movingGrid = true
+                            if (!movingGrid) { gestureOverview = closeScale <= gestureFit * 1.3f; movingGrid = true }
                             val oldScale = closeScale
                             val newScale = (oldScale * zoom).coerceIn(gestureMin, WORD_SIEGE_PRACTICE_MAX_SCALE)
                             val ratio = if (oldScale > 0f) newScale / oldScale else 1f

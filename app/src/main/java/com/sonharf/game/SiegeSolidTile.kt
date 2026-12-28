@@ -230,20 +230,49 @@ internal object SiegeTilePictures {
     }
 }
 
-/** Replay one cached display list; no projection, shader creation or renderer thread per frame. */
+/** Bounded raster cache for board/rack sprites. A Perspective Picture is still the source
+ * of truth, but expensive path, shader and text playback happens only on cache miss.
+ * 8 MiB includes both size tiers; eviction never recycles a bitmap still held by a draw. */
+private object SiegeTileBitmaps {
+    private data class Key(val text:String,val value:String,val face:Int,val ink:Int,val detail:Int,val material:SiegeTileMaterial,val side:Int)
+    private val cache = object : LruCache<Key,android.graphics.Bitmap>(8*1024*1024) {
+        override fun sizeOf(key:Key,value:android.graphics.Bitmap):Int = value.allocationByteCount
+    }
+    fun get(text:String,value:String,face:Int,ink:Int,detail:Int,material:SiegeTileMaterial,side:Int):android.graphics.Bitmap {
+        val key=Key(text,value,face,ink,detail,material,side)
+        cache.get(key)?.let { return it }
+        val bitmap=android.graphics.Bitmap.createBitmap(side,side,android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas=NativeCanvas(bitmap)
+        canvas.drawPicture(SiegeTilePictures.get(text,value,face,ink,detail,material),RectF(0f,0f,side.toFloat(),side.toFloat()))
+        cache.put(key,bitmap)
+        return bitmap
+    }
+}
+
+/** Cached sprites keep the bevel, material, glyph and territory colours intact while moving. */
 @Composable internal fun SiegeSolidTile(text: String, value: String, face: Color, ink: Color,
     modifier: Modifier, description: String, used: Boolean = false,material:SiegeTileMaterial=selectedSiegeMaterial(WordSiegeBoardSkins.active, SonHarfCosmetics.tileSkinId)) {
-    val target = remember { RectF() }
     val accessible = if (description.isBlank()) modifier else modifier.semantics { contentDescription = description }
-    Canvas(accessible) {
-        val side = size.minDimension
-        val canvas = drawContext.canvas.nativeCanvas
-        val token = canvas.save()
-        try {
-            if (side < 2f) return@Canvas
-            if (used) canvas.saveLayerAlpha(0f, 0f, size.width, size.height, 75)
-            target.set(0f, 0f, size.width, size.height)
-            canvas.drawPicture(SiegeTilePictures.get(text, value, face.toArgb(), ink.toArgb(), if (side >= 90f) 6 else 2,material), target)
-        } finally { canvas.restoreToCount(token) }
-    }
+    Canvas(accessible.drawWithCache {
+        val side=size.minDimension
+        val detail=if(side>=90f) 6 else 2
+        val texture=if(side>=2f && side<=320f) SiegeTileBitmaps.get(text,value,face.toArgb(),ink.toArgb(),detail,material,
+            if(side>=90f) 256 else 128) else null
+        val target=RectF(0f,0f,size.width,size.height)
+        val paint=Paint(Paint.FILTER_BITMAP_FLAG).apply{alpha=if(used)75 else 255}
+        onDrawBehind {
+            val canvas=drawContext.canvas.nativeCanvas
+            if(side>=2f) {
+                if(texture!=null)canvas.drawBitmap(texture,null,target,paint)
+                else {
+                    // Large store previews remain resolution independent.
+                    val token=canvas.save()
+                    try {
+                        if(used)canvas.saveLayerAlpha(0f,0f,size.width,size.height,75)
+                        canvas.drawPicture(SiegeTilePictures.get(text,value,face.toArgb(),ink.toArgb(),detail,material),target)
+                    }finally{canvas.restoreToCount(token)}
+                }
+            }
+        }
+    }) { }
 }

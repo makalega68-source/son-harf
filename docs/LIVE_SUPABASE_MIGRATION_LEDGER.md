@@ -148,3 +148,31 @@ Yedi tablo RLS açık kapalı `tahti_competition` şemasındadır; yedi public R
 - Canlı migration: `20261227201917_atelier_transcript_score_bounds`; repo kaynağı: `supabase/migrations/20261227190000_atelier_transcript_score_bounds.sql`. Canlı uygulama öncesinde açık günlük/turnuva koşusu bulunmaması için ek koruma kullanıldı. 11 tamamlanmış günlük ve 2 turnuva kaydının tamamı yeni genel puan sınırları içindeydi; önceki sonuçlar yeniden yazılmadı.
 - [İzole kabul 52164355228](https://github.com/makalega68-source/son-harf/actions/runs/52164355228) geçti. Turnuva kelimeleri kanonikleştirilir, tekrar/uygunsuz sözlük girdileri ve gerçek kelime/kombo aritmetiği dışındaki puanlar reddedilir. Eski günlük RPC değişmeden 3–7 harf, görev ve kombo aralıklarını denetler. Bu hâlâ tam harf dizisi sunucu ispatı değildir.
 - Canlı rollback'li sentetik kimlik kontrolü: şişirilmiş skor ve kombo reddedildi, geçerli aralık mevcut koşu olmadığı için `no_open_run` verdi; yardımcı fonksiyon 0–4 kelime için doğru değerleri üretti. Her iki public RPC anonim kapalı, authenticated açık; private yardımcı anonim ve authenticated kapalı. Güvenlik danışmanı toplamı değişmedi (86 mevcut bulgu). Gerçek kullanıcı verisi yazılmadı. Canlı tam oyunculu turnuva testi ayrı kabul kapısıdır.
+
+
+## 28 Aralık 2026 — Uyumluluk, kulüp tahtı, kozmetik ve Atölye
+
+Canlı migration geçmişinden doğrulanan ileri migration kayıtları (canlı timestamp, ad):
+
+| Version | Ad |
+|---|---|
+| `20261228101049` | `restore_archived_theme_equipment` |
+| `20261228101100` | `sonharf_timeout_compatibility` |
+| `20261228101102` | `sonharf_simultaneous_final_v1` |
+| `20261228101104` | `club_throne_v1` |
+| `20261228101106` | `retire_individual_throne` |
+| `20261228101108` | `club_emblem_v1` |
+| `20261228101110` | `club_throne_emblem_snapshots` |
+| `20261228122052` | `club_member_management_v1` |
+| `20261228122103` | `atelier_personal_weekly_v1` |
+| `20261228122105` | `independent_siege_tile_collections` |
+| `20261228122107` | `atelier_daily_transcript_v3` |
+
+- Uygulama öncesi 27 profil, 945 envanter, 1.303.374 toplam Son Coin, 1 kulüp/1 üye, 17 günlük Atölye koşusu ve 83 mağaza ürünü; açık Son Harf/Arena karşılaşması yoktu. Sonra profil, bakiye, kulüp/üye ve koşu sayıları aynı; 86 mağaza ürünü ve 951 envanter (mevcut sahip/test grant kuralına göre üç yeni koleksiyon için altı kayıt).
+- Gerçek son tarihli 10 sn hazırlık + 10 sn eşzamanlı Son Harf finali iki ayrı sentetik kullanıcı bağlamında canlı RPC ile doğrulandı: gizli kelimeler, yetkisiz erişim, geçersiz kelime, zaman aşımı, doğru kazanan, tekil istatistik.
+- 5'e 5 kulüp savaşı on sentetik kimlikle canlı RPC üzerinden doğrulandı: üyelik, roller, arma, on farklı katılımcı, saldırı/savunma, savaşta üye çıkarma engeli, ayrılma/teslim, bölge ve tahta sıralaması.
+- Akıl Savaşı: aynı yedi harf, rakibin kelimelerinin gizliliği, ortak kelime sıfır/farklı harf başına 10, tekrar isteği, katılımcı olmayan erişim engeli.
+- Mağaza: kesin debit, çift satın alma engeli, arşiv teması ve bağımsız taş görünümü birlikte, varsayılan taşa dönüş, sahiplik ve yetersiz bakiye engeli. Atölye v3: erken bitirme, tekrar, geçersiz kelime, skor şişirme, eski RPC ile bypass engeli, idempotent skor ve özel haftalık rapor.
+- Bu kontrollü testler gerçek canlı veritabanında yalnız geçici sentetik kimlikler üzerinde çalıştırıldı; her fixture ve yazım nested transaction rollback ile geri alındı. Bazı testlerde geçici odanın harfleri veya saatleri deterministik sonuç için değiştirildi; gerçek cihazlar arası uçtan uca test değildir.
+- Yeni public RPC'ler anonim erişime kapalı; özel resolver istemci erişimine kapalı. Eski sonuçlar ve satın alınmış haklar korunuyor. Atölye v3 kelime ispatı tam rack/task replay değildir.
+- Android QA kaynak `30da06c04bbc0c11cf1d63f98a322202ddea3bdc`: [562 birim testi, 9 cihaz kabul testi](https://github.com/makalega68-source/son-harf/actions/runs/52247291659) (hatasız). Pixel 6 / API 35 debug yazılımsal GPU pinch ölçümü 144 frame, median 1134.44 ms, p95 1610.82 ms (önceki percentile tanımı). 60 FPS doğrulanmadı; kare gecikmesi optimizasyonu gerekiyor. 

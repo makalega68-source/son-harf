@@ -712,6 +712,7 @@ private fun PanSiegeBoard(
     val boardPx = tilePx * WordSiegeBoardSpec.Size
     val cacheAllowed = rememberSiegeGridCacheAllowed(boardPx)
     var movingGrid by remember { mutableStateOf(false) }
+    var gestureOverview by remember { mutableStateOf(true) }
     var viewport by remember(gameId) { mutableStateOf(IntSize.Zero) }
     var closePan by remember(gameId) { mutableStateOf(Offset.Zero) }
     var dragging by remember(gameId) { mutableStateOf(false) }
@@ -761,7 +762,7 @@ private fun PanSiegeBoard(
     val borderWidthQuarterDp by remember(transformState) {
         derivedStateOf { kotlin.math.round(wordSiegeBoardBorderWidthDp(transform.scale) * 4f) / 4f }
     }
-    val overviewMode by remember(closeScaleState, fitScale) { derivedStateOf { closeScaleState.value <= fitScale * 1.3f } }
+    val overviewMode by remember(closeScaleState, fitScale) { derivedStateOf { if (movingGrid) gestureOverview else closeScaleState.value <= fitScale * 1.3f } }
     // Like Kelimelik: zooming in tells the screen to fold its header into a slim strip, so the board
     // gets that room; zooming back out brings the large cards back. Two thresholds keep the fold
     // from flickering as the board's own size changes with it.
@@ -961,7 +962,7 @@ private fun PanSiegeBoard(
                         movingGrid = false
                         if (pinching) { pinching = false; settleFold(gestureFit) }
                     }) { centroid, pan, zoom ->
-                        movingGrid = true
+                        if (!movingGrid) { gestureOverview = currentGestureTransform.value.scale <= gestureFit * 1.3f; movingGrid = true }
                         if (zoom != 1f) pinching = true
                         val before = currentGestureTransform.value
                         val oldScale = before.scale
