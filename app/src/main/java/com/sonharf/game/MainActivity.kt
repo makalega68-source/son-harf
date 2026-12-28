@@ -257,44 +257,7 @@ class MainActivity : ComponentActivity() {
         safeSetContent {
             val statusBarBackground = SonHarfTheme.Background
             SideEffect { applyThemeStatusBar(window, statusBarBackground) }
-            val appColors = if (SonHarfTheme.IsDark) {
-                darkColorScheme(
-                    primary = SonHarfBlue,
-                    secondary = SonHarfCyan,
-                    tertiary = SonHarfGreen,
-                    background = SonHarfBg,
-                    surface = SonHarfSurface,
-                    surfaceVariant = SonHarfSurface2,
-                    onPrimary = SonHarfTheme.OnPrimary,
-                    onSecondary = SonHarfTheme.OnSecondary,
-                    onTertiary = SonHarfTheme.OnTertiary,
-                    onBackground = SonHarfText,
-                    onSurface = SonHarfText,
-                    onSurfaceVariant = SonHarfText,
-                    error = SonHarfPink,
-                )
-            } else {
-                lightColorScheme(
-                    primary = SonHarfBlue,
-                    secondary = SonHarfCyan,
-                    tertiary = SonHarfGreen,
-                    background = SonHarfBg,
-                    surface = SonHarfSurface,
-                    surfaceVariant = SonHarfSurface2,
-                    onPrimary = Color.White,
-                    onSecondary = Color.White,
-                    onTertiary = Color.White,
-                    onBackground = SonHarfText,
-                    onSurface = SonHarfText,
-                    onSurfaceVariant = SonHarfText,
-                    error = SonHarfPink,
-                )
-            }
-            MaterialTheme(
-                colorScheme = appColors,
-                typography = SonHarfTypography,
-                shapes = SonHarfShapes,
-            ) {
+            SonHarfMaterialTheme {
                 if (GoogleBrowser.exchanging) GoogleVerificationScreen() else AppStartupGate(
                     clearUnrememberedSession = clearUnrememberedSession,
                     passwordRecoveryRequested = passwordRecoveryRequested,
@@ -310,6 +273,50 @@ class MainActivity : ComponentActivity() {
 
         handleAuthDeepLink(intent)
     }
+}
+
+/** Shared between the actual app and the debug Android QA host. */
+@Composable
+internal fun SonHarfMaterialTheme(content:@Composable ()->Unit) {
+    val appColors = if (SonHarfTheme.IsDark) {
+        darkColorScheme(
+            primary = SonHarfBlue,
+            secondary = SonHarfCyan,
+            tertiary = SonHarfGreen,
+            background = SonHarfBg,
+            surface = SonHarfSurface,
+            surfaceVariant = SonHarfSurface2,
+            onPrimary = SonHarfTheme.OnPrimary,
+            onSecondary = SonHarfTheme.OnSecondary,
+            onTertiary = SonHarfTheme.OnTertiary,
+            onBackground = SonHarfText,
+            onSurface = SonHarfText,
+            onSurfaceVariant = SonHarfText,
+            error = SonHarfPink,
+        )
+    } else {
+        lightColorScheme(
+            primary = SonHarfBlue,
+            secondary = SonHarfCyan,
+            tertiary = SonHarfGreen,
+            background = SonHarfBg,
+            surface = SonHarfSurface,
+            surfaceVariant = SonHarfSurface2,
+            onPrimary = Color.White,
+            onSecondary = Color.White,
+            onTertiary = Color.White,
+            onBackground = SonHarfText,
+            onSurface = SonHarfText,
+            onSurfaceVariant = SonHarfText,
+            error = SonHarfPink,
+        )
+    }
+    MaterialTheme(
+        colorScheme = appColors,
+        typography = SonHarfTypography,
+        shapes = SonHarfShapes,
+        content = content,
+    )
 }
 
 @Composable

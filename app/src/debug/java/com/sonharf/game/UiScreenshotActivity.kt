@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -84,10 +85,12 @@ class UiScreenshotActivity : ComponentActivity() {
         setContent {
             val statusBarBackground = SonHarfTheme.Background
             SideEffect { applyThemeStatusBar(window, statusBarBackground) }
+            SonHarfMaterialTheme {
             if (intent.hasExtra("review_stage")) EntryAndStoreReview(intent.getStringExtra("review_stage").orEmpty())
             else if (intent.hasExtra("game_stage")) GameStageFixture(intent.getStringExtra("game_stage").orEmpty())
             else if (intent.getBooleanExtra("walnut_ivory_board", false)) WalnutIvoryScreenshotFixture()
             else PremiumUnifiedProApp(onSignedOut = {})
+            }
         }
     }
 }
@@ -148,8 +151,10 @@ private fun WalnutIvoryScreenshotFixture() {
   "workshop-ai" -> WorkshopAiScreen(onBack = {})
   // Only the rack is seeded; production AI, canonical dictionary, actual clock and UI are unchanged.
   "workshop-ai-repeat" -> WorkshopAiScreen(onBack = {}, rackFactory = { _, _ -> "masakil" })
-  "learning" -> LearningJournalScreen("qa-learning",onBack={})
-  "special-day" -> DailyWordEventScreen(DailyWordEvent.MIX,"qa-learning",special=SpecialDayWindow(specialDayCatalog.first(),java.time.LocalDate.parse("2027-01-01")),onExit={})
+  "learning" -> Box(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding()) { LearningJournalScreen("qa-learning",onBack={}) }
+  "special-day" -> Box(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding()) { DailyWordEventScreen(DailyWordEvent.MIX,"qa-learning",special=SpecialDayWindow(specialDayCatalog.first(),java.time.LocalDate.parse("2027-01-01")),onExit={}) }
+  "daily-cipher" -> Box(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding()) { DailyCipherScreen(onBack={}) }
+  "events-calendar" -> Box(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding()) { EventsCalendarScreen(onBack={},onAtelier={},onThrone={}) }
   "tile-materials" -> Column(Modifier.fillMaxSize().background(SonHarfTheme.Background).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
      Text("3B taş materyalleri",color=SonHarfTheme.TextPrimary,fontWeight=FontWeight.Black,fontSize=20.sp)
      listOf(Triple("board_river_valley","Nehir Vadisi","River Valley"),Triple("board_frost_citadel","Buz Kalesi","Frost Citadel"),Triple("board_obsidian","Obsidyen","Obsidian")).forEach { (id,tr,en)->

@@ -20,11 +20,6 @@ import com.sonharf.game.data.SocialActivityDto
 /** Debug-only verification of production entry, navigation, product cards and adaptive icons. */
 @Composable
 internal fun EntryAndStoreReview(stage: String) {
-    val scheme = if (SonHarfTheme.IsDark) darkColorScheme(
-        primary = Hf.Green, background = Hf.Ground, surface = Hf.Surface, onSurface = Hf.Text,
-        secondaryContainer = SonHarfTheme.PrimarySoft, onSecondaryContainer = Hf.Text,
-    ) else lightColorScheme(primary = Hf.Green, background = Hf.Ground, surface = Hf.Surface, onSurface = Hf.Text)
-    MaterialTheme(colorScheme = scheme) {
         when {
             stage == "mascot-drag" -> Box(Modifier.fillMaxSize().background(Hf.Ground).statusBarsPadding().navigationBarsPadding()) {
                 Text("MASKOT · SÜRÜKLE", Modifier.align(Alignment.TopCenter).padding(16.dp), color = Hf.Text)
@@ -62,7 +57,10 @@ internal fun EntryAndStoreReview(stage: String) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) { MainAudioSettingsGroup() }
             stage.startsWith("welcome") -> IntroWelcomeScreen {}
-            stage.startsWith("store") -> EconomyShopScreen(onCollection = {}, onPro = {})
+            stage.startsWith("store") -> Box(Modifier.fillMaxSize().background(SonHarfTheme.Background).statusBarsPadding().navigationBarsPadding()) {
+                if(SonHarfCosmetics.petrolMenus) PremiumMenuBackdrop(Modifier.matchParentSize())
+                EconomyShopScreen(onCollection = {}, onPro = {})
+            }
             stage == "inbox-dark" -> Column(Modifier.fillMaxSize().background(Hf.Ground).statusBarsPadding().padding(16.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Text("AKTİVİTE",color=Hf.Text,fontSize=24.sp,fontWeight=FontWeight.Black)
                 listOf("your_turn","rematch","friend_accepted").forEachIndexed { i,kind ->
@@ -98,5 +96,4 @@ internal fun EntryAndStoreReview(stage: String) {
                 WordSiegeMascot(moveId = null, lastMoveMine = false, pendingCells = emptyList(), playerTurn = false, requestedEmotion = WordSiegeMascotEmotion.HAPPY, modifier = Modifier.size(160.dp))
             }
         }
-    }
 }
