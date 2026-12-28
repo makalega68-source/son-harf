@@ -155,6 +155,30 @@ private fun WalnutIvoryScreenshotFixture() {
   "special-day" -> Box(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding()) { DailyWordEventScreen(DailyWordEvent.MIX,"qa-learning",special=SpecialDayWindow(specialDayCatalog.first(),java.time.LocalDate.parse("2027-01-01")),onExit={}) }
   "daily-cipher" -> Box(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding()) { DailyCipherScreen(onBack={}) }
   "events-calendar" -> Box(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding()) { EventsCalendarScreen(onBack={},onAtelier={},onThrone={}) }
+  "profile-theme" -> Column(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+      MainScreenHeader(sh("Profil","Profile"),"")
+      ProfileHero(me,"Bronz Lig",617,64,LobbyPalette.Ink,false,{}, {})
+  }
+  "weekly-report" -> Column(Modifier.fillMaxSize().background(LobbyPalette.Paper).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+      Text(sh("Haftalık Performans","Weekly Performance"),color=LobbyPalette.Ink,fontWeight=FontWeight.Bold,fontSize=22.sp)
+      WeeklyModeLine("Son Harf",WeeklyModeReport(WeeklyPeriod(10,7),WeeklyPeriod(8,4),false))
+      WorkshopReportLine(AtelierPersonalReport(listOf(AtelierDurationReport(60,AtelierReportPeriod(3,28,300,230),AtelierReportPeriod(2,18,240,190)))))
+      ArenaReportLines(ArenaPersonalReport(listOf(ArenaReportMode("mind",WeeklyPeriod(4,3),WeeklyPeriod(2,1)),ArenaReportMode("clubs",WeeklyPeriod(2,1),WeeklyPeriod(1,0)))))
+  }
+  "social-search" -> Column(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+      MainScreenHeader("Arkadaşlar","")
+      Text("Oyuncu bul",color=LobbyPalette.Ink,fontWeight=FontWeight.Bold)
+      SocialPlayerSearchField("Selin"){}
+  }
+  "chat-theme" -> Column(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding().padding(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+      MascotChatHeader({})
+      MascotMessageBubble(MascotChatMessage(1L,"Merhaba! Kelime defterinde yeni bir kelime keşfedelim mi?",true))
+      MascotMessageBubble(MascotChatMessage(2L,"Bugün bir yeni kelime öğrenmek istiyorum.",false))
+      ChatComposer("Bir ipucu verir misin?",{},true,{},true)
+  }
+  "missions-theme" -> Box(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding()) {
+      MainRetentionScreen(OnlineGameBackend(),onBack={},onPlay={},onDailyChallenge={})
+  }
   "tile-materials" -> Column(Modifier.fillMaxSize().background(SonHarfTheme.Background).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
      Text("3B taş materyalleri",color=SonHarfTheme.TextPrimary,fontWeight=FontWeight.Black,fontSize=20.sp)
      listOf(Triple("board_river_valley","Nehir Vadisi","River Valley"),Triple("board_frost_citadel","Buz Kalesi","Frost Citadel"),Triple("board_obsidian","Obsidyen","Obsidian")).forEach { (id,tr,en)->

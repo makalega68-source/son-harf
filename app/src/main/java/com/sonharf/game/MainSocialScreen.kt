@@ -132,7 +132,7 @@ internal fun MainSocialScreen(
                                 fontWeight = FontWeight.Black, fontSize = 17.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                             Text(sh("İstekleri yine de kabul edebilir, rakiplerine rövanş atabilirsin.", "You can still accept requests and rematch your rivals."),
                                 color = MainUi.Muted, fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                            Button(onClick = onPro, colors = ButtonDefaults.buttonColors(containerColor = MainUi.Gold, contentColor = Color.White)) {
+                            Button(onClick = onPro, colors = ButtonDefaults.buttonColors(containerColor = MainUi.Gold, contentColor = if(SonHarfTheme.IsDark) Color(0xFF382608) else Color.White)) {
                                 Text(sh("PRO'YU GÖR", "SEE PRO"), fontWeight = FontWeight.Black)
                             }
                         }
@@ -203,7 +203,7 @@ internal fun MainSocialScreen(
                                         ProfilePhotoAvatar(friend.avatarPath, friend.displayName, 30.dp, visible = friend.avatarVisibility != "hidden", accent = if (friend.isVip) MainUi.Gold else MainUi.Blue, gender = friend.gender, frameId = rememberPlayerFrame(friend.id))
                                         Spacer(Modifier.width(8.dp))
                                         Text(friend.displayName, color = MainUi.Text, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
-                                        Text(friend.rating.toString(), color = MainUi.Blue, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                                        Text(friend.rating.toString(), color = LobbyPalette.Accent, fontSize = 10.sp, fontWeight = FontWeight.Black)
                                     }
                                 }
                             }
@@ -220,21 +220,7 @@ internal fun MainSocialScreen(
                     Surface(shape = RoundedCornerShape(18.dp), color = MainUi.Surface, border = BorderStroke(1.dp, MainUi.Border)) {
                         Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             Text(sh("OYUNCU BUL", "FIND PLAYER"), color = MainUi.Text, fontSize = 12.sp, fontWeight = FontWeight.Black)
-                            OutlinedTextField(
-                                value = query,
-                                onValueChange = { query = it.take(24) },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true,
-                                placeholder = { Text(sh("En az 2 harf yaz", "Type at least 2 characters"), fontSize = 11.sp) },
-                                leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                                shape = RoundedCornerShape(14.dp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = MainUi.Blue,
-                                    unfocusedBorderColor = MainUi.Border,
-                                    focusedContainerColor = Color.White,
-                                    unfocusedContainerColor = Color.White,
-                                ),
-                            )
+                            SocialPlayerSearchField(query) { query=it.take(24) }
                             Button(
                                 onClick = {
                                     if (query.trim().length < 2 || busyKey != null) return@Button
@@ -396,7 +382,7 @@ private fun MainFriendCard(
                 }
                 Text(
                     if (playing) sh("Oyunda", "Playing") else if (online) sh("Oynamaya hazır", "Ready to play") else sh("Çevrimdışı", "Offline"),
-                    color = if (online) MainUi.Green else MainUi.Muted,
+                    color = if (online) LobbyPalette.SuccessText else MainUi.Muted,
                     fontSize = 9.sp,
                 )
                 Text("${ratingLeagueProgress(friend.rating).leagueName} • ${friend.rating}", color = MainUi.Muted, fontSize = 8.sp)
@@ -433,11 +419,29 @@ private fun MainSocialEmpty(
     Surface(shape = RoundedCornerShape(20.dp), color = MainUi.Surface, border = BorderStroke(1.dp, MainUi.Border)) {
         Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Surface(shape = CircleShape, color = MainUi.BlueSoft) {
-                Icon(icon, null, tint = MainUi.Blue, modifier = Modifier.padding(12.dp).size(28.dp))
+                Icon(icon, null, tint = LobbyPalette.Accent, modifier = Modifier.padding(12.dp).size(28.dp))
             }
             Text(title, color = MainUi.Text, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
             Text(body, color = MainUi.Muted, fontSize = 10.sp, textAlign = TextAlign.Center)
-            TextButton(onClick = onAction) { Text(action, color = MainUi.Blue, fontWeight = FontWeight.Black) }
+            TextButton(onClick = onAction) { Text(action, color = LobbyPalette.Accent, fontWeight = FontWeight.Black) }
         }
     }
+}
+
+/** Shared by live player search and the debug-only visual contrast fixture. */
+@Composable
+internal fun SocialPlayerSearchField(query:String,onChange:(String)->Unit) {
+    OutlinedTextField(
+        value=query,onValueChange=onChange,modifier=Modifier.fillMaxWidth(),singleLine=true,
+        placeholder={Text(sh("En az 2 harf yaz","Type at least 2 characters"),fontSize=11.sp)},
+        leadingIcon={Icon(Icons.Rounded.Search,null)},shape=RoundedCornerShape(14.dp),
+        colors=OutlinedTextFieldDefaults.colors(
+            focusedBorderColor=LobbyPalette.Accent,unfocusedBorderColor=MainUi.Border,
+            focusedContainerColor=MainUi.Surface,unfocusedContainerColor=MainUi.Surface,
+            focusedTextColor=MainUi.Text,unfocusedTextColor=MainUi.Text,
+            focusedPlaceholderColor=MainUi.Muted,unfocusedPlaceholderColor=MainUi.Muted,
+            focusedLeadingIconColor=LobbyPalette.Accent,unfocusedLeadingIconColor=MainUi.Muted,
+            cursorColor=LobbyPalette.Accent,
+        )
+    )
 }

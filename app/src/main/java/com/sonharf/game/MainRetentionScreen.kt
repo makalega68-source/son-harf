@@ -89,7 +89,7 @@ internal fun MainRetentionScreen(
         }
 
         if (loading) {
-            item { LinearProgressIndicator(Modifier.fillMaxWidth(), color = MainUi.Blue, trackColor = MainUi.BlueSoft) }
+            item { LinearProgressIndicator(Modifier.fillMaxWidth(), color = LobbyPalette.Accent, trackColor = MainUi.BlueSoft) }
         }
 
         item {
@@ -100,8 +100,8 @@ internal fun MainRetentionScreen(
             ) {
                 Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Surface(shape = CircleShape, color = Color.White) {
-                            Icon(Icons.Rounded.Bolt, null, tint = MainUi.Blue, modifier = Modifier.padding(9.dp).size(23.dp))
+                        Surface(shape = CircleShape, color = LobbyPalette.Paper) {
+                            Icon(Icons.Rounded.Bolt, null, tint = LobbyPalette.Accent, modifier = Modifier.padding(9.dp).size(23.dp))
                         }
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
@@ -113,8 +113,8 @@ internal fun MainRetentionScreen(
                     LinearProgressIndicator(
                         progress = { xpProgress },
                         modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
-                        color = MainUi.Blue,
-                        trackColor = Color.White,
+                        color = LobbyPalette.Accent,
+                        trackColor = LobbyPalette.Paper,
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("${g?.levelProgress ?: 0}/${g?.levelTarget ?: 500}", color = MainUi.Muted, fontSize = 9.sp)
@@ -171,19 +171,19 @@ internal fun MainRetentionScreen(
                             shape = RoundedCornerShape(14.dp),
                             border = BorderStroke(1.dp, MainUi.Blue.copy(alpha = .38f)),
                         ) {
-                            Text(sh("GÜNLÜK OYUNLAR", "DAILY GAMES"), color = MainUi.Blue, fontWeight = FontWeight.Black, fontSize = 9.sp)
+                            Text(sh("GÜNLÜK OYUNLAR", "DAILY GAMES"), color = LobbyPalette.Accent, fontWeight = FontWeight.Black, fontSize = 9.sp)
                         }
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(sh("3 düello tamamla", "Complete 3 duels"), color = MainUi.Text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            Text("${(g?.matchesToday ?: 0).coerceAtMost(3)}/3", color = MainUi.Blue, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                            Text("${(g?.matchesToday ?: 0).coerceAtMost(3)}/3", color = LobbyPalette.Accent, fontSize = 10.sp, fontWeight = FontWeight.Black)
                         }
                         LinearProgressIndicator(
                             progress = { ((g?.matchesToday ?: 0).coerceAtMost(3) / 3f) },
                             modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                            color = MainUi.Green,
+                            color = LobbyPalette.SuccessText,
                             trackColor = MainUi.SurfaceSoft,
                         )
                         Button(
@@ -218,7 +218,7 @@ internal fun MainRetentionScreen(
                 color = MainUi.BlueSoft,
             ) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text(sh("YAKIN HEDEF", "NEARBY GOAL"), color = MainUi.Blue, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                    Text(sh("YAKIN HEDEF", "NEARBY GOAL"), color = LobbyPalette.Accent, fontSize = 9.sp, fontWeight = FontWeight.Black)
                     Text(
                         if (league.nextAt == null) sh("En üst ligdesin", "You are in the top league")
                         else sh("${league.nextLeagueName} için ${league.pointsToNext} puan", "${league.pointsToNext} points to ${league.nextLeagueName}"),
@@ -229,8 +229,8 @@ internal fun MainRetentionScreen(
                     LinearProgressIndicator(
                         progress = { league.progress },
                         modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
-                        color = MainUi.Blue,
-                        trackColor = Color.White,
+                        color = LobbyPalette.Accent,
+                        trackColor = LobbyPalette.Paper,
                     )
                     Text(sh("Bir maç daha oynayarak hedefe yaklaş", "Play one more match to move closer"), color = MainUi.Muted, fontSize = 9.sp)
                 }
@@ -321,7 +321,7 @@ internal fun MainRetentionScreen(
                     LinearProgressIndicator(
                         progress = { (milestone.progress.toFloat() / milestone.target.coerceAtLeast(1)).coerceIn(0f, 1f) },
                         modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
-                        color = if (milestone.unlocked) MainUi.Gold else MainUi.Blue,
+                        color = if (milestone.unlocked) MainUi.Gold else LobbyPalette.Accent,
                         trackColor = MainUi.SurfaceSoft,
                     )
                     if (milestone.unlocked && !milestone.claimed) {
@@ -337,7 +337,7 @@ internal fun MainRetentionScreen(
                                 }
                             },
                             modifier = Modifier.align(Alignment.End),
-                        ) { Text(sh("ÖDÜLÜ AL", "CLAIM"), color = MainUi.Blue, fontSize = 9.sp, fontWeight = FontWeight.Black) }
+                        ) { Text(sh("ÖDÜLÜ AL", "CLAIM"), color = LobbyPalette.Accent, fontSize = 9.sp, fontWeight = FontWeight.Black) }
                     }
                 }
             }
@@ -355,7 +355,7 @@ internal fun MainRetentionScreen(
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(sh("Açılan başarımlar", "Unlocked achievements"), color = MainUi.Text, fontWeight = FontWeight.Bold)
-                        Text("$unlocked/${achievements.size}", color = MainUi.Blue, fontWeight = FontWeight.Black)
+                        Text("$unlocked/${achievements.size}", color = LobbyPalette.Accent, fontWeight = FontWeight.Black)
                     }
                     achievements.take(5).forEach { achievement ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -368,7 +368,7 @@ internal fun MainRetentionScreen(
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.weight(1f),
                             )
-                            Text(if (achievement.unlocked) "✓" else "${achievement.currentValue}/${achievement.target}", color = if (achievement.unlocked) MainUi.Green else MainUi.Muted, fontSize = 9.sp)
+                            Text(if (achievement.unlocked) "✓" else "${achievement.currentValue}/${achievement.target}", color = if (achievement.unlocked) LobbyPalette.SuccessText else MainUi.Muted, fontSize = 9.sp)
                         }
                     }
                 }
@@ -428,7 +428,7 @@ private fun MainUnifiedMissionCard(
     ) {
         Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (complete) Icons.Rounded.CheckCircle else Icons.Rounded.TrackChanges, null, tint = if (complete) MainUi.Green else MainUi.Blue)
+                Icon(if (complete) Icons.Rounded.CheckCircle else Icons.Rounded.TrackChanges, null, tint = if (complete) LobbyPalette.SuccessText else LobbyPalette.Accent)
                 Spacer(Modifier.width(9.dp))
                 Column(Modifier.weight(1f)) {
                     Text(if (SonHarfUiState.isEnglish) mission.titleEn else mission.titleTr, color = MainUi.Text, fontSize = 12.sp, fontWeight = FontWeight.Black)
@@ -439,15 +439,15 @@ private fun MainUnifiedMissionCard(
             LinearProgressIndicator(
                 progress = { (mission.progress.toFloat() / mission.target.coerceAtLeast(1)).coerceIn(0f, 1f) },
                 modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
-                color = if (complete) MainUi.Green else MainUi.Blue,
+                color = if (complete) LobbyPalette.SuccessText else LobbyPalette.Accent,
                 trackColor = MainUi.SurfaceSoft,
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("${mission.progress.coerceAtMost(mission.target)}/${mission.target}", color = MainUi.Muted, fontSize = 9.sp)
                 when {
-                    mission.claimed -> Text(sh("ALINDI", "CLAIMED"), color = MainUi.Green, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                    mission.claimed -> Text(sh("ALINDI", "CLAIMED"), color = LobbyPalette.SuccessText, fontSize = 9.sp, fontWeight = FontWeight.Black)
                     complete -> Button(onClick = onClaim, enabled = !busy, contentPadding = PaddingValues(horizontal = 13.dp, vertical = 6.dp), shape = RoundedCornerShape(11.dp)) { Text(if (busy) "…" else sh("ÖDÜLÜ AL", "CLAIM"), fontSize = 8.sp, fontWeight = FontWeight.Black) }
-                    else -> TextButton(onClick = onPlay, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text(sh("OYNA", "PLAY"), color = MainUi.Blue, fontSize = 9.sp, fontWeight = FontWeight.Black) }
+                    else -> TextButton(onClick = onPlay, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text(sh("OYNA", "PLAY"), color = LobbyPalette.Accent, fontSize = 9.sp, fontWeight = FontWeight.Black) }
                 }
             }
         }
@@ -472,13 +472,13 @@ private fun MainLegacyGoalCard(
             LinearProgressIndicator(
                 progress = { (goal.progress.toFloat() / goal.target.coerceAtLeast(1)).coerceIn(0f, 1f) },
                 modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
-                color = if (complete) MainUi.Green else MainUi.Blue,
+                color = if (complete) LobbyPalette.SuccessText else LobbyPalette.Accent,
                 trackColor = MainUi.SurfaceSoft,
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("${goal.progress.coerceAtMost(goal.target)}/${goal.target}", color = MainUi.Muted, fontSize = 9.sp)
                 when {
-                    goal.claimed -> Text(sh("ALINDI", "CLAIMED"), color = MainUi.Green, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                    goal.claimed -> Text(sh("ALINDI", "CLAIMED"), color = LobbyPalette.SuccessText, fontSize = 9.sp, fontWeight = FontWeight.Black)
                     complete -> TextButton(onClick = onClaim, enabled = !busy) { Text(if (busy) "…" else sh("ÖDÜLÜ AL", "CLAIM"), fontSize = 9.sp, fontWeight = FontWeight.Black) }
                     else -> TextButton(onClick = onPlay) { Text(sh("OYNA", "PLAY"), fontSize = 9.sp, fontWeight = FontWeight.Black) }
                 }

@@ -32,7 +32,7 @@ private object ChatColors {
     val ElevatedBackground: Color get() = SonHarfTheme.SurfaceElevated
     val PrimarySurface: Color get() = SonHarfTheme.Surface
     val PrimaryBlue: Color get() = SonHarfTheme.SoftBlue
-    val DeepBlue: Color get() = Color(0xFF1F4FB5)
+    val DeepBlue: Color get() = LobbyBrand.Chip
     val TacticalTurquoise: Color get() = SonHarfTheme.Turquoise
     val PlayGreen: Color get() = SonHarfTheme.Success
     val Lavender: Color get() = SonHarfTheme.Lavender
@@ -242,7 +242,7 @@ internal fun MascotChatScreen(onBack: () -> Unit, mascotSkin: WordSiegeMascotSki
 }
 
 @Composable
-private fun MascotChatHeader(onBack: () -> Unit) {
+internal fun MascotChatHeader(onBack: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -352,7 +352,7 @@ private fun NanoStatusCard(
 }
 
 @Composable
-private fun MascotMessageBubble(message: MascotChatMessage) {
+internal fun MascotMessageBubble(message: MascotChatMessage) {
     val alignment = if (message.fromMascot) Alignment.CenterStart else Alignment.CenterEnd
     val background = if (message.fromMascot) ChatColors.PrimarySurface else ChatColors.DeepBlue
     val border = if (message.fromMascot) ChatColors.Lavender.copy(alpha = .30f) else ChatColors.PrimaryBlue.copy(alpha = .45f)
@@ -398,7 +398,7 @@ private fun MascotThinkingBubble(isTurkish: Boolean) {
 }
 
 @Composable
-private fun ChatComposer(
+internal fun ChatComposer(
     input: String,
     onInputChange: (String) -> Unit,
     enabled: Boolean,
@@ -432,7 +432,7 @@ private fun ChatComposer(
                     enabled = enabled && input.isNotBlank(),
                     colors = IconButtonDefaults.filledIconButtonColors(
                         containerColor = ChatColors.PrimaryBlue,
-                        contentColor = Color.White,
+                        contentColor = Color(0xFF382608),
                     ),
                 ) {
                     Icon(Icons.Rounded.Send, if (isTurkish) "Gönder" else "Send")

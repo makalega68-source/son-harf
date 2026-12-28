@@ -154,7 +154,7 @@ internal fun MainPlayerProfileScreen(
 }
 
 @Composable
-private fun ProfileStatTile(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, modifier: Modifier = Modifier) {
+internal fun ProfileStatTile(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier.premiumPanel(RoundedCornerShape(18.dp)).padding(horizontal = 8.dp, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -170,7 +170,7 @@ private fun ProfileStatTile(icon: androidx.compose.ui.graphics.vector.ImageVecto
 
 /** Identity stage: the photo inside the podium artwork's gold ring, then name, league and PRO. */
 @Composable
-private fun ProfileHero(
+internal fun ProfileHero(
     p: ProfileDto?,
     leagueLabel: String,
     rating: Int,

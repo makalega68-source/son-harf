@@ -24,8 +24,10 @@ internal object LobbyPalette {
     val Line: Color get() = if (SonHarfCosmetics.walnutTheme) Hf.Border else HomeLobbyStyle.Line
     val Gold: Color get() = HomeLobbyStyle.Gold
     val Green: Color get() = HomeLobbyStyle.Green
-    val Accent: Color get() = if (SonHarfCosmetics.petrolMenus) Color(0xFF9FDDE8) else if (SonHarfTheme.IsDark) Color(0xFF9ED4AF) else Green
-    val Soft: Color get() = if (SonHarfCosmetics.petrolMenus) Color(0xFF1B6273) else if (SonHarfTheme.IsDark) Color(0xFF304332) else Color(0xFFE5ECD9)
+    val Accent: Color get() = SonHarfTheme.archived?.accent ?: if (SonHarfCosmetics.petrolMenus) Color(0xFF9FDDE8) else if (SonHarfTheme.IsDark) Color(0xFF9ED4AF) else Green
+    val SuccessText: Color get() = if (SonHarfTheme.IsDark) Color(0xFF9ED4AF) else Color(0xFF246B3B)
+    val ErrorText: Color get() = if (SonHarfTheme.IsDark) Color(0xFFFFB1AA) else Color(0xFF9E302C)
+    val Soft: Color get() = SonHarfTheme.archived?.raised ?: if (SonHarfCosmetics.petrolMenus) Color(0xFF1B6273) else if (SonHarfTheme.IsDark) Color(0xFF304332) else Color(0xFFE5ECD9)
 }
 
 @Composable

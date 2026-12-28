@@ -136,12 +136,12 @@ internal fun WeeklyPerformanceSection(backend: OnlineGameBackend, user: String) 
     HorizontalDivider(color = LobbyPalette.Line)
     TextButton(onClick = { expanded = !expanded }) {
         Text(if (expanded) sh("HAFTALIK RAPORU GİZLE", "HIDE WEEKLY REPORT")
-            else sh("HAFTALIK PERFORMANS", "WEEKLY PERFORMANCE"), color = Hf.Green, fontWeight = FontWeight.Bold)
+            else sh("HAFTALIK PERFORMANS", "WEEKLY PERFORMANCE"), color = LobbyPalette.Accent, fontWeight = FontWeight.Bold)
     }
     if (expanded) {
         Text(sh("Son 7 gün / önceki 7 gün · Gerçek rakip maçları", "Last 7 days / previous 7 days · Real-player matches"),
             color = LobbyPalette.Muted, fontSize = 11.sp)
-        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Hf.Green)
+        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = LobbyPalette.Accent)
         duel?.let { WeeklyModeLine(sh("Son Harf", "Last Letter"), it) }
         siege?.let { WeeklyModeLine(sh("Kelime Kuşatması", "Word Siege"), it) }
         atelier?.let { WorkshopReportLine(it) }
@@ -152,13 +152,13 @@ internal fun WeeklyPerformanceSection(backend: OnlineGameBackend, user: String) 
             Text(sh("Öğrenme kayıtları bu cihazdan.","Learning records from this device."),color=LobbyPalette.Muted,fontSize=10.sp)
         }
         if (failed) TextButton(onClick = { retry++ }, enabled = !loading) {
-            Text(sh("Rapor eksik · Tekrar dene", "Incomplete report · Retry"), color = Hf.Red)
+            Text(sh("Rapor eksik · Tekrar dene", "Incomplete report · Retry"), color = LobbyPalette.ErrorText)
         }
     }
 }
 
 @Composable
-private fun WeeklyModeLine(title: String, report: WeeklyModeReport) {
+internal fun WeeklyModeLine(title: String, report: WeeklyModeReport) {
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, color = LobbyPalette.Ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
         if (report.incomplete) {
@@ -177,14 +177,14 @@ private fun WeeklyModeLine(title: String, report: WeeklyModeReport) {
                     Text(sh("${period.matches} maç · ${period.wins} galibiyet",
                         "${period.matches} matches · ${period.wins} wins"), color = LobbyPalette.Ink, fontSize = 12.sp)
                     if (!report.incomplete) Text(period.winRate?.let { sh("%$it", "$it%") } ?: "—",
-                        color = Hf.Green, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        color = LobbyPalette.Accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
         }
     }
 }
 
-@Composable private fun WorkshopReportLine(report:AtelierPersonalReport) {
+@Composable internal fun WorkshopReportLine(report:AtelierPersonalReport) {
     Column(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
         Text(sh("Kelime Atölyesi · Resmî günlük yarış","Word Workshop · Official daily races"),color=LobbyPalette.Ink,fontSize=13.sp,fontWeight=FontWeight.Bold)
         Text(sh("Yalnızca aynı süreli ve seçili dildeki tamamlanmış yarışlar karşılaştırılır.","Only completed races of the same duration in the selected language are compared."),color=LobbyPalette.Muted,fontSize=10.sp)
@@ -208,7 +208,7 @@ private fun WeeklyModeLine(title: String, report: WeeklyModeReport) {
     }
 }
 
-@Composable private fun ArenaReportLines(report:ArenaPersonalReport) {
+@Composable internal fun ArenaReportLines(report:ArenaPersonalReport) {
     HorizontalDivider(color=LobbyPalette.Line)
     Text(sh("Taht Arenası · Seçili dil","Crown Arena · Selected language"),color=LobbyPalette.Ink,fontSize=13.sp,fontWeight=FontWeight.Bold)
     val played=report.modes.filter { it.current.matches>0 || it.previous.matches>0 }

@@ -16,7 +16,7 @@ THEMES=("black", "walnut", "petrol", "classic", "aurora", "neon", "blue-white")
 BASIC=[("game_stage",s) for s in ("premium-board","arena","circuit-mind","atelier")]
 EXTENDED=BASIC+[
     ("game_stage",s) for s in ("circuit-castles","circuit-result","throne","club-war-map",
-        "club-prestige","club-season","special-day","learning","daily-cipher","events-calendar","tile-materials","tile-collections","workshop-ai")
+        "club-prestige","club-season","special-day","learning","daily-cipher","events-calendar","profile-theme","weekly-report","social-search","chat-theme","missions-theme","tile-materials","tile-collections","workshop-ai")
 ]+[("review_stage",s) for s in ("welcome-light","home-light","store-light","inbox-dark","audio-settings","controls-light","simultaneous-final")]
 
 def capture(theme,stage_kind,stage):
@@ -43,7 +43,7 @@ def capture(theme,stage_kind,stage):
     # The outer gutter must use the selected palette, not a fixed white debug/host root.
     # This specifically catches white text on a white background in dark event/journal screens.
     gutter=None
-    if stage in ("learning","special-day","store-light","events-calendar"):
+    if stage in ("learning","special-day","store-light","events-calendar","profile-theme","weekly-report","social-search","chat-theme","missions-theme"):
         samples=[rows[y][x*bpp:x*bpp+3] for x in (5,10,w-6,w-11)
                  for y in range(h//5,h*4//5,17)]
         gutter=statistics.median(.2126*r+.7152*g+.0722*b for r,g,b in samples)

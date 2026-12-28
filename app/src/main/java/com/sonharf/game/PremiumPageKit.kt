@@ -28,8 +28,8 @@ import androidx.compose.ui.unit.sp
  * headings, shared by every menu page so none of them looks plain next to the lobby.
  */
 internal object PremiumKit {
-    val PanelTop = Color(0xFF175D6E)
-    val PanelBottom = Color(0xFF0C3540)
+    val PanelTop get() = if (SonHarfCosmetics.petrolMenus) Color(0xFF175D6E) else LobbyBrand.Sky
+    val PanelBottom get() = if (SonHarfCosmetics.petrolMenus) Color(0xFF0C3540) else LobbyBrand.Band
     val Rim = Color(0xFFF2C14E)
     val GoldLight = Color(0xFFFFE7A3)
     val GoldDeep = Color(0xFFC8962F)
