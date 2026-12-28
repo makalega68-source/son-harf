@@ -4,6 +4,8 @@ import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.put
 
 @Serializable
@@ -71,21 +73,22 @@ data class AtelierWeeklyClaimDto(
 object AtelierCompetitionBackend {
     suspend fun startDaily(language: String, seconds: Int): AtelierDailyStartDto =
         SupabaseProvider.client.postgrest.rpc(
-            "start_atelier_daily_v2",
+            "start_atelier_daily_v3",
             buildJsonObject {
                 put("p_language", language)
                 put("p_duration", seconds)
             },
         ).decodeAs<AtelierDailyStartDto>()
 
-    suspend fun finishDaily(language: String, seconds: Int, score: Int, words: Int, tasks: Int): AtelierDailyFinishDto =
+    suspend fun finishDaily(language: String, seconds: Int, day: String, score: Int, words: List<String>, tasks: Int): AtelierDailyFinishDto =
         SupabaseProvider.client.postgrest.rpc(
-            "finish_atelier_daily_v2",
+            "finish_atelier_daily_v3",
             buildJsonObject {
                 put("p_language", language)
                 put("p_duration", seconds)
+                put("p_day", day)
                 put("p_score", score)
-                put("p_words", words)
+                put("p_transcript", JsonArray(words.map { JsonPrimitive(it) }))
                 put("p_tasks", tasks)
             },
         ).decodeAs<AtelierDailyFinishDto>()

@@ -1,0 +1,27 @@
+name: Atelier Daily Transcript Acceptance
+on:
+  push:
+    branches: [codex/kelime-tahti-stabilization, claude/mascot-animations-behavior-31rof9]
+    paths: ['supabase/migrations/20261228017000_atelier_daily_transcript_v3.sql','supabase/tests/atelier_daily_transcript_*','.github/workflows/atelier-daily-transcript.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sql-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_PASSWORD: atelier-test-only
+          POSTGRES_DB: atelier
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify daily transcript in a disposable database
+        env:
+          CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          cat supabase/tests/atelier_score_fixture.sql supabase/migrations/20261227190000_atelier_transcript_score_bounds.sql supabase/tests/atelier_daily_transcript_fixture.sql supabase/migrations/20261228017000_atelier_daily_transcript_v3.sql supabase/tests/atelier_daily_transcript_test.sql > /tmp/atelier.sql
+          docker exec -i "$CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d atelier < /tmp/atelier.sql

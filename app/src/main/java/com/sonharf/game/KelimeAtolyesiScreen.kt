@@ -217,6 +217,9 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
     var startingDaily by remember { mutableStateOf(false) }
     var raceBoard by remember { mutableStateOf<AtelierBoardDto?>(null) }
     var dailyLine by remember { mutableStateOf<String?>(null) }
+    var dailyDay by remember { mutableStateOf<String?>(null) }
+    var savingDaily by remember { mutableStateOf(false) }
+    var dailySaveFailed by remember { mutableStateOf(false) }
     var tournament by remember { mutableStateOf<com.sonharf.game.data.AtelierTournament?>(null) }
     var tournamentEntry by remember { mutableStateOf<com.sonharf.game.data.TournamentEntry?>(null) }
     var savingTournament by remember { mutableStateOf(false) }
@@ -287,29 +290,41 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
         loadingBoard = false
     }
 
+    fun saveDaily(finished: AtelierState) {
+        val day = dailyDay ?: return
+        if (savingDaily) return
+        savingDaily = true
+        dailySaveFailed = false
+        dailyLine = sh("Puanın doğrulanıyor…", "Verifying your score…")
+        val generation = roundGeneration
+        val duration = roundSeconds
+        val lang = language
+        scope.launch {
+            try {
+                gameRequestResult {
+                    AtelierCompetitionBackend.finishDaily(lang, duration, day, finished.score, finished.words, finished.completedTasks)
+                }.onSuccess { r ->
+                    if (roundGeneration != generation) return@onSuccess
+                    dailyLine = if (r.rank == 1) sh("🥇 Bugünün lideri sensin! (${r.total} oyuncu)", "🥇 You lead today! (${r.total} players)")
+                        else sh("Bugün ${r.rank}. sıradasın · ${r.total} oyuncu", "You're #${r.rank} today · ${r.total} players")
+                }.onFailure { e ->
+                    if (roundGeneration != generation) return@onFailure
+                    val terminal = listOf("invalid_transcript","implausible_score","no_open_run","daily_expired","proof_required").any { it in e.toString() }
+                    dailySaveFailed = !terminal
+                    dailyLine = if (terminal) sh("Sunucu sonucu doğrulayamadı; sıralama puanı eklenmedi.", "The server could not verify the result; no leaderboard points were added.")
+                        else sh("Bağlantı sorunu. Sonucu yeniden kaydedebilirsin.", "Connection problem. You can retry saving the result.")
+                }
+            } finally { savingDaily = false }
+        }
+    }
+
     fun endRound(finished: AtelierState) {
         state = finished
         newBest = finished.score > best
         best = AtelierRecords.save(context, language, finished.score, roundSeconds)
         if (finished.everySetDone) SonHarfSoundFx.victory() else SonHarfSoundFx.softNotify()
         if (mode == AtelierMode.TOURNAMENT) saveTournament(finished)
-        if (mode == AtelierMode.DAILY) {
-            dailyLine = sh("Puanın kaydediliyor…", "Saving your score…")
-            val finishedGeneration = roundGeneration
-            val finishedDuration = roundSeconds
-            scope.launch {
-                gameRequestResult {
-                    AtelierCompetitionBackend.finishDaily(language, finishedDuration, finished.score, finished.words.size, finished.completedTasks)
-                }.onSuccess { r ->
-                    if (roundGeneration != finishedGeneration) return@onSuccess
-                    dailyLine = if (r.rank == 1) sh("🥇 Bugünün lideri sensin! (${r.total} oyuncu)", "🥇 You lead today! (${r.total} players)")
-                        else sh("Bugün ${r.rank}. sıradasın · ${r.total} oyuncu", "You're #${r.rank} today · ${r.total} players")
-                }.onFailure {
-                    if (roundGeneration != finishedGeneration) return@onFailure
-                    dailyLine = sh("Puan kaydedilemedi (süre aşımı veya bağlantı).", "Score could not be saved (timeout or connection).")
-                }
-            }
-        }
+        if (mode == AtelierMode.DAILY) saveDaily(finished)
     }
 
     fun startRound(seed: Long? = null, difficulty: Int = 0) {
@@ -406,8 +421,9 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
     }
 
     fun startDaily() {
-        if (startingDaily || startingRound || busy || engine == null) return
+        if (startingDaily || startingRound || busy || savingDaily || engine == null) return
         startingDaily = true
+        dailySaveFailed = false
         lobbyNotice = null
         scope.launch {
             val started = gameRequestResult { AtelierCompetitionBackend.startDaily(language, roundSeconds) }.getOrNull()
@@ -420,6 +436,7 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
                 else -> {
                     raceBoard = if (!weeklyBoard) board else null
                     mode = AtelierMode.DAILY
+                    dailyDay = started.day
                     dailyLine = null
                     startRound(KelimeAtolyesiEngine.dailySeed(language, started.day))
                 }
@@ -686,6 +703,9 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
                     )
                     if (mode == AtelierMode.TOURNAMENT && tournamentSaveFailed) {
                         Button(onClick = { saveTournament(current) }, enabled = !savingTournament) { Text(sh("Sonucu tekrar kaydet", "Retry saving result")) }
+                    }
+                    if (mode == AtelierMode.DAILY && dailySaveFailed) {
+                        Button(onClick = { saveDaily(current) }, enabled = !savingDaily) { Text(sh("Sonucu tekrar kaydet", "Retry saving result")) }
                     }
                     // Between stages the intermission is the whole screen; the full result shows after the final.
                     if (!(mode == AtelierMode.TOURNAMENT && autoTournament && (tournamentEntry?.stage ?: 3) < 3)) AtelierResult(

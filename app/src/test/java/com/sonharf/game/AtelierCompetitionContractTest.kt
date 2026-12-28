@@ -17,15 +17,20 @@ class AtelierCompetitionContractTest {
         // Same letters for everyone, one official try that starts on the server first.
         assertTrue(screen.contains("startRound(KelimeAtolyesiEngine.dailySeed(language, started.day))"))
         assertTrue(screen.contains("AtelierCompetitionBackend.startDaily(language, roundSeconds)"))
-        assertTrue(screen.contains("AtelierCompetitionBackend.finishDaily(language, finishedDuration, finished.score, finished.words.size, finished.completedTasks)"))
+        assertTrue(screen.contains("AtelierCompetitionBackend.finishDaily(lang, duration, day, finished.score, finished.words, finished.completedTasks)"))
         assertTrue(screen.contains("if (mode == AtelierMode.DAILY) AtelierRivalStrip(raceBoard, current.score)"))
         // The workshop lobby no longer offers the daily race: only practice and the tournament.
         assertFalse(comp.contains("sh(\"Günlük Yarışa Başla\", \"Start the Daily Race\")"))
         assertTrue(comp.contains("sh(\"Serbest Antrenman\", \"Free Practice\")"))
-        listOf("start_atelier_daily_v2", "finish_atelier_daily_v2", "get_atelier_board_v2").forEach {
+        val proof = source("../supabase/migrations/20261228017000_atelier_daily_transcript_v3.sql")
+        listOf("start_atelier_daily_v3", "finish_atelier_daily_v3").forEach {
             assertTrue(backend.contains("\"$it\""))
-            assertTrue(modes.contains("public.$it"))
+            assertTrue(proof.contains("public.$it"))
         }
+        assertTrue(backend.contains("\"get_atelier_board_v2\""))
+        assertTrue(modes.contains("public.get_atelier_board_v2"))
+        assertTrue(proof.contains("private.word_siege_word_allowed_v1"))
+        assertTrue(proof.contains("proof_required"))
         assertTrue(backend.contains("\"claim_atelier_weekly_reward_v1\""))
         assertTrue(migration.contains("public.claim_atelier_weekly_reward_v1"))
         // One official try per day in each length (1 and 2 minutes), each with its own board.
