@@ -15,7 +15,7 @@ THEMES=("black", "walnut", "petrol", "classic", "aurora", "neon", "blue-white")
 BASIC=[("game_stage",s) for s in ("premium-board","arena","circuit-mind","atelier")]
 EXTENDED=BASIC+[
     ("game_stage",s) for s in ("circuit-castles","circuit-result","throne","club-war-map",
-        "club-prestige","special-day","learning","tile-materials","tile-collections","workshop-ai")
+        "club-prestige","club-season","special-day","learning","tile-materials","tile-collections","workshop-ai")
 ]+[("review_stage",s) for s in ("welcome-light","home-light","store-light","inbox-dark","audio-settings","controls-light","simultaneous-final")]
 
 def capture(theme,stage_kind,stage):
@@ -28,7 +28,10 @@ def capture(theme,stage_kind,stage):
     time.sleep(6)
     png=adb("exec-out","screencap","-p")
     w,h,bpp,rows=rgb_rows(png)
-    colors={tuple(rows[y][x*bpp:x*bpp+3])for y in range(h//8,h*7//8,9)for x in range(0,w,9)}
+    # The standalone profile card occupies the top viewport, not a full page.
+    y0,y1=(h//20,h//4) if stage=="club-prestige" else (h//8,h*7//8)
+    step=7 if stage=="club-prestige" else 9
+    colors={tuple(rows[y][x*bpp:x*bpp+3]) for y in range(y0,y1,step) for x in range(0,w,step)}
     log=adb("logcat","-d","-s","ThemeQA:I","AndroidRuntime:E").decode(errors="replace")
     image=Path(f"Game-revision-theme-{theme}-{stage}-Android.png")
     image.write_bytes(png)

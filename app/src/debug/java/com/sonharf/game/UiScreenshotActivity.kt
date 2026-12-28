@@ -160,6 +160,15 @@ private fun WalnutIvoryScreenshotFixture() {
   "club-prestige" -> Column(Modifier.fillMaxSize().background(SonHarfTheme.Background).statusBarsPadding().navigationBarsPadding().padding(12.dp)) {
       ClubProfilePrestigeCard(MyClubDto("club-fixture","Kuzey Kalesi","KK",memberCount=10),ClubEmblem("club-fixture","castle","forest"),ClubThroneState("w","w","end","now","club-fixture",ClubThroneOwner("club-fixture","Kuzey Kalesi"),"crowned")){}
   }
+  "club-season" -> Column(Modifier.fillMaxSize().background(SonHarfTheme.Background).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(12.dp)) {
+      val standings=listOf(
+          ClubThroneStanding("club-fixture","Kuzey Kalesi","KK",8,5,1,"castle","forest"),
+          ClubThroneStanding("club-fixture-2","Ay Işığı","AI",6,4,2,"moon","gold"),
+          ClubThroneStanding("club-fixture-3","Akıncılar","AK",5,3,3,"shield","gold"))
+      val own=ClubThroneStanding("club-fixture-4","Yıldız Muhafızları","YM",4,2,4,"shield","gold")
+      CircuitClubSeasonCard(ClubSeasonState("2026-12-28",2,"2027-01-25T00:00:00+03:00",own.clubId,own,standings,
+          listOf(ClubSeasonChampion("2026-11-30","club-fixture","Kuzey Kalesi","KK",9,7,"crowned","castle","forest"))),false)
+  }
   "club-war-map" -> {
       var current by remember { mutableStateOf(CircuitWarMap("2026-09-28","2026-10-04T21:00:00Z",List(9){CircuitRegion(it)})) }
       var selected by remember { mutableIntStateOf(4) }

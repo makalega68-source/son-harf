@@ -191,3 +191,13 @@ Canlı migration geçmişinden doğrulanan ileri migration kayıtları (canlı t
 
 - 28 Aralık 16:05 İstanbul: gerçek etkinlik üçüncü aşama kayıt penceresinde canlı rollback testi geçti. İki yeni Türkçe katılımcının aynı değişmez sekiz setlik planı, bağımsız İngilizce planı, yinelenen kayıt ve aşama atlama engeli doğrulandı. Önceki iki aşama test fixture; bütün kimlikler ve plan yazımları geri alındı.
 - [İzole on ağ oturumu 52300247581](https://github.com/makalega68-source/son-harf/actions/runs/52300247581) geçti: production arena fonksiyonları disposable PostgREST üzerinden 10 ayrı imzalı JWT, 5+5 takım, on eşzamanlı hamle, tekil retry ve doğru puan, outsider engeli, takım teslimi, bölge/arma/taht sırası. Bu CI hizmeti gerçek hosted Supabase, fiziksel cihaz veya gerçek oyuncu hesabı değildir; canlı rollback ve 3 gerçek Supabase oturumlu testin tamamlayıcısıdır.
+
+
+### Dört haftalık kulüp ligi ve Android kabulü (28 Aralık devamı)
+
+| Version | Ad | Repo migration |
+|---|---|---|
+| `20261228132200` | `club_season_v1` | `20261228162000_club_season_v1.sql` |
+
+- [İzole sezon SQL kabulü](https://github.com/makalega68-source/son-harf/actions/runs/52303325116) geçti: dört haftalık galibiyetler, yalnız ödüllü kulüp savaşı, bölge eşitlik bozucu, boş ve berabere sezon, şampiyon snapshot, yetki sınırları. Canlı migration eklenti olarak uygulandı; canlı üye bağlamında sezon okuma ve anonim/istemci yazma engeli rollback içinde doğrulandı; yeni gerçek savaş oluşturulmadı.
+- [Android cihaz kabulü 52303325149](https://github.com/makalega68-source/son-harf/actions/runs/52303325149): 567 birim testi, 11 gerçek emulator instrumentation testi, sıfır hata. Akıl Savaşı AI 60 saniye, tekrarlanan harf seçme/çıkarma ve sonuç; iki tema üzerinde mağaza taşlarının gerçek maçta görünümü; kulüp harita geçişi, tema ve final testleri. Son 144 kare ölçümü median 835.012ms p95 987.920ms, 0/144 60Hz bütçesinde. Önceki 415.90ms median ölçümü tekrarlanmadı, yazılımsal GPU ortam skoru değişken; fiziksel Android cihazda 60 FPS henüz doğrulanmadı.
