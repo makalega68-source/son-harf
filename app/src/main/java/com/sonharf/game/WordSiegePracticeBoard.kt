@@ -121,6 +121,7 @@ internal fun WordSiegePracticeBoard(
     // The classic light board is the default; a bought skin replaces it; Walnut/Black themes keep their own.
     val boardSkin = WordSiegeBoardSkins.presentation
     val socketGrid = rememberSiegeSocketGrid(board,boardSkin)
+    val cachedField = hasCachedSiegeField(boardSkin)
     val fitScale = remember(viewport, boardPx, boardSkin) {
         wordSiegeSkinnedFitScale(viewport.width.toFloat(), viewport.height.toFloat(), boardPx, boardSkin)
     }
@@ -295,7 +296,7 @@ internal fun WordSiegePracticeBoard(
                     .graphicsLayer {
                         // The free sculpted board is already a cached field bitmap; a second
                         // full-size offscreen layer only adds GPU work and memory pressure.
-                        compositingStrategy = if (cacheAllowed && movingGrid && boardSkin != WordSiegeBoardSkin.STONE_KEEP)
+                        compositingStrategy = if (cacheAllowed && movingGrid && !cachedField)
                             CompositingStrategy.Offscreen else CompositingStrategy.Auto
                     }
                     .then(socketGrid),
@@ -326,7 +327,7 @@ internal fun WordSiegePracticeBoard(
                                 myOwner = myOwner,
                                 enabled = enabled,
                                 overview = overviewMode,
-                                flatSocketGrid = boardSkin==WordSiegeBoardSkin.STONE_KEEP,
+                                flatSocketGrid = cachedField,
                                 threatened = false,
                                 lastMoveHighlight = { if (index in highlightedIndices) highlightAlpha.value else 0f },
                                 showDefinitionBadge = resolvedWord?.badgeIndex == index,

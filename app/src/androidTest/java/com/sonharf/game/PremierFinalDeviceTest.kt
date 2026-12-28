@@ -267,7 +267,14 @@ class PremierFinalDeviceTest {
     }
 
     @Test fun siegePinchMotionProducesRealWindowFrameMetrics() {
-        val activity=launchStage("classic","sculpted-board","game_stage")
+        siegeMotion("classic",4)
+    }
+    @Test fun darkAndWoodCachedFieldsRetainPhysicalPinchAndTap() {
+        siegeMotion("black",2)
+        siegeMotion("walnut",2)
+    }
+    private fun siegeMotion(theme:String,pairs:Int) {
+        val activity=launchStage(theme,"sculpted-board","game_stage")
         val worker=android.os.HandlerThread("SiegeFrameMetrics").apply { start() }
         val samples=java.util.Collections.synchronizedList(mutableListOf<LongArray>())
         val metricIds=intArrayOf(android.view.FrameMetrics.TOTAL_DURATION,android.view.FrameMetrics.LAYOUT_MEASURE_DURATION,android.view.FrameMetrics.DRAW_DURATION,android.view.FrameMetrics.SYNC_DURATION,android.view.FrameMetrics.COMMAND_ISSUE_DURATION,android.view.FrameMetrics.SWAP_BUFFERS_DURATION,android.view.FrameMetrics.GPU_DURATION,android.view.FrameMetrics.UNKNOWN_DELAY_DURATION)
@@ -281,26 +288,26 @@ class PremierFinalDeviceTest {
             val board=Rect().also(await("Kuşatma tahtası")::getBoundsInScreen)
             assertTrue("Board viewport missing",board.width()>100 && board.height()>100)
             instrumentation.runOnMainSync { activity.window.addOnFrameMetricsAvailableListener(listener,android.os.Handler(worker.looper)) }
-            repeat(4) { pinch(board,true); pinch(board,false) }
+            repeat(pairs) { pinch(board,true); pinch(board,false) }
             SystemClock.sleep(800L)
             instrumentation.runOnMainSync { activity.window.removeOnFrameMetricsAvailableListener(listener) }
             val frames=synchronized(samples){samples.toList().sortedBy{it[0]}}
             val durations=frames.map{it[0]}
-            File(evidence,"siege-motion-frames.csv").writeText("frame,total_duration_ns,layout_ns,draw_ns,sync_ns,command_issue_ns,swap_ns,gpu_ns,unknown_delay_ns\n"+frames.mapIndexed { i,value->"$i,"+value.joinToString(",") }.joinToString("\n"))
+            File(evidence,if(theme=="classic")"siege-motion-frames.csv" else "siege-motion-frames-$theme.csv").writeText("frame,total_duration_ns,layout_ns,draw_ns,sync_ns,command_issue_ns,swap_ns,gpu_ns,unknown_delay_ns\n"+frames.mapIndexed { i,value->"$i,"+value.joinToString(",") }.joinToString("\n"))
             assertTrue("No meaningful window motion frame sample: ${durations.size}",durations.size>=15)
             fun percentile(q:Double)=durations[((durations.size-1)*q).toInt()]/1_000_000.0
-            println("SiegeFrameQA frames=${durations.size} p50_ms=${percentile(.5)} p95_ms=${percentile(.95)} slow_16_7ms=${durations.count{it>16_666_667}} callbacks_dropped=${drops.get()}")
-            capture("siege-performance","Game-siege")
+            println("SiegeFrameQA theme=$theme frames=${durations.size} p50_ms=${percentile(.5)} p95_ms=${percentile(.95)} slow_16_7ms=${durations.count{it>16_666_667}} callbacks_dropped=${drops.get()}")
+            capture(if(theme=="classic")"siege-performance" else "siege-performance-$theme","Game-siege")
             // The optimized static field must not swallow a real tap on the live grid.
             val tapAt=SystemClock.uptimeMillis()
-            val x=board.left+board.width()*.22f;val y=board.top+board.height()*.16f
+            val x=board.left+board.width()*.22f;val y=board.top+board.height()*.32f
             for(action in listOf(MotionEvent.ACTION_DOWN,MotionEvent.ACTION_UP)){
                 val event=MotionEvent.obtain(tapAt,SystemClock.uptimeMillis(),action,x,y,0)
                 event.source=InputDevice.SOURCE_TOUCHSCREEN
                 try{assertTrue(automation.injectInputEvent(event,true))}finally{event.recycle()}
             }
             await("Kare seçildi",timeoutMs=10_000)
-            capture("siege-hit-target","Game-siege")
+            capture(if(theme=="classic")"siege-hit-target" else "siege-hit-target-$theme","Game-siege")
         } finally {
             instrumentation.runOnMainSync { runCatching { activity.window.removeOnFrameMetricsAvailableListener(listener) } }
             worker.quitSafely()

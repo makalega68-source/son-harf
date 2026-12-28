@@ -728,6 +728,7 @@ private fun PanSiegeBoard(
     // The classic light board is the default; a bought skin replaces it; Walnut/Black themes keep their own.
     val boardSkin = WordSiegeBoardSkins.presentation
     val socketGrid = rememberSiegeSocketGrid(board,boardSkin)
+    val cachedField = hasCachedSiegeField(boardSkin)
     var userScale by remember(gameId) { mutableStateOf<Float?>(null) }
     val fitScale = remember(viewport, boardPx, boardSkin) {
         wordSiegeSkinnedFitScale(viewport.width.toFloat(), viewport.height.toFloat(), boardPx, boardSkin)
@@ -1001,7 +1002,7 @@ private fun PanSiegeBoard(
                     .graphicsLayer {
                         // The free sculpted board already caches its field; avoid a second
                         // full-board offscreen raster during pinch on that presentation.
-                        compositingStrategy = if (cacheAllowed && movingGrid && boardSkin != WordSiegeBoardSkin.STONE_KEEP)
+                        compositingStrategy = if (cacheAllowed && movingGrid && !cachedField)
                             CompositingStrategy.Offscreen else CompositingStrategy.Auto
                     }
                     .then(socketGrid),
@@ -1021,7 +1022,7 @@ private fun PanSiegeBoard(
                                 myOwner = myOwner,
                                 enabled = enabled,
                                 overview = overviewMode,
-                                flatSocketGrid = boardSkin==WordSiegeBoardSkin.STONE_KEEP,
+                                flatSocketGrid = cachedField,
                                 size = PanSiegeCellSize,
                                 // Only pending tiles use the zoom-dependent outline.
                                 borderWidth = if (pending) borderWidthQuarterDp.dp else 0.dp,

@@ -98,38 +98,83 @@ internal fun Modifier.siegeSculptedSocket(bonus: String?): Modifier = drawWithCa
     onDrawBehind { drawContext.canvas.nativeCanvas.drawBitmap(texture,null,target,paint) }
 }
 
+/** Immutable visual palette for the unskinned walnut/dark/petrol material.
+ * The actual theme colors are captured outside the drawing callback. */
+internal data class SiegeMaterialFieldPalette(
+    val colors: Map<String?,Color>, val edge: Color, val bonusEdge: Color, val sealEdge: Color,
+)
+internal fun currentSiegeMaterialFieldPalette():SiegeMaterialFieldPalette = SiegeMaterialFieldPalette(
+    mapOf(null to WordSiegeWalnutIvory.empty,"2H" to WordSiegeWalnutIvory.bonus2H,
+        "3H" to WordSiegeWalnutIvory.bonus3H,"2K" to WordSiegeWalnutIvory.bonus2K,
+        "3K" to WordSiegeWalnutIvory.bonus3K,WordSiegeBoardSpec.CenterBonus to WordSiegeWalnutIvory.bonus4K,
+        WordSiegeBoardSpec.StarBonus to WordSiegeWalnutIvory.bonusStar),
+    WordSiegeWalnutIvory.emptyEdge,WordSiegeWalnutIvory.bonusBorder,WordSiegeWalnutIvory.selection)
+
+internal fun hasCachedSiegeField(skin:WordSiegeBoardSkin?):Boolean =
+    skin==WordSiegeBoardSkin.STONE_KEEP || (skin==null && WordSiegeWalnutIvory.enabled)
+
+private fun drawSiegeMaterialSocket(canvas:android.graphics.Canvas,bounds:android.graphics.RectF,
+    paint:android.graphics.Paint, palette:SiegeMaterialFieldPalette, bonus:String?) {
+    val color=palette.colors[bonus] ?:palette.colors.getValue(null)
+    val corner=bounds.width()*.13f
+    paint.isAntiAlias=true
+    paint.style=android.graphics.Paint.Style.FILL
+    paint.shader=android.graphics.LinearGradient(bounds.left,bounds.top,bounds.right,bounds.bottom,
+        intArrayOf(androidx.compose.ui.graphics.lerp(color,Color.Black,.12f).toArgb(),color.toArgb(),
+            androidx.compose.ui.graphics.lerp(color,Color.White,.035f).toArgb()),null,android.graphics.Shader.TileMode.CLAMP)
+    canvas.drawRoundRect(bounds,corner,corner,paint)
+    paint.shader=null
+    paint.style=android.graphics.Paint.Style.STROKE
+    paint.strokeWidth=maxOf(.65f,bounds.width()*.018f)
+    paint.color=(when(bonus){
+        WordSiegeBoardSpec.CenterBonus,WordSiegeBoardSpec.StarBonus->palette.sealEdge
+        null->palette.edge
+        else->palette.bonusEdge
+    }).toArgb()
+    val inset=paint.strokeWidth*.5f
+    val inner=android.graphics.RectF(bounds.left+inset,bounds.top+inset,bounds.right-inset,bounds.bottom-inset)
+    canvas.drawRoundRect(inner,corner,corner,paint)
+    paint.style=android.graphics.Paint.Style.FILL
+}
+
 /** One raster of the committed empty field, instead of a separate clip, gradient and draw call
  * for every square. Text, taps, drag targets, pending stones and highlights remain live. */
-internal fun Modifier.siegeSocketGrid(board: List<WordSiegeCellDto>, lowMemory:Boolean): Modifier = drawWithCache {
+internal fun Modifier.siegeSocketGrid(board: List<WordSiegeCellDto>, lowMemory:Boolean, palette:SiegeMaterialFieldPalette?=null): Modifier = drawWithCache {
     val count=WordSiegeBoardSpec.Size
     // Limit the static RGBA field to ~8 MiB (low-memory devices ~3.5 MiB).
     val cellSide=minOf(if(lowMemory)64 else 96,(size.minDimension/count).toInt().coerceAtLeast(1))
     val side=cellSide*count
     val field=android.graphics.Bitmap.createBitmap(side,side,android.graphics.Bitmap.Config.ARGB_8888)
     val canvas=android.graphics.Canvas(field)
-    val paint=android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+    val paint=android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.ANTI_ALIAS_FLAG)
     val bounds=android.graphics.RectF()
     val inset=cellSide*(1.25f/52f)
     repeat(count){row->repeat(count){column->
         val index=WordSiegeBoardSpec.index(row,column)
         val cell=board.getOrElse(index){WordSiegeCellDto(bonus=WordSiegeBoardSpec.bonusAt(index))}
         if(cell.letter==null) {
-            val texture=SiegeSocketBitmaps.get(siegeSocketColor(cell.bonus.takeUnless{cell.bonusUsed}))
+            val bonus=cell.bonus.takeUnless{cell.bonusUsed}
             val left=column*cellSide+inset;val top=row*cellSide+inset
             bounds.set(left,top,(column+1)*cellSide-inset,(row+1)*cellSide-inset)
-            canvas.drawBitmap(texture,null,bounds,paint)
+            if(palette==null) {
+                val texture=SiegeSocketBitmaps.get(siegeSocketColor(bonus))
+                canvas.drawBitmap(texture,null,bounds,paint)
+            } else drawSiegeMaterialSocket(canvas,bounds,paint,palette,bonus)
         }
     }}
     val target=android.graphics.RectF(0f,0f,size.width,size.height)
-    onDrawBehind { drawContext.canvas.nativeCanvas.drawBitmap(field,null,target,paint) }
+    val fieldPaint=android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+    onDrawBehind { drawContext.canvas.nativeCanvas.drawBitmap(field,null,target,fieldPaint) }
 }
 
 @Composable internal fun rememberSiegeSocketGrid(board:List<WordSiegeCellDto>,skin:WordSiegeBoardSkin?):Modifier {
     val context=LocalContext.current
-    return remember(context,board,skin) {
-        if(skin!=WordSiegeBoardSkin.STONE_KEEP) Modifier else {
+    val cached=hasCachedSiegeField(skin)
+    val palette=if(cached && skin==null)currentSiegeMaterialFieldPalette()else null
+    return remember(context,board,skin,cached,palette) {
+        if(!cached) Modifier else {
             val memory=context.getSystemService(ActivityManager::class.java)
-            Modifier.siegeSocketGrid(board, memory==null || memory.isLowRamDevice || memory.memoryClass<192)
+            Modifier.siegeSocketGrid(board, memory==null || memory.isLowRamDevice || memory.memoryClass<192,palette)
         }
     }
 }
