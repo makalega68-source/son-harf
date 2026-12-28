@@ -3661,19 +3661,45 @@ internal fun PremierSimultaneousFinal(
                     color=PremierBoard.Ink,fontSize=19.sp,fontWeight=FontWeight.Black,textAlign=TextAlign.Center)
                 Spacer(Modifier.width(48.dp))
             }
-            Text(pt(language,"1 – 1  •  En uzun geçerli kelime kazanır","1 – 1  •  Longest valid word wins"),
-                color=PremierBoard.Muted,fontSize=13.sp,textAlign=TextAlign.Center)
-            Spacer(Modifier.height(if(compact) 2.dp else 6.dp))
-            DuelCrest(true,Modifier.size(if(compact) 78.dp else 112.dp,if(compact) 48.dp else 74.dp))
-            Text(if (clock==null) "…" else seconds.toString(), color=if(!preparing && seconds in 1..5) PremierBoard.Danger else PremierBoard.Ink,
-                fontSize=if(compact) 52.sp else 68.sp,fontWeight=FontWeight.Black)
-            Text(when {
+            val phaseLabel=when {
                 clock==null -> pt(language,"Sunucuya bağlanıyor…","Connecting to server…")
                 preparing -> pt(language,"FİNALE HAZIRLAN","GET READY")
                 play<=0L -> pt(language,"SONUÇ HESAPLANIYOR","RESOLVING RESULT")
                 prompt==null -> pt(language,"Ortak harf bekleniyor…","Waiting for shared letter…")
                 else -> pt(language,"HER İKİ OYUNCU AYNI ANDA","BOTH PLAYERS AT ONCE")
-            },color=PremierBoard.Muted,fontSize=13.sp,fontWeight=FontWeight.Bold)
+            }
+            Text(pt(language,"1 – 1  •  En uzun geçerli kelime kazanır","1 – 1  •  Longest valid word wins"),
+                color=PremierBoard.Muted,fontSize=12.sp,textAlign=TextAlign.Center)
+            if(compact) {
+                // Keep the prompt alongside the live countdown, not below it:
+                // even with a large font and short viewport it is available on the first frame.
+                Row(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically,
+                    horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(0.85f),horizontalAlignment=Alignment.CenterHorizontally) {
+                        Text(if(clock==null) "…" else seconds.toString(),color=if(!preparing && seconds in 1..5) PremierBoard.Danger else PremierBoard.Ink,
+                            fontSize=42.sp,fontWeight=FontWeight.Black,maxLines=1)
+                        Text(phaseLabel,color=PremierBoard.Muted,fontSize=11.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center,maxLines=2)
+                    }
+                    Surface(Modifier.weight(1.15f),shape=RoundedCornerShape(15.dp),color=PremierBoard.Card,border=BorderStroke(1.dp,PremierBoard.CardBorder)) {
+                        Column(Modifier.fillMaxWidth().padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                            Text(pt(language,"ORTAK HARF","SHARED LETTER"),color=PremierBoard.Muted,fontSize=11.sp,fontWeight=FontWeight.Bold)
+                            if(prompt!=null && !preparing) {
+                                Box(Modifier.fillMaxWidth().height(48.dp).clearAndSetSemantics {
+                                    contentDescription=pt(language,"Ortak harf: ${prompt.orEmpty()}","Shared letter: ${prompt.orEmpty()}")
+                                }) { DuelLetterRack(prompt.orEmpty(),Modifier.fillMaxSize(),preferred=44.dp) }
+                            } else Text("?",color=PremierBoard.Ink,fontSize=29.sp,fontWeight=FontWeight.Black)
+                        }
+                    }
+                }
+                Text(if(locked) pt(language,"Kelimen güvenle kilitlendi","Your word is locked")
+                    else pt(language,"Bir kelime gönder; eşit uzunlukta beraberlik.","One word; equal length is a draw."),
+                    color=PremierBoard.Ink,fontSize=11.sp,textAlign=TextAlign.Center)
+            } else {
+            Spacer(Modifier.height(6.dp))
+            DuelCrest(true,Modifier.size(112.dp,74.dp))
+            Text(if (clock==null) "…" else seconds.toString(), color=if(!preparing && seconds in 1..5) PremierBoard.Danger else PremierBoard.Ink,
+                fontSize=68.sp,fontWeight=FontWeight.Black)
+            Text(phaseLabel,color=PremierBoard.Muted,fontSize=13.sp,fontWeight=FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
             Surface(shape=RoundedCornerShape(18.dp),color=PremierBoard.Card,border=BorderStroke(1.dp,PremierBoard.CardBorder)) {
                 Column(Modifier.fillMaxWidth().padding(14.dp),horizontalAlignment=Alignment.CenterHorizontally) {
@@ -3684,6 +3710,7 @@ internal fun PremierSimultaneousFinal(
                         else pt(language,"Bir kelime gönder. Eşit uzunlukta sonuç beraberlik.","Submit one word. Equal lengths are a draw."),
                         color=PremierBoard.Ink,fontSize=12.sp,textAlign=TextAlign.Center)
                 }
+            }
             }
             Spacer(Modifier.height(8.dp))
             Text(if(rivalLocked) pt(language,"Rakip kelimesini kilitledi","Rival locked their word")

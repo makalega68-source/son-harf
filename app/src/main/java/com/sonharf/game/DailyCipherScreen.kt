@@ -4,6 +4,8 @@ import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
@@ -17,11 +19,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sonharf.game.data.DailyCipherStatusDto
 import com.sonharf.game.data.OnlineGameBackend
-import com.sonharf.game.data.ProfileDto
 import com.sonharf.game.data.SupabaseProvider
 import com.sonharf.game.data.getDailyCipherStatus
 import com.sonharf.game.data.submitDailyCipherGuess
@@ -46,16 +48,15 @@ private fun cipherTileInk(color:Color):Color = when(color) {
 
 @Composable
 fun DailyCipherScreen(onBack: () -> Unit) {
-    val context = LocalContext.current
     val backend = remember { if (SupabaseProvider.configured) OnlineGameBackend() else null }
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf<DailyCipherStatusDto?>(null) }
-    var profile by remember { mutableStateOf<ProfileDto?>(OwnProfile.snapshot()) }
     var guess by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
 
     suspend fun reload() {
+        notice = ""
         val b = backend
         if (b == null) {
             notice = sh("Kelime Avı çevrimiçi bağlantı gerektirir.", "Word Hunt requires an online connection.")
@@ -68,9 +69,6 @@ fun DailyCipherScreen(onBack: () -> Unit) {
 
     LaunchedEffect(Unit) {
         reload()
-        val b = backend
-        val me = b?.currentUserId()
-        if (b != null && me != null) profile = runCatching { b.getProfile(me) }.getOrNull()
         runCatching { backend?.logEvent("daily_cipher_open", SonHarfUiState.language) }
     }
 
@@ -111,112 +109,85 @@ fun DailyCipherScreen(onBack: () -> Unit) {
         }
     }
 
-    Box(
-        Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(CipherPanel2, CipherBg, CipherBg))
-        )
-    ) {
-        Column(
-            Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.Rounded.ArrowBack, sh("Geri", "Back"), tint = CipherText)
-                }
+    DailyCipherContent(status=status,guess=guess,busy=busy,notice=notice,onBack=onBack,
+        onGuess={ guess=it.filter(Char::isLetter).take(5).uppercase(java.util.Locale.forLanguageTag(SonHarfUiState.language)) },
+        onSubmit={ submit() },onRetry={ scope.launch { reload() } })
+}
+
+/** Rendered by both the live screen and a local debug-only QA fixture. */
+@Composable
+internal fun DailyCipherContent(
+    status:DailyCipherStatusDto?, guess:String, busy:Boolean, notice:String,
+    onBack:()->Unit, onGuess:(String)->Unit, onSubmit:()->Unit, onRetry:()->Unit,
+) {
+    val context=LocalContext.current
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(CipherPanel2,CipherBg,CipherBg)))) {
+        Column(Modifier.fillMaxSize().padding(horizontal=14.dp,vertical=8.dp),
+            verticalArrangement=Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                IconButton(onClick=onBack) { Icon(Icons.Rounded.ArrowBack,sh("Geri","Back"),tint=CipherText) }
                 Column(Modifier.weight(1f)) {
-                    Text(sh("KELİME AVI", "WORD HUNT"), color = CipherText, fontSize = 20.sp, fontWeight = FontWeight.Black)
-                    Text(sh("Günün 5 harfli kelimesi", "Today's five-letter word"), color = CipherMuted, fontSize = 9.sp)
+                    Text(sh("KELİME AVI","WORD HUNT"),color=CipherText,fontSize=20.sp,fontWeight=FontWeight.Black)
+                    Text(sh("Günün 5 harfli kelimesi","Today's five-letter word"),color=CipherMuted,fontSize=10.sp)
                 }
-                Text("1×", color = CipherGold, fontWeight = FontWeight.Black)
+                Text("1×",color=CipherGold,fontWeight=FontWeight.Black)
             }
-
-            CipherHowToCard(compact = true)
-
-            val s = status
-            if (s == null && notice.isBlank()) {
-                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = CipherCyan)
-                }
-            } else {
-                Column(
-                    Modifier.fillMaxWidth().weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    repeat(6) { row ->
-                        val word = s?.guesses?.getOrNull(row).orEmpty()
-                        val feedback = s?.feedbacks?.getOrNull(row).orEmpty()
-                        CipherGuessRow(word, feedback, compact = true)
+            CipherHowToCard(compact=true)
+            val s=status
+            if(s==null) {
+                Box(Modifier.fillMaxWidth().weight(1f),contentAlignment=Alignment.Center) {
+                    if(notice.isBlank()) CircularProgressIndicator(color=CipherCyan)
+                    else Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Text(notice,color=CipherText,textAlign=TextAlign.Center)
+                        OutlinedButton(onClick=onRetry) { Text(sh("Tekrar dene","Retry")) }
                     }
-
-                    if (s?.finished == true) {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = CipherPanel),
-                            shape = RoundedCornerShape(18.dp),
-                            border = BorderStroke(1.dp, if (s.won) CipherGreen else CipherGold),
-                        ) {
-                            Column(
-                                Modifier.fillMaxWidth().padding(14.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(7.dp),
-                            ) {
-                                Text(
-                                    if (s.won) sh("ŞİFRE ÇÖZÜLDÜ", "CIPHER SOLVED") else sh("BUGÜNLÜK TAMAMLANDI", "DONE FOR TODAY"),
-                                    color = if (s.won) CipherGreen else CipherGold,
-                                    fontWeight = FontWeight.Black,
-                                )
-                                Text(s.answer.orEmpty(), color = CipherText, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                                if (s.won) Text("+${s.rewardCoins} ${goldUnit().uppercase()}", color = CipherGold, fontWeight = FontWeight.Black)
-                                OutlinedButton(
-                                    onClick = {
-                                        val result = cipherShareText(s)
-                                        val intent = Intent(Intent.ACTION_SEND).apply {
-                                            type = "text/plain"
-                                            putExtra(Intent.EXTRA_TEXT, result)
-                                        }
-                                        context.startActivity(Intent.createChooser(intent, sh("Sonucu paylaş", "Share result")))
-                                    },
-                                    border = BorderStroke(1.dp, CipherCyan),
-                                ) {
-                                    Icon(Icons.Rounded.Share, null)
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(sh("SONUCU PAYLAŞ", "SHARE RESULT"), fontWeight = FontWeight.Bold)
-                                }
+                }
+            } else if(s.finished) {
+                // A finished game can scroll; the complete grid and share action remain accessible.
+                Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                    repeat(6){ row -> CipherGuessRow(s.guesses.getOrNull(row).orEmpty(),s.feedbacks.getOrNull(row).orEmpty(),38.dp) }
+                    Card(colors=CardDefaults.cardColors(containerColor=CipherPanel),shape=RoundedCornerShape(18.dp),
+                        border=BorderStroke(1.dp,if(s.won) CipherGreen else CipherGold)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp),horizontalAlignment=Alignment.CenterHorizontally,
+                            verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                            Text(if(s.won) sh("ŞİFRE ÇÖZÜLDÜ","CIPHER SOLVED") else sh("BUGÜNLÜK TAMAMLANDI","DONE FOR TODAY"),
+                                color=if(s.won) CipherGreen else CipherGold,fontWeight=FontWeight.Black)
+                            Text(s.answer.orEmpty(),color=CipherText,fontSize=24.sp,fontWeight=FontWeight.Black)
+                            if(s.won) Text("+${s.rewardCoins} ${goldUnit().uppercase()}",color=CipherGold,fontWeight=FontWeight.Black)
+                            OutlinedButton(onClick={
+                                val intent=Intent(Intent.ACTION_SEND).apply { type="text/plain"; putExtra(Intent.EXTRA_TEXT,cipherShareText(s)) }
+                                context.startActivity(Intent.createChooser(intent,sh("Sonucu paylaş","Share result")))
+                            },border=BorderStroke(1.dp,CipherCyan)) {
+                                Icon(Icons.Rounded.Share,null);Spacer(Modifier.width(6.dp))
+                                Text(sh("SONUCU PAYLAŞ","SHARE RESULT"),fontWeight=FontWeight.Bold)
                             }
                         }
-                    } else {
-                        OutlinedTextField(
-                            value = guess,
-                            onValueChange = {},
-                            modifier = Modifier.fillMaxWidth().height(54.dp),
-                            enabled = true,
-                            readOnly = true,
-                            singleLine = true,
-                            label = { Text(sh("5 harfli tahmin", "Five-letter guess")) },
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = CipherText,
-                                unfocusedTextColor = CipherText,
-                                focusedBorderColor = CipherCyan,
-                                unfocusedBorderColor = CipherMuted,
-                                focusedLabelColor = CipherCyan,
-                                unfocusedLabelColor = CipherMuted,
-                                cursorColor = CipherCyan,
-                            ),
-                        )
-                        EmbeddedWordKeyboard(
-                            value = guess,
-                            language = SonHarfUiState.language,
-                            enabled = !busy && s != null,
-                            maxLength = 5,
-                            onValueChange = { guess = it.filter(Char::isLetter).take(5).uppercase() },
-                            onSubmit = { if (guess.length == 5) submit() },
-                        )
                     }
-
-                    if (notice.isNotBlank()) {
-                        Text(notice, Modifier.fillMaxWidth(), color = CipherGold, textAlign = TextAlign.Center, fontSize = 10.sp)
+                    if(notice.isNotBlank()) Text(notice,Modifier.fillMaxWidth(),color=CipherGold,textAlign=TextAlign.Center,fontSize=12.sp)
+                }
+            } else {
+                // Measure the non-weighted keyboard and input first. On compact phones the
+                // six rows shrink together; only the guess history can scroll if necessary.
+                BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                    val gap=4.dp
+                    val rowHeight=((maxHeight-gap*5)/6).coerceIn(25.dp,38.dp)
+                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(gap)) {
+                        repeat(6){ row -> CipherGuessRow(s.guesses.getOrNull(row).orEmpty(),s.feedbacks.getOrNull(row).orEmpty(),rowHeight) }
                     }
                 }
+                if(notice.isNotBlank()) Text(notice,Modifier.fillMaxWidth(),color=CipherGold,textAlign=TextAlign.Center,fontSize=12.sp,maxLines=2)
+                Surface(Modifier.fillMaxWidth().heightIn(min=44.dp),shape=RoundedCornerShape(12.dp),color=CipherPanel,
+                    border=BorderStroke(1.dp,CipherMuted.copy(alpha=.5f))) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,
+                        horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Text(sh("TAHMİN","GUESS"),color=CipherMuted,fontSize=11.sp,fontWeight=FontWeight.Bold)
+                        Text(guess.ifBlank { "– – – – –" },Modifier.weight(1f),color=CipherText,fontSize=20.sp,
+                            fontWeight=FontWeight.Black,textAlign=TextAlign.Center,maxLines=1)
+                        Text("${guess.length}/5",color=CipherMuted,fontSize=11.sp)
+                    }
+                }
+                EmbeddedWordKeyboard(value=guess,language=SonHarfUiState.language,enabled=!busy,
+                    submitEnabled=!busy && guess.length==5,maxLength=5,onValueChange=onGuess,onSubmit=onSubmit)
             }
         }
     }
@@ -254,7 +225,7 @@ private fun CipherLegend(letter: String, color: Color, label: String, compact: B
 }
 
 @Composable
-private fun CipherGuessRow(word: String, feedback: String, compact: Boolean) {
+private fun CipherGuessRow(word: String, feedback: String, cellHeight: Dp) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         repeat(5) { index ->
             val marker = feedback.getOrNull(index)
@@ -264,11 +235,7 @@ private fun CipherGuessRow(word: String, feedback: String, compact: Boolean) {
                 'X' -> CipherPanel2
                 else -> Color.Transparent
             }
-            val cellModifier = if (compact) {
-                Modifier.weight(1f).height(38.dp)
-            } else {
-                Modifier.weight(1f).aspectRatio(1f)
-            }
+            val cellModifier = Modifier.weight(1f).height(cellHeight)
             Surface(
                 modifier = cellModifier,
                 shape = RoundedCornerShape(11.dp),
@@ -276,7 +243,7 @@ private fun CipherGuessRow(word: String, feedback: String, compact: Boolean) {
                 border = BorderStroke(1.dp, if (marker == null) CipherMuted.copy(alpha = .35f) else color),
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text(word.getOrNull(index)?.toString().orEmpty(), color = cipherTileInk(color), fontSize = if (compact) 18.sp else 22.sp, fontWeight = FontWeight.Black)
+                    Text(word.getOrNull(index)?.toString().orEmpty(), color = cipherTileInk(color), fontSize = if (cellHeight < 30.dp) 15.sp else 18.sp, fontWeight = FontWeight.Black)
                 }
             }
         }

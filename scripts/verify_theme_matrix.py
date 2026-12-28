@@ -43,7 +43,7 @@ def capture(theme,stage_kind,stage):
     # The outer gutter must use the selected palette, not a fixed white debug/host root.
     # This specifically catches white text on a white background in dark event/journal screens.
     gutter=None
-    if stage in ("learning","special-day","store-light","events-calendar","profile-theme","weekly-report","social-search","chat-theme","missions-theme"):
+    if stage in ("learning","special-day","store-light","events-calendar","profile-theme","weekly-report","social-search","chat-theme","missions-theme","daily-cipher"):
         samples=[rows[y][x*bpp:x*bpp+3] for x in (5,10,w-6,w-11)
                  for y in range(h//5,h*4//5,17)]
         gutter=statistics.median(.2126*r+.7152*g+.0722*b for r,g,b in samples)

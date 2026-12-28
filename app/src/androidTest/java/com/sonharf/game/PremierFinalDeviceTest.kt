@@ -443,6 +443,63 @@ class PremierFinalDeviceTest {
         } finally { close(activity) }
     }
 
+    private fun shell(command:String):String =
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).bufferedReader().use { it.readText() }
+
+    // This instrumentation only runs on the disposable CI emulator.
+    private fun compactDisplay(block:()->Unit) {
+        val oldScale=shell("settings get system font_scale").trim()
+        val oldSize=shell("wm size").lineSequence().firstOrNull{it.startsWith("Override size:")}?.substringAfter(":")?.trim()
+        val oldDensity=shell("wm density").lineSequence().firstOrNull{it.startsWith("Override density:")}?.substringAfter(":")?.trim()
+        try {
+            shell("wm size 720x1280");shell("wm density 320");shell("settings put system font_scale 1.15")
+            SystemClock.sleep(800)
+            block()
+        } finally {
+            shell("wm size ${oldSize ?: "reset"}");shell("wm density ${oldDensity ?: "reset"}")
+            if(oldScale=="null" || oldScale.isBlank()) shell("settings delete system font_scale")
+            else shell("settings put system font_scale $oldScale")
+            SystemClock.sleep(600)
+        }
+    }
+
+    @Test fun compactCipherKeepsFullKeyboardAndSubmitVisible()=compactDisplay {
+        val activity=launchStage("neon","daily-cipher","game_stage")
+        try {
+            await("KELİME AVI")
+            for(key in listOf("Q","D","Z")) {
+                val node=await(key)
+                val bounds=Rect().also(node::getBoundsInScreen)
+                assertTrue("$key is outside visible display: $bounds",node.isVisibleToUser && bounds.height()>=24 && bounds.bottom<=1280)
+            }
+            "DENİZ".forEach{touch(it.toString())}
+            await("DENİZ")
+            val send=await("GÖNDER")
+            val sendBounds=Rect().also(send::getBoundsInScreen)
+            assertTrue("Submit clipped: $sendBounds",send.isVisibleToUser && sendBounds.height()>=24 && sendBounds.bottom<=1280)
+            capture("compact-keyboard","Game-cipher")
+            touch("GÖNDER")
+            await("Deneme kaydedildi")
+            capture("compact-accepted","Game-cipher")
+        } finally { close(activity) }
+    }
+
+    @Test fun compactFinalShowsSharedLetterAndSendWithoutScrolling()=compactDisplay {
+        val activity=launch("black",false)
+        try {
+            val start=waitForFixtureStart()
+            sleepUntil(start+650)
+            while(!PremierFinalFixtureTiming.keyboardReady && SystemClock.elapsedRealtime()<start+3_500L)SystemClock.sleep(20)
+            assertTrue("Final keyboard not enabled",PremierFinalFixtureTiming.keyboardReady)
+            val prompt=await("Ortak harf: M",1_200L)
+            val bounds=Rect().also(prompt::getBoundsInScreen)
+            val submit= requireNotNull(PremierFinalFixtureTiming.bounds["submit"])
+            assertTrue("Shared letter clipped: $bounds",prompt.isVisibleToUser && bounds.height()>=52 && bounds.top>=0 && bounds.bottom<submit.top)
+            assertTrue("Submit clipped: $submit",submit.height()>=30 && submit.bottom<=1280)
+            capture("compact-live")
+        } finally { close(activity) }
+    }
+
     @Test fun humanAndAiFinalAndSevenThemes() {
         play("black",false)
         play("walnut",true)

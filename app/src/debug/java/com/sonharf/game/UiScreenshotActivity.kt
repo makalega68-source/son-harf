@@ -153,7 +153,17 @@ private fun WalnutIvoryScreenshotFixture() {
   "workshop-ai-repeat" -> WorkshopAiScreen(onBack = {}, rackFactory = { _, _ -> "masakil" })
   "learning" -> Box(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding()) { LearningJournalScreen("qa-learning",onBack={}) }
   "special-day" -> Box(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding()) { DailyWordEventScreen(DailyWordEvent.MIX,"qa-learning",special=SpecialDayWindow(specialDayCatalog.first(),java.time.LocalDate.parse("2027-01-01")),onExit={}) }
-  "daily-cipher" -> Box(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding()) { DailyCipherScreen(onBack={}) }
+  "daily-cipher" -> Box(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding()) {
+      var guess by remember { mutableStateOf("") }
+      var notice by remember { mutableStateOf("") }
+      var status by remember { mutableStateOf(DailyCipherStatusDto("2026-12-28","tr")) }
+      DailyCipherContent(status,guess,false,notice,{},onGuess={guess=it},onSubmit={
+          if(guess.length==5) {
+              status=status.copy(attempts=status.attempts+1,guesses=status.guesses+guess,feedbacks=status.feedbacks+"XYGXX")
+              guess="";notice="Deneme kaydedildi"
+          }
+      },onRetry={})
+  }
   "events-calendar" -> Box(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding()) { EventsCalendarScreen(onBack={},onAtelier={},onThrone={}) }
   "profile-theme" -> Column(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
       MainScreenHeader(sh("Profil","Profile"),"")
