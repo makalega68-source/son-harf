@@ -1,25 +1,66 @@
-"""Render four actual application themes across the three game modes on Android."""
-import subprocess
+"""Capture production Compose screens on an actual Android emulator.
+Default stays compatible with the branch release smoke. Extended is a
+non-publishing screenshot audit, split by theme for CI. Pixel diversity is
+a blank-frame check, not an accessibility contrast certification.
+"""
+import argparse
+import hashlib
+import json
 import time
 from pathlib import Path
 from verify_son_harf import adb
 from verify_circuit import rgb_rows
 
-for theme in ("black", "walnut", "petrol", "classic", "aurora", "neon", "blue-white"):
-    for stage in ("premium-board", "arena", "circuit-mind", "atelier"):
-        adb("shell", "input", "keyevent", "3")
-        time.sleep(2)
-        adb("shell", "am", "force-stop", "com.sonharf.game")
-        adb("logcat", "-c")
-        adb("shell", "am", "start", "-W", "-n", "com.sonharf.game/.UiScreenshotActivity",
-            "--es", "game_stage", stage, "--es", "theme_review", theme)
-        time.sleep(6)
-        png = subprocess.check_output(["adb", "exec-out", "screencap", "-p"])
-        w,h,bpp,rows=rgb_rows(png)
-        colors={tuple(rows[y][x*bpp:x*bpp+3]) for y in range(h//8, h*7//8, 9) for x in range(0,w,9)}
-        assert len(colors)>50, (theme,stage,"blank or incomplete color frame")
-        log = adb("logcat", "-d", "-s", "ThemeQA:I", "AndroidRuntime:E").decode(errors="replace")
-        assert f"theme={theme} dark={'true' if theme in ('black','petrol','aurora','neon') else 'false'}" in log, log
-        assert "FATAL EXCEPTION" not in log, log
-        Path(f"Game-revision-theme-{theme}-{stage}-Android.png").write_bytes(png)
-        print("Rendered",theme,stage,w,h,flush=True)
+THEMES=("black", "walnut", "petrol", "classic", "aurora", "neon", "blue-white")
+BASIC=[("game_stage",s) for s in ("premium-board","arena","circuit-mind","atelier")]
+EXTENDED=BASIC+[
+    ("game_stage",s) for s in ("circuit-castles","circuit-result","throne","club-war-map",
+        "club-prestige","special-day","learning","tile-materials","tile-collections","workshop-ai")
+]+[("review_stage",s) for s in ("welcome-light","home-light","store-light","inbox-dark","audio-settings","controls-light","simultaneous-final")]
+
+def capture(theme,stage_kind,stage):
+    adb("shell","input","keyevent","3")
+    time.sleep(2)
+    adb("shell","am","force-stop","com.sonharf.game")
+    adb("logcat","-c")
+    adb("shell","am","start","-W","-n","com.sonharf.game/.UiScreenshotActivity",
+        "--es",stage_kind,stage,"--es","theme_review",theme)
+    time.sleep(6)
+    png=adb("exec-out","screencap","-p")
+    w,h,bpp,rows=rgb_rows(png)
+    colors={tuple(rows[y][x*bpp:x*bpp+3])for y in range(h//8,h*7//8,9)for x in range(0,w,9)}
+    log=adb("logcat","-d","-s","ThemeQA:I","AndroidRuntime:E").decode(errors="replace")
+    image=Path(f"Game-revision-theme-{theme}-{stage}-Android.png")
+    image.write_bytes(png)
+    Path(f"Game-revision-theme-{theme}-{stage}-runtime.log").write_text(log)
+    assert len(colors)>50,(theme,stage,"blank or incomplete color frame")
+    assert f"theme={theme} dark={'true' if theme in ('black','petrol','aurora','neon') else 'false'}" in log,log
+    assert "FATAL EXCEPTION" not in log,log
+    print("Rendered",theme,stage,w,h,flush=True)
+    return {"theme":theme,"screen":stage,"stage_kind":stage_kind,"width":w,"height":h,"distinct_sample_colors":len(colors),
+            "sha256":hashlib.sha256(png).hexdigest()}
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--extended",action="store_true")
+    p.add_argument("--themes",nargs="+",choices=THEMES,default=THEMES)
+    p.add_argument("--compact",action="store_true",help="360dp wide with 115% system font scale")
+    args=p.parse_args(); results=[];errors=[]
+    if args.compact:
+        adb("shell","wm","size","720x1280")
+        adb("shell","wm","density","320")
+        adb("shell","settings","put","system","font_scale","1.15")
+    try:
+        for theme in args.themes:
+            for kind,stage in (EXTENDED if args.extended else BASIC):
+                try: results.append(capture(theme,kind,stage))
+                except Exception as error:
+                    errors.append({"theme":theme,"screen":stage,"error":repr(error)[:750]})
+                    print("FAIL",theme,stage,str(error)[:300],flush=True)
+    finally:
+        Path("Android-Theme-Matrix.json").write_text(json.dumps({"frames":results,"failures":errors,
+            "compact":args.compact,"scope":"actual Android screens with debug-only fixture data; no contrast certification"},indent=2))
+        if args.compact:
+            adb("shell","wm","size","reset");adb("shell","wm","density","reset");adb("shell","settings","put","system","font_scale","1.0")
+    assert not errors,errors
+if __name__=="__main__": main()

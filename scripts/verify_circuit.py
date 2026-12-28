@@ -51,7 +51,7 @@ def rack_spell(nodes, word):
     rack=[n for n in nodes if n.get("content-desc", "").startswith("Raftaki ")]
     used=set()
     for ch in word:
-        i=next(i for i,n in enumerate(rack) if i not in used and n['content-desc'].split()[-1]==ch)
+        i=next(i for i,n in enumerate(rack) if i not in used and n['content-desc'].split()[1].rstrip(',')==ch)
         used.add(i)
         x,y,x2,y2=map(int,re.findall(r"-?\d+",rack[i]['bounds']))
         adb("shell","input","tap",str((x+x2)//2),str((y+y2)//2));time.sleep(.27)
