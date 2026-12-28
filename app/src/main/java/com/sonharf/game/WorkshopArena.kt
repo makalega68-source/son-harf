@@ -77,7 +77,7 @@ internal fun workshopPaceShare(mine: Int, rival: Int?): Float {
                     Text(sh("AKIL SAVAŞI","BATTLE OF WITS"), color = accent, fontWeight = FontWeight.Black,
                         fontSize = 14.sp, letterSpacing = 1.sp, maxLines = 1, modifier = Modifier.weight(1f))
                     Text(when {
-                        room.format == "throne" -> sh("TAHT","THRONE") + "   ${room.wins0} – ${room.wins1}"
+                        room.format == "throne" -> sh("ÜÇLÜ DÜELLO","TRIPLE DUEL") + "   ${room.wins0} – ${room.wins1}"
                         countdown > 0 -> sh("HAZIRLAN", "GET READY")
                         last -> sh("SON 10 SANİYE", "FINAL 10 SECONDS")
                         else -> sh("7 HARF  /  60 sn", "7 TILES  /  60 s")

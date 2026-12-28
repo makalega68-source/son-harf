@@ -84,7 +84,7 @@ internal fun workshopSelectionWord(letters: String, slots: List<Int>, language: 
                 repeat(7) { index ->
                     val glyph = visibleWord.getOrNull(index)?.toString().orEmpty()
                     Box(Modifier.weight(1f).heightIn(max = if (compact) 42.dp else 56.dp).aspectRatio(1f).clickable(enabled = enabled && glyph.isNotEmpty()) {
-                        if (index in selection.indices) { update(selection.filterIndexed { i, _ -> i != index }); SonHarfSoundFx.typingClick() }
+                        if (index in visibleSelection.indices) { update(visibleSelection.filterIndexed { i, _ -> i != index }); SonHarfSoundFx.typingClick() }
                     }, contentAlignment = Alignment.Center) {
                         if (glyph.isEmpty()) Surface(Modifier.fillMaxSize().padding(2.dp), shape = RoundedCornerShape(10.dp),
                             color = CircuitRaised, border = BorderStroke(1.dp, CircuitBorder)) {}
@@ -100,11 +100,11 @@ internal fun workshopSelectionWord(letters: String, slots: List<Int>, language: 
                     val glyph = ch.toString().uppercase(if (language == "en") java.util.Locale.ENGLISH else java.util.Locale.forLanguageTag("tr"))
                     val press by animateFloatAsState(if (index in used) .90f else 1f, tween(140), label = "rack-press-$index")
                     Box(Modifier.weight(1f).heightIn(max = if (compact) 42.dp else 56.dp).aspectRatio(1f).clickable(enabled = enabled && index !in used && visibleWord.length < 7) {
-                        if (index !in selection && selection.size < 7) { update(selection + index); SonHarfSoundFx.typingClick() }
+                        if (index !in visibleSelection && visibleSelection.size < 7) { update(visibleSelection + index); SonHarfSoundFx.typingClick() }
                     }) {
                         DuelDie(glyph, if (index in used) Color(0xFF34515C) else Color(0xFFFFE5AB),
                             if (index in used) Color(0xFF829AA4) else CircuitInk, Modifier.fillMaxSize().graphicsLayer { scaleX = press; scaleY = press }, gold = index !in used,
-                            large = false, description = sh("Raftaki $glyph", "Rack $glyph"), pitch = { 6f }, yaw = { 0f })
+                            large = false, description = sh("Raftaki $glyph, taş ${index + 1}", "Rack $glyph, tile ${index + 1}"), pitch = { 6f }, yaw = { 0f })
                     }
                 }
             }

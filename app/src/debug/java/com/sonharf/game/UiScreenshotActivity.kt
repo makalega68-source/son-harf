@@ -142,6 +142,8 @@ private fun WalnutIvoryScreenshotFixture() {
  when(stage) {
   "circuit-mind", "circuit-castles", "circuit-final", "circuit-result", "circuit-obi" -> CircuitReview(stage)
   "workshop-ai" -> WorkshopAiScreen(onBack = {})
+  // Only the rack is seeded; production AI, canonical dictionary, actual clock and UI are unchanged.
+  "workshop-ai-repeat" -> WorkshopAiScreen(onBack = {}, rackFactory = { _, _ -> "masakil" })
   "learning" -> LearningJournalScreen("qa-learning",onBack={})
   "special-day" -> DailyWordEventScreen(DailyWordEvent.MIX,"qa-learning",special=SpecialDayWindow(specialDayCatalog.first(),java.time.LocalDate.parse("2027-01-01")),onExit={})
   "tile-materials" -> Column(Modifier.fillMaxSize().background(SonHarfTheme.Background).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {

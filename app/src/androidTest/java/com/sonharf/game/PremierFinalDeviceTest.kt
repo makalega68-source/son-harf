@@ -352,6 +352,43 @@ class PremierFinalDeviceTest {
         } finally { close(learning) }
     }
 
+    @Test fun workshopAiRealClockAndRepeatedTiles() {
+        val activity=launchStage("black","workshop-ai-repeat","game_stage")
+        try {
+            await("AI MAÇINI BAŞLAT",30_000L,clickable=true)
+            touch("AI MAÇINI BAŞLAT")
+            await("Raftaki M, taş 1",15_000L)
+            // Wait for the three-second shared start, not a bypass of the production clock.
+            SystemClock.sleep(3_500L)
+            touch("Raftaki M, taş 1")
+            touch("Raftaki A, taş 2")
+            touch("Raftaki S, taş 3")
+            touch("Raftaki A, taş 4")
+            await("MASA")
+            capture("duplicate-selected","Game-workshop")
+            touch("Seçili harf 2 A")
+            await("MSA")
+            assertTrue("First A has not returned", findNode("Raftaki A, taş 2",enabled=true)!=null)
+            // Rebuild with the second physical copy first, then the first one.
+            touch("TEMİZLE")
+            touch("Raftaki M, taş 1")
+            touch("Raftaki A, taş 4")
+            touch("Raftaki S, taş 3")
+            touch("Raftaki A, taş 2")
+            await("MASA")
+            touch("GÖNDER")
+            await("Kelime kabul edildi")
+            await("MASA  +40")
+            await("KELİMENİ KUR")
+            capture("accepted","Game-workshop")
+            // Before the deadline only the rival count is visible.
+            await("Finalde açılır")
+            assertFalse(nodes().any { it.text?.toString()=="ORTAK · 0" })
+            await("AI İLE RÖVANŞ",75_000L)
+            capture("result","Game-workshop")
+        } finally { close(activity) }
+    }
+
     @Test fun humanAndAiFinalAndSevenThemes() {
         play("black",false)
         play("walnut",true)

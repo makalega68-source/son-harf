@@ -2,7 +2,7 @@ name: Independent Turkish Dictionary Coverage Audit
 on:
   push:
     branches: [codex/kelime-tahti-stabilization]
-    paths: ['scripts/audit_dictionary_union.py','scripts/test_audit_dictionary_union.py','scripts/audit_dictionary_playability.py','scripts/test_audit_dictionary_playability.py','.github/workflows/dictionary-union-audit.yml']
+    paths: ['scripts/extract_turkish_wiktionary_candidate.py','scripts/audit_dictionary_candidate.py','scripts/test_audit_dictionary_candidate.py','scripts/audit_dictionary_union.py','scripts/test_audit_dictionary_union.py','scripts/audit_dictionary_playability.py','scripts/test_audit_dictionary_playability.py','.github/workflows/dictionary-union-audit.yml']
   workflow_dispatch:
 permissions:
   contents: read

@@ -41,7 +41,7 @@ private fun WorkshopAiLevel.label() = when (this) {
 }
 
 /** Local computer practice. Its results never enter live ranking or purchase systems. */
-@Composable internal fun WorkshopAiScreen(onBack: () -> Unit) {
+@Composable internal fun WorkshopAiScreen(onBack: () -> Unit, rackFactory: ((Set<String>, String) -> String)? = null) {
     val context = LocalContext.current
     val language = SharedDictionaryService.canonicalLanguage(SonHarfUiState.language)
     val scope = rememberCoroutineScope()
@@ -78,7 +78,7 @@ private fun WorkshopAiLevel.label() = when (this) {
             try {
                 val next = withContext(Dispatchers.Default) {
                     val source = KelimeAtolyesiEngine(words, language)
-                    val rack = source.newRound(60).pool.joinToString("") { it.letter.toString() }
+                    val rack = rackFactory?.invoke(words, language) ?: source.newRound(60).pool.joinToString("") { it.letter.toString() }
                     WorkshopAiDuel(rack, language, words, chosenLevel)
                 }
                 startClock = SystemClock.elapsedRealtime() + 3_000L
