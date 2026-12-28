@@ -136,6 +136,8 @@ private fun circuitError(error: Throwable): String {
     var defense by remember { mutableStateOf(false) }
     var region by remember { mutableIntStateOf(4) }
     var map by remember { mutableStateOf<CircuitWarMap?>(null) }
+    var season by remember(user) { mutableStateOf<ClubSeasonState?>(null) }
+    var seasonUnavailable by remember(user) { mutableStateOf(false) }
     var exit by remember { mutableStateOf(false) }
     var clubs by remember { mutableStateOf(false) }
     var lastAccepted by remember { mutableStateOf("") }
@@ -210,6 +212,18 @@ private fun circuitError(error: Throwable): String {
             delay(20_000)
         }
     }
+    LaunchedEffect(mode,foreground,room?.id,user) {
+        if(mode!=CircuitMode.CLUBS || !foreground || room!=null || user==null) return@LaunchedEffect
+        while(true) {
+            try {
+                season=withTimeoutOrNull(8_000L) { CompetitionCircuit.clubSeason() }
+                    ?: throw java.io.IOException("club_season_timeout")
+                seasonUnavailable=false
+            } catch(e:CancellationException){throw e}
+            catch(e:Exception){seasonUnavailable=true}
+            delay(45_000)
+        }
+    }
     val current=room
     fun back() { when { clubs->clubs=false;current==null->onBack();current.status in listOf("finished","cancelled")->forget();else->exit=true } }
     BackHandler { back() }
@@ -236,6 +250,7 @@ private fun circuitError(error: Throwable): String {
                 if(notice.isNotBlank())item { CircuitNotice(notice) }
                 if(mode==CircuitMode.CLUBS) {
                     item { CircuitWarMapCard(map,region){region=it} }
+                    item { CircuitClubSeasonCard(season,seasonUnavailable || user==null) }
                     item { OutlinedButton(onClick={clubs=true},modifier=Modifier.fillMaxWidth()) { Text(sh("Kulübümü yönet / Kulübe katıl","Manage / join a club"),color=CircuitPlayer) } }
                 }
                 if (mode == CircuitMode.MIND) item {
@@ -600,6 +615,60 @@ private fun warRegionName(region: Int): String = when(region) {
     7 -> sh("Güneş Ovası","Sun Plain")
     8 -> sh("Gece Burnu","Night Cape")
     else -> sh("Bölge","Region")
+}
+
+@Composable internal fun CircuitClubSeasonCard(season:ClubSeasonState?,unavailable:Boolean) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CircuitSurface).padding(14.dp),
+        verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            Icon(Icons.Rounded.EmojiEvents,null,tint=CircuitGold,modifier=Modifier.size(24.dp))
+            Text(sh("KULÜP LİGİ","CLUB LEAGUE"),color=CircuitHeading,fontWeight=FontWeight.Black,fontSize=14.sp,modifier=Modifier.weight(1f))
+            if(season!=null) Text(sh("Hafta","Week")+" "+season.week+"/4",color=CircuitMuted,fontSize=12.sp)
+        }
+        if(unavailable) Text(sh("Sezon verisi şu anda güncellenemedi.","Season data could not refresh."),color=CircuitMuted,fontSize=12.sp)
+        if(season==null) {
+            if(!unavailable) Text(sh("Lig sıralaması yükleniyor…","Loading league standings…"),color=CircuitMuted,fontSize=12.sp)
+        } else {
+            val top=season.standings.take(3)
+            if(top.isEmpty()) Text(sh("İlk galibiyeti kulübün kazansın!","Win the first battle for your club!"),color=CircuitText,fontSize=12.sp)
+            (top+listOfNotNull(season.own?.takeIf { own->top.none { it.clubId==own.clubId } })).forEach { standing->
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(CircuitRaised).padding(8.dp),
+                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    Text("#"+standing.rank,color=CircuitGold,fontWeight=FontWeight.Bold,fontSize=13.sp)
+                    ClubEmblemBadge(standing.symbol,standing.tone,26.dp)
+                    Text(standing.name,color=CircuitHeading,fontWeight=if(standing.clubId==season.myClubId)FontWeight.Bold else FontWeight.Normal,
+                        fontSize=13.sp,modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
+                    Text(sh("G","W")+" "+standing.wins+" · "+sh("B","T")+" "+standing.regions,color=CircuitText,fontSize=12.sp)
+                }
+            }
+            if(season.myClubId!=null && season.own==null) Text(sh("Kulübünün henüz derecesi yok.","Your club is not ranked yet."),color=CircuitMuted,fontSize=12.sp)
+            season.history.firstOrNull()?.let { previous->
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    if(previous.outcome=="crowned") ClubEmblemBadge(previous.symbol,previous.tone,24.dp)
+                    Text(sh("Önceki sezon: ","Previous season: ")+when(previous.outcome){
+                        "crowned"->previous.clubName
+                        "contested"->sh("Berabere","Tied")
+                        else->sh("Savaş yapılmadı","No wars")
+                    },color=CircuitText,fontSize=12.sp)
+                }
+            }
+            val older=season.history.drop(1)
+            if(older.isNotEmpty()){
+                var showHistory by remember { mutableStateOf(false) }
+                TextButton(onClick={showHistory=!showHistory}){Text(if(showHistory)sh("Geçmişi gizle","Hide history")else sh("Sezon geçmişi","Season history"),color=CircuitPlayer)}
+                if(showHistory) older.forEach { champion->
+                    Text(champion.seasonStart+" · "+when(champion.outcome){
+                        "crowned"->champion.clubName
+                        "contested"->sh("Berabere","Tied")
+                        else->sh("Savaş yapılmadı","No wars")
+                    },color=CircuitText,fontSize=12.sp)
+                }
+            }
+            Text(sh("G: galibiyet · B: bölge. Dört haftada bir yeni sezon. Eşitlikte ortak sıra; şampiyonluk yalnızca tek lider varsa verilir.",
+                "W: wins · T: territories. New season every four weeks. Ties share rank; only a sole leader earns the title."),
+                color=CircuitMuted,fontSize=11.sp)
+        }
+    }
 }
 
 @Composable internal fun CircuitWarMapCard(map:CircuitWarMap?,selected:Int,onSelect:(Int)->Unit) {

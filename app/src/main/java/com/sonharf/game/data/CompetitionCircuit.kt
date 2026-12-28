@@ -74,6 +74,21 @@ import kotlinx.serialization.json.put
     val standings: List<ClubThroneStanding> = emptyList(), val history: List<ClubThroneHistory> = emptyList(),
 )
 
+@Serializable internal data class ClubSeasonChampion(
+    @SerialName("season_start") val seasonStart: String, @SerialName("club_id") val clubId: String? = null,
+    @SerialName("club_name") val clubName: String = "", @SerialName("club_tag") val clubTag: String = "",
+    val wins: Int = 0, val regions: Int = 0, val outcome: String,
+    val symbol: String = "shield", val tone: String = "gold",
+)
+@Serializable internal data class ClubSeasonState(
+    @SerialName("season_start") val seasonStart: String,
+    val week: Int, @SerialName("resets_at") val resetsAt: String,
+    @SerialName("my_club_id") val myClubId: String? = null,
+    val own: ClubThroneStanding? = null,
+    val standings: List<ClubThroneStanding> = emptyList(),
+    val history: List<ClubSeasonChampion> = emptyList(),
+)
+
 /** Arena RPCs return a JSON object (jsonb), not a table-row array. */
 internal inline fun <reified T> PostgrestResult.decodeCircuitRpc(): T = decodeObjectRpc()
 
@@ -100,5 +115,6 @@ internal object CompetitionCircuit {
         "tahti_arena_rematch_v1", buildJsonObject { put("p_room_id", id) },
     ).decodeCircuitRpc()
     suspend fun clubThrone(): ClubThroneState = SupabaseProvider.client.postgrest.rpc("tahti_club_throne_v1").decodeCircuitRpc()
+    suspend fun clubSeason(): ClubSeasonState = SupabaseProvider.client.postgrest.rpc("tahti_club_season_v1").decodeCircuitRpc()
     suspend fun warMap(): CircuitWarMap = SupabaseProvider.client.postgrest.rpc("tahti_club_war_map_v1").decodeCircuitRpc()
 }
