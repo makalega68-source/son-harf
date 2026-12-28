@@ -38,7 +38,7 @@ jobs:
         run: python3 -u supabase/tests/competition_circuit_concurrency.py
 
   live-sessions:
-    if: github.ref == 'refs/heads/claude/mascot-animations-behavior-31rof9'
+    if: github.ref == 'refs/heads/claude/mascot-animations-behavior-31rof9' || (github.ref == 'refs/heads/codex/kelime-tahti-stabilization' && contains(github.event.head_commit.message, '[live qa]'))
     needs: sql-check
     runs-on: ubuntu-latest
     timeout-minutes: 15

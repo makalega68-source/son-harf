@@ -51,15 +51,15 @@ private object SiegeSocketBitmaps {
         val rim = w * .035f
         val corner = w * .13f
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-        fun gradient(x1:Float,y1:Float, x2:Float,y2:Float, vararg colors:Color) =
+        fun gradient(x1:Float,y1:Float, x2:Float,y2:Float, colors:List<Color>) =
             android.graphics.LinearGradient(x1,y1,x2,y2,colors.map { it.toArgb() }.toIntArray(),null,android.graphics.Shader.TileMode.CLAMP)
-        paint.shader = gradient(0f,0f,0f,w,Color(0xFFADB6B5),Color(0xFFDCE1DD))
+        paint.shader = gradient(0f,0f,0f,w,listOf(Color(0xFFADB6B5),Color(0xFFDCE1DD)))
         canvas.drawRoundRect(0f,0f,w,w,corner,corner,paint)
-        paint.shader = gradient(0f,0f,w,w,
+        paint.shader = gradient(0f,0f,w,w,listOf(
             androidx.compose.ui.graphics.lerp(color,Color.Black,.06f),color.copy(alpha=.96f),
-            androidx.compose.ui.graphics.lerp(color,Color.White,.22f).copy(alpha=.80f))
+            androidx.compose.ui.graphics.lerp(color,Color.White,.22f).copy(alpha=.80f)))
         canvas.drawRoundRect(rim,rim*1.9f,w-rim,w-rim*.7f,corner*.75f,corner*.75f,paint)
-        paint.shader = gradient(0f,0f,0f,w,Color.Black.copy(.035f),Color.Transparent)
+        paint.shader = gradient(0f,0f,0f,w,listOf(Color.Black.copy(.035f),Color.Transparent))
         canvas.drawRoundRect(rim,rim*1.9f,w-rim,rim*1.9f+w*.27f,corner*.75f,corner*.75f,paint)
         paint.shader = null
         paint.color = Color.White.copy(.35f).toArgb()

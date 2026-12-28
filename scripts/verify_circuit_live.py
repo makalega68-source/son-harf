@@ -41,11 +41,17 @@ WORDS=sorted({norm(w) for w in Path("app/src/main/assets/dictionary/tr.txt").rea
 class Client:
     def __init__(self):
         session=http("/auth/v1/signup",{"data":{}})
-        self.token=session["access_token"];self.id=session["user"]["id"];self.last=0
+        self.token=session["access_token"];self.refresh=session["refresh_token"];self.id=session["user"]["id"];self.last=0
         assert session["user"].get("is_anonymous"),"QA requires disposable anonymous accounts"
         print("QA_ACCOUNT_CREATED "+self.id,flush=True)
     def rpc(self,name,**params): return http("/rest/v1/rpc/"+name,params,self.token)
     def state(self,room): return self.rpc("tahti_arena_state_v1",p_room_id=room["id"])
+    def reconnect(self):
+        # Re-authenticate after a network gap, without creating another player.
+        time.sleep(2)
+        session=http("/auth/v1/token?grant_type=refresh_token",{"refresh_token":self.refresh})
+        assert session["user"]["id"]==self.id
+        self.token=session["access_token"];self.refresh=session["refresh_token"]
     def submit(self,room,word,target=1,defense=False,request=None,phase=None):
         pause=.48-(time.monotonic()-self.last)
         if pause>0: time.sleep(pause)
@@ -92,8 +98,12 @@ def run(a,b,c):
     assert all(not w.get("shared") for w in again["words"]),"Shared words leaked before the deadline"
     assert all(w["user_id"]==b.id for w in again["words"]),"Opponent words leaked"
     room,unique=good(a,a.state(room),used)
+    b.reconnect()
     denied=b.state(room)
+    assert denied["letters"]==room["letters"] and denied["ends_at"]==room["ends_at"]
     assert denied["score0"]==-1 and all(w["user_id"]==b.id for w in denied["words"])
+    assert denied["phase_no"]==room["phase_no"]
+    print("PASS: refreshed authentication after network gap retains same room, rack, deadline and privacy",flush=True)
     assert not a.submit(room,unique,phase=room["phase_no"]+99)["accepted"]
     try: c.state(room);raise AssertionError("Outsider read a private room")
     except RpcError as e: assert "circuit_not_participant" in e.detail
@@ -154,7 +164,7 @@ def run(a,b,c):
     wait_until(room["starts_at"]);room,_=good(a,room)
     wait_until(room["ends_at"]);result=a.state(room)
     assert result["status"]=="finished"and result["winner"]==0 and result["wins0"]==2
-    print("PASS: same opponents across all three throne games and best-of-three championship",flush=True)
+    print("PASS: same opponents across all three games and best-of-three personal series (club crown is separate)",flush=True)
 
 def main():
     clients=[];cleanup=[];success=False
