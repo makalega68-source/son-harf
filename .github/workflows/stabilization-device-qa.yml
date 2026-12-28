@@ -70,7 +70,7 @@ jobs:
             adb shell settings put global hide_error_dialogs 1 || true
             adb shell settings put global animator_duration_scale 0
             adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            python3 scripts/verify_audio_settings.py; audio_status=$?; adb shell am instrument -w -r -e class com.sonharf.game.PremierFinalDeviceTest com.sonharf.game.test/androidx.test.runner.AndroidJUnitRunner | tee final-instrumentation.txt; grep -Eq '^OK \(([8-9]|[1-9][0-9]+) tests\)' final-instrumentation.txt; final_status=$?; adb exec-out run-as com.sonharf.game tar -C files -cf - qa-evidence | tar -xf -; test "$audio_status" = 0 && test "$final_status" = 0
+            python3 scripts/verify_audio_settings.py; audio_status=$?; adb shell am instrument -w -r -e class com.sonharf.game.PremierFinalDeviceTest com.sonharf.game.test/androidx.test.runner.AndroidJUnitRunner | tee final-instrumentation.txt; grep -Eq '^OK \((9|[1-9][0-9]+) tests\)' final-instrumentation.txt; final_status=$?; adb exec-out run-as com.sonharf.game tar -C files -cf - qa-evidence | tar -xf -; test "$audio_status" = 0 && test "$final_status" = 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -81,6 +81,7 @@ jobs:
             Game-revision-audio-*.png
             Mascot-arena-last.xml
             qa-evidence/*.png
+            qa-evidence/*.csv
             final-instrumentation.txt
             app/build/test-results/testDebugUnitTest/*.xml
           if-no-files-found: warn

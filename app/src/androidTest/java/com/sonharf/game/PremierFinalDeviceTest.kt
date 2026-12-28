@@ -209,6 +209,60 @@ class PremierFinalDeviceTest {
         } finally { close(activity) }
     }
 
+    /** Two real touch pointers drive the production pinch handler, not a synthetic state update. */
+    private fun pinch(board:Rect,expand:Boolean) {
+        val start=SystemClock.uptimeMillis()
+        val cx=board.exactCenterX(); val cy=board.exactCenterY()
+        val narrow=board.width()*.10f; val wide=board.width()*.34f
+        val first=if(expand)narrow else wide;val last=if(expand)wide else narrow
+        fun emit(action:Int,count:Int,span:Float) {
+            val properties=Array(count){i->MotionEvent.PointerProperties().apply {id=i;toolType=MotionEvent.TOOL_TYPE_FINGER}}
+            val coords=Array(count){i->MotionEvent.PointerCoords().apply {
+                x=cx+if(i==0)-span else span;y=cy;pressure=1f;size=.1f
+            }}
+            val event=MotionEvent.obtain(start,SystemClock.uptimeMillis(),action,count,properties,coords,0,0,1f,1f,0,0,InputDevice.SOURCE_TOUCHSCREEN,0)
+            try { assertTrue("Could not inject board gesture",automation.injectInputEvent(event,true)) } finally { event.recycle() }
+        }
+        emit(MotionEvent.ACTION_DOWN,1,first)
+        emit(MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT),2,first)
+        for(i in 1..20){
+            emit(MotionEvent.ACTION_MOVE,2,first+(last-first)*i/20f)
+            SystemClock.sleep(18L)
+        }
+        emit(MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT),2,last)
+        emit(MotionEvent.ACTION_UP,1,last)
+    }
+
+    @Test fun siegePinchMotionProducesRealWindowFrameMetrics() {
+        val activity=launchStage("classic","sculpted-board","game_stage")
+        val worker=android.os.HandlerThread("SiegeFrameMetrics").apply { start() }
+        val samples=java.util.Collections.synchronizedList(mutableListOf<Long>())
+        val drops=java.util.concurrent.atomic.AtomicInteger(0)
+        val listener=android.view.Window.OnFrameMetricsAvailableListener { _,metrics,dropCount ->
+            drops.addAndGet(dropCount)
+            val duration=metrics.getMetric(android.view.FrameMetrics.TOTAL_DURATION)
+            if(duration>0 && metrics.getMetric(android.view.FrameMetrics.FIRST_DRAW_FRAME)==0L)samples.add(duration)
+        }
+        try {
+            val board=Rect().also(await("Kuşatma tahtası")::getBoundsInScreen)
+            assertTrue("Board viewport missing",board.width()>100 && board.height()>100)
+            instrumentation.runOnMainSync { activity.window.addOnFrameMetricsAvailableListener(listener,android.os.Handler(worker.looper)) }
+            repeat(4) { pinch(board,true); pinch(board,false) }
+            SystemClock.sleep(800L)
+            instrumentation.runOnMainSync { activity.window.removeOnFrameMetricsAvailableListener(listener) }
+            val durations=synchronized(samples){samples.toList().sorted()}
+            File(evidence,"siege-motion-frames.csv").writeText("frame,total_duration_ns\n"+durations.mapIndexed { i,value->"$i,$value" }.joinToString("\n"))
+            assertTrue("No meaningful window motion frame sample: ${durations.size}",durations.size>=15)
+            fun percentile(q:Double)=durations[((durations.size-1)*q).toInt()]/1_000_000.0
+            println("SiegeFrameQA frames=${durations.size} p50_ms=${percentile(.5)} p95_ms=${percentile(.95)} slow_16_7ms=${durations.count{it>16_666_667}} callbacks_dropped=${drops.get()}")
+            capture("siege-performance","Game-siege")
+        } finally {
+            instrumentation.runOnMainSync { runCatching { activity.window.removeOnFrameMetricsAvailableListener(listener) } }
+            worker.quitSafely()
+            close(activity)
+        }
+    }
+
     @Test fun memberProfileShowsClubPrestigeNotIndividualThrone() {
         val activity=launchStage("walnut","club-prestige","game_stage")
         try {
