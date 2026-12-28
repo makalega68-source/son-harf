@@ -2,7 +2,7 @@ name: Atelier Ranked Rack Proof
 on:
   push:
     branches: [codex/kelime-tahti-stabilization, claude/mascot-animations-behavior-31rof9]
-    paths: ['supabase/migrations/20261228018000_atelier_ranked_rack_proof_v1.sql','supabase/tests/atelier_ranked_rack_*','.github/workflows/atelier-ranked-proof.yml']
+    paths: ['supabase/migrations/20261228018000_atelier_ranked_rack_proof_v1.sql','supabase/migrations/20261228019000_atelier_ranked_tournament_v2.sql','supabase/tests/atelier_ranked_*','.github/workflows/atelier-ranked-proof.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,3 +25,9 @@ jobs:
         run: |
           cat supabase/tests/atelier_score_fixture.sql supabase/tests/atelier_ranked_rack_fixture.sql supabase/migrations/20261228018000_atelier_ranked_rack_proof_v1.sql supabase/tests/atelier_ranked_rack_test.sql > /tmp/atelier-ranked.sql
           docker exec -i "$CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d atelier < /tmp/atelier-ranked.sql
+      - name: Verify event cohort and legacy compatibility
+        env:
+          CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          cat supabase/tests/atelier_ranked_tournament_fixture.sql supabase/migrations/20261227190000_atelier_transcript_score_bounds.sql supabase/migrations/20261228019000_atelier_ranked_tournament_v2.sql supabase/tests/atelier_ranked_tournament_test.sql > /tmp/ranked-tournament.sql
+          docker exec -i "$CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d atelier < /tmp/ranked-tournament.sql

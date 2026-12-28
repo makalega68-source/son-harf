@@ -1,0 +1,42 @@
+DO $test$
+DECLARE a uuid:='aaaaaaaa-0000-0000-0000-000000000021'; b uuid:='aaaaaaaa-0000-0000-0000-000000000022'; c uuid:='aaaaaaaa-0000-0000-0000-000000000023'; d uuid:='aaaaaaaa-0000-0000-0000-000000000024';
+ e timestamptz:=private.atelier_event_start(now());plan jsonb:='[{"rack":"kalemir","short":3,"long":5,"letter":"k"},{"rack":"kitapçı","short":3,"long":5,"letter":"k"}]'; r jsonb; p jsonb;
+BEGIN
+ INSERT INTO public.profiles SELECT id,'QA' FROM unnest(array[a,b,c,d]) id;
+ -- Known plan uses the identical SQL and Kotlin replay fixture.
+ INSERT INTO private.atelier_ranked_event_plans VALUES(e,1,'tr',plan);
+ PERFORM set_config('test.user',a::text,true);
+ r:=public.start_atelier_tournament_v2('tr'); IF r->'ranked_plan'<>plan OR (r->>'seconds')::int<>60 THEN RAISE EXCEPTION 'server issued plan mismatch'; END IF;
+ BEGIN PERFORM public.finish_atelier_tournament_v2(e,1,150,2,array['kalem']); RAISE EXCEPTION 'early finish'; EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'round_not_finished' THEN RAISE; END IF; END;
+ UPDATE public.atelier_tournament_runs SET started_at=now()-interval '60 seconds' WHERE user_id=a;
+ BEGIN PERFORM public.finish_atelier_tournament_v1(e,1,50,1,0,array['kalem']); RAISE EXCEPTION 'legacy bypass'; EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'proof_required' THEN RAISE; END IF; END;
+ BEGIN PERFORM public.finish_atelier_tournament_v2(e,1,900,6,array['kalem']); RAISE EXCEPTION 'fake points'; EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'ranked_score_mismatch' THEN RAISE; END IF; END;
+ BEGIN PERFORM public.finish_atelier_tournament_v2(e,1,40,0,array['masa']); RAISE EXCEPTION 'rack bypass'; EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'ranked_rack_mismatch' THEN RAISE; END IF; END;
+ r:=public.finish_atelier_tournament_v2(e,1,460,6,array['kalem','ELA','kitap','kat']);
+ IF (r->>'score')::int<>460 OR (r->>'already_saved')::bool THEN RAISE EXCEPTION 'exact proof score not saved'; END IF;
+ p:=public.finish_atelier_tournament_v2(e,1,0,0,array[]::text[]);
+ IF (p->>'score')::int<>460 OR NOT (p->>'already_saved')::bool OR (SELECT count(*) FROM private.test_awards WHERE user_id=a)<>1 THEN RAISE EXCEPTION 'duplicate award'; END IF;
+ PERFORM set_config('test.user',b::text,true);
+ r:=public.start_atelier_tournament_v2('tr');IF r->'ranked_plan'<>plan THEN RAISE EXCEPTION 'cohort divergence'; END IF;
+ PERFORM set_config('test.user',c::text,true);
+ PERFORM public.start_atelier_tournament_v1('tr');
+ UPDATE public.atelier_tournament_runs SET started_at=now()-interval '60 seconds' WHERE user_id=c;
+ BEGIN PERFORM public.finish_atelier_tournament_v2(e,1,50,0,array['kalem']); RAISE EXCEPTION 'v2 accepted legacy'; EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'proof_required' THEN RAISE; END IF; END;
+ r:=public.finish_atelier_tournament_v1(e,1,50,1,0,array['kalem']); IF (r->>'score')::int<>50 THEN RAISE EXCEPTION 'legacy broken'; END IF;
+ PERFORM set_config('test.user',d::text,true);
+ r:=public.start_atelier_tournament_v2('en');IF jsonb_array_length(r->'ranked_plan')<>2 THEN RAISE EXCEPTION 'english plan'; END IF;
+ UPDATE public.atelier_tournament_runs SET started_at=now()-interval '60 seconds' WHERE user_id=d;
+ PERFORM public.finish_atelier_tournament_v2(e,1,0,0,array[]::text[]);
+ r:=public.get_atelier_tournament_board_v2('tr');IF (r->>'total')::int<>1 OR (r#>>'{rows,0,score}')::int<>460 THEN RAISE EXCEPTION 'verified board mixed'; END IF;
+ r:=public.get_atelier_tournament_board_v2('en');IF (r->>'total')::int<>1 OR (r#>>'{rows,0,score}')::int<>0 THEN RAISE EXCEPTION 'language board mixed'; END IF;
+ r:=public.get_atelier_tournament_board_v1();IF (r->>'total')::int<>1 OR (r#>>'{rows,0,score}')::int<>50 THEN RAISE EXCEPTION 'legacy board mixed'; END IF;
+ PERFORM set_config('test.stage','2',true);
+ PERFORM set_config('test.user',a::text,true);
+ BEGIN PERFORM public.start_atelier_tournament_v1('tr'); RAISE EXCEPTION 'mixed proof'; EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'previous_stage_required' THEN RAISE; END IF; END;
+ r:=public.start_atelier_tournament_v2('tr');IF jsonb_array_length(r->'ranked_plan')<>5 OR (r->>'seconds')::int<>120 THEN RAISE EXCEPTION 'second stage plan'; END IF;
+ PERFORM set_config('test.user',c::text,true);
+ BEGIN PERFORM public.start_atelier_tournament_v2('tr'); RAISE EXCEPTION 'mixed proof'; EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'previous_stage_required' THEN RAISE; END IF; END;
+ PERFORM public.start_atelier_tournament_v1('tr');
+ IF has_function_privilege('anon','public.finish_atelier_tournament_v2(timestamptz,integer,integer,integer,text[])','execute') OR has_table_privilege('authenticated','private.atelier_ranked_event_plans','select') THEN RAISE EXCEPTION 'permissions exposed'; END IF;
+ RAISE NOTICE 'PASS: cohort-issued plan, exact score, no early/fake/legacy bypass, idempotent reward, separate language and legacy leaderboards, staged progression and permission guards';
+END $test$;

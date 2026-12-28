@@ -1,6 +1,8 @@
 package com.sonharf.game.data
 
 import io.github.jan.supabase.postgrest.postgrest
+import com.sonharf.game.AtelierRankedSet
+import com.sonharf.game.SonHarfUiState
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonArray
@@ -17,7 +19,7 @@ import kotlinx.serialization.json.put
  val rows:List<TournamentStanding> = emptyList(),val winners:List<TournamentStanding> = emptyList(),
  @SerialName("my_stages") val myStages:List<TournamentStage> = emptyList(),
 )
-@Serializable internal data class TournamentEntry(@SerialName("event_start") val eventStart:String,val stage:Int,val seconds:Int,@SerialName("seed_key") val seedKey:String,val multiplier:Double)
+@Serializable internal data class TournamentEntry(@SerialName("event_start") val eventStart:String,val stage:Int,val seconds:Int,@SerialName("seed_key") val seedKey:String,val multiplier:Double,@SerialName("ranked_plan") val rankedPlan:List<AtelierRankedSet> = emptyList())
 @Serializable internal data class TournamentResult(val xp:Int=0,val score:Int=0,@SerialName("already_saved") val alreadySaved:Boolean=false)
 @Serializable internal data class ThroneRow(val rank:Int=0,@SerialName("user_id") val userId:String="",val name:String="",val xp:Long=0,@SerialName("avatar_path") val avatarPath:String?=null,val gender:String?=null,@SerialName("avatar_visibility") val avatarVisibility:String="public")
 @Serializable internal data class ThroneMe(val rank:Int=0,val xp:Long=0)
@@ -47,13 +49,13 @@ import kotlinx.serialization.json.put
 
 internal object ThroneBackend {
  suspend fun eveStatus():EveStatus=SupabaseProvider.client.postgrest.rpc("get_eve_status_v1").decodeAs()
- suspend fun tournament():AtelierTournament=SupabaseProvider.client.postgrest.rpc("get_atelier_tournament_v1").decodeAs()
+ suspend fun tournament():AtelierTournament=SupabaseProvider.client.postgrest.rpc("get_atelier_tournament_v2",buildJsonObject{put("p_language",SonHarfUiState.language)}).decodeAs()
  /** Top 100 of the live tournament, or of the latest one until the next starts (every 2 hours). */
- suspend fun tournamentBoard():TournamentBoard=SupabaseProvider.client.postgrest.rpc("get_atelier_tournament_board_v1").decodeAs()
+ suspend fun tournamentBoard():TournamentBoard=SupabaseProvider.client.postgrest.rpc("get_atelier_tournament_board_v2",buildJsonObject{put("p_language",SonHarfUiState.language)}).decodeAs()
  suspend fun week():ThroneWeek=SupabaseProvider.client.postgrest.rpc("get_throne_week_v1").decodeAs()
- suspend fun start(language:String):TournamentEntry=SupabaseProvider.client.postgrest.rpc("start_atelier_tournament_v1",buildJsonObject{put("p_language",language)}).decodeAs()
- suspend fun finish(entry:TournamentEntry,score:Int,words:List<String>,tasks:Int):TournamentResult=SupabaseProvider.client.postgrest.rpc("finish_atelier_tournament_v1",buildJsonObject{
-  put("p_event",entry.eventStart);put("p_stage",entry.stage);put("p_score",score);put("p_words",words.size);put("p_tasks",tasks);put("p_transcript",buildJsonArray{words.forEach{add(it)}})
+ suspend fun start(language:String):TournamentEntry=SupabaseProvider.client.postgrest.rpc("start_atelier_tournament_v2",buildJsonObject{put("p_language",language)}).decodeAs()
+ suspend fun finish(entry:TournamentEntry,score:Int,words:List<String>,tasks:Int):TournamentResult=SupabaseProvider.client.postgrest.rpc("finish_atelier_tournament_v2",buildJsonObject{
+  put("p_event",entry.eventStart);put("p_stage",entry.stage);put("p_score",score);put("p_tasks",tasks);put("p_transcript",buildJsonArray{words.forEach{add(it)}})
  }).decodeAs()
 }
 

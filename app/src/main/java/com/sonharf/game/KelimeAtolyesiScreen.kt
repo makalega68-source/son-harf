@@ -260,7 +260,7 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
                         tournamentSaveFailed = false
                     }.onFailure {
                         if (roundGeneration != generation) return@onFailure
-                        val terminal = "stage_expired" in it.message.orEmpty() || "invalid_transcript" in it.message.orEmpty() || "implausible_score" in it.message.orEmpty()
+                        val terminal = listOf("stage_expired","invalid_transcript","implausible_score","invalid_ranked_transcript","ranked_rack_mismatch","ranked_score_mismatch","proof_required").any { code -> code in it.message.orEmpty() }
                         tournamentSaveFailed = !terminal
                         dailyLine = if ("stage_expired" in it.message.orEmpty()) sh("Aşamanın kayıt süresi doldu. Bir sonraki turnuvada görüşelim.", "The stage submission window closed. Join the next tournament.")
                             else if (terminal) sh("Sunucu bu sonucu doğrulayamadı; XP eklenmedi.", "The server could not validate this result; no XP was added.")
@@ -327,7 +327,7 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
         if (mode == AtelierMode.DAILY) saveDaily(finished)
     }
 
-    fun startRound(seed: Long? = null, difficulty: Int = 0) {
+    fun startRound(seed: Long? = null, difficulty: Int = 0, rankedPlan: List<AtelierRankedSet> = emptyList()) {
         val e = engine ?: return
         if (startingRound || busy || buyingHint) return
         startingRound = true
@@ -337,7 +337,7 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
             try {
                 val fresh = withContext(Dispatchers.Default) {
                     e.reseed(seed ?: System.nanoTime())
-                    runCatching { e.newRound(duration, difficulty) }.getOrNull()
+                    runCatching { if (rankedPlan.isNotEmpty()) e.newRankedRound(duration,rankedPlan) else e.newRound(duration, difficulty) }.getOrNull()
                 }
                 if (generation != roundGeneration || mode == AtelierMode.LOBBY) return@launch
                 if (fresh == null) { loadFailed = true; return@launch }
@@ -371,7 +371,8 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
         }
         engine = built
         // Rounds start from the lobby: the official daily race or free practice.
-        if (mode != AtelierMode.LOBBY) startRound()
+        // Do not restart a consumed ranked stage when dictionary/language changes mid-round.
+        if (mode == AtelierMode.TOURNAMENT) toLobby() else if (mode != AtelierMode.LOBBY) startRound()
     }
 
     fun startTournament() {
@@ -383,6 +384,10 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
                 gameRequestResult { com.sonharf.game.data.ThroneBackend.start(language) }
                     .onSuccess { entry ->
                         if (generation != roundGeneration) return@onSuccess
+                        if (entry.rankedPlan.size != KelimeAtolyesiEngine.setsFor(entry.seconds)) {
+                            lobbyNotice=sh("Sunucu geçerli harf setlerini hazırlayamadı.","The server could not prepare valid letter sets.")
+                            return@onSuccess
+                        }
                         tournamentEntry = entry
                         roundSeconds = entry.seconds
                         mode = AtelierMode.TOURNAMENT
@@ -390,7 +395,7 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
                         readyForTournament = false
                         dailyLine = null
                         // Same letters for everyone in this stage of this tournament; harder each stage.
-                        startRound(KelimeAtolyesiEngine.dailySeed(language, entry.seedKey), difficulty = entry.stage - 1)
+                        startRound(KelimeAtolyesiEngine.dailySeed(language, entry.seedKey), difficulty = entry.stage - 1, rankedPlan=entry.rankedPlan)
                     }.onFailure { lobbyNotice = sh("Bu aşamaya girilemedi. Önceki aşamayı ve kalan süreyi kontrol et.", "Unable to enter. Check the previous stage and remaining time.") }
             } finally { startingDaily = false }
         }
@@ -507,7 +512,7 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
                     val now = android.os.SystemClock.elapsedRealtime()
                     combo = if (lastWordAt > 0L && now - lastWordAt <= COMBO_WINDOW_MS) combo + 1 else 1
                     lastWordAt = now
-                    val comboBonus = if (combo >= 2) (COMBO_STEP_POINTS * (combo - 1)).coerceAtMost(COMBO_MAX_BONUS) else 0
+                    val comboBonus = if (combo >= 2 && before.rankedPlan.isEmpty()) (COMBO_STEP_POINTS * (combo - 1)).coerceAtMost(COMBO_MAX_BONUS) else 0
                     if (result.completed.isNotEmpty()) confettiNonce += 1
                     if (comboBonus > 0) comboNonce += 1
                     state = result.state.copy(score = result.state.score + comboBonus)
@@ -988,7 +993,8 @@ private fun AtelierTasks(state: AtelierState, language: String) {
         )
         state.tasks.forEachIndexed { index, task -> AtelierTaskCard(index, task, language) }
         Text(
-            sh("Bir kelime, uyduğu tüm görevleri aynı anda tamamlar.", "One word completes every task it fits at once."),
+            if (state.rankedPlan.isNotEmpty()) sh("Yedi harf görev seti boyunca kalır. Üç görev tamamlanınca yeni harfler gelir.", "The seven letters stay for the set. Complete all three tasks to receive new letters.")
+            else sh("Bir kelime, uyduğu tüm görevleri aynı anda tamamlar.", "One word completes every task it fits at once."),
             color = AtelierUi.InkMuted,
             fontSize = 10.sp,
         )

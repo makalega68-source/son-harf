@@ -36,4 +36,29 @@ class AtelierRankedProofTest {
     @Test(expected=IllegalArgumentException::class) fun rejectsMalformedPlan() {
         AtelierRankedProof("tr",listOf(AtelierRankedSet("kalemir",1,5,"k"))){true}
     }
+    @Test fun rankedEnginePreservesRackUntilAllTasksAndMatchesProof() {
+        val engine=KelimeAtolyesiEngine(setOf("kalem","ela","kitap","kat","masa"),"tr")
+        var state=engine.newRankedRound(60,plan)
+        val rack=state.pool
+        fun play(word:String):AtelierSubmit {
+            var picked=state
+            for(c in word) {
+                val tile=picked.pool.first{it.letter==c && it.id !in picked.picked}
+                picked=picked.pick(tile.id)
+            }
+            return engine.submit(picked).also{assertNull(it.reject);state=it.state}
+        }
+        val first=play("kalem")
+        assertEquals(rack,state.pool)
+        assertTrue(first.freshTiles.isEmpty())
+        assertEquals(150,state.score)
+        val second=play("ela")
+        assertEquals(7,second.freshTiles.size)
+        assertEquals("kitapçı",state.pool.joinToString(""){it.letter.toString()})
+        assertEquals(2,state.taskSet)
+        play("kitap");play("kat")
+        assertEquals(460,state.score)
+        assertEquals(6,state.completedTasks)
+        assertTrue(state.everySetDone)
+    }
 }

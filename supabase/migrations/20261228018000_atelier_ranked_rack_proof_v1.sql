@@ -94,6 +94,7 @@ BEGIN
    SELECT rack,shortword,longword,letter,md5(p_language||'|'||p_seed||'|'||rack) AS sort_key
    FROM bank WHERE lang=p_language AND private.word_siege_word_allowed_v1(shortword,p_language)
     AND private.word_siege_word_allowed_v1(longword,p_language)
+    AND char_length(longword)>=CASE WHEN p_count>=8 THEN 7 WHEN p_count>=5 THEN 6 ELSE 5 END
    ORDER BY sort_key,rack LIMIT p_count
  ), shuffled AS (
    SELECT e.*,(SELECT string_agg(substr(e.rack,i,1),'' ORDER BY md5(p_seed||'|'||e.rack||'|'||i),i)

@@ -54,6 +54,8 @@ internal data class AtelierState(
     val roundSeconds: Int = 60,
     /** Tournament stage difficulty: 0 warm-up, 1 semi-final (harder tasks), 2 final (hardest). */
     val difficulty: Int = 0,
+    /** Non-empty only for a server-issued ranked tournament cohort. */
+    val rankedPlan: List<AtelierRankedSet> = emptyList(),
 ) {
     /** The word currently laid in the slot, in the order the tiles were picked. */
     val word: String get() = picked.mapNotNull { id -> pool.firstOrNull { it.id == id }?.letter }.joinToString("")
@@ -128,6 +130,42 @@ internal class KelimeAtolyesiEngine(
     fun newRound(seconds: Int = ROUND_SECONDS, difficulty: Int = 0): AtelierState =
         freshRound(difficulty).copy(taskSets = setsFor(seconds), roundSeconds = seconds, difficulty = difficulty.coerceIn(0, 2))
 
+    /** Ranked sets are immutable server-issued racks; no random refill or local combo scoring. */
+    fun newRankedRound(seconds: Int, plan: List<AtelierRankedSet>): AtelierState {
+        require(plan.size == setsFor(seconds))
+        AtelierRankedProof(language, plan, ::isWord) // validate the entire issued plan
+        val first = plan.first()
+        val pool = first.rack.mapIndexed { i, c -> AtelierTile(i.toLong() + 1, c) }
+        return AtelierState(pool=pool,tasks=rankedTasks(first),nextTileId=pool.size.toLong()+1,
+            taskSets=plan.size,roundSeconds=seconds,rankedPlan=plan)
+    }
+
+    private fun rankedTasks(set: AtelierRankedSet) = listOf(
+        AtelierTask(AtelierTaskKind.LENGTH,length=set.shortLength),
+        AtelierTask(AtelierTaskKind.LETTER,letter=set.letter.single()),
+        AtelierTask(AtelierTaskKind.LENGTH,length=set.longLength),
+    )
+
+    private fun submitRanked(state: AtelierState, word: String): AtelierSubmit {
+        val mask=state.tasks.withIndex().filter { it.value.done }.fold(0){ m, t -> m or (1 shl t.index) }
+        val before=AtelierRankedResult(state.score,state.words,state.completedTasks,state.taskSet-1,mask)
+        val step=AtelierRankedProof(language,state.rankedPlan,::isWord).add(before,word)
+        if(step.reject!=null) return AtelierSubmit(state,when(step.reject){
+            AtelierRankedReject.DUPLICATE->AtelierReject.ALREADY_USED
+            else->AtelierReject.NOT_IN_DICTIONARY
+        },word)
+        val result=step.result
+        val completed=state.tasks.indices.filter { !state.tasks[it].done && state.tasks[it].matches(word) }
+        val advance=result.stage!=before.stage
+        var nextId=state.nextTileId
+        val fresh=mutableSetOf<Long>()
+        val pool=if(advance)state.rankedPlan[result.stage].rack.map{ c->AtelierTile(nextId++,c).also{fresh+=it.id} }else state.pool
+        val tasks=if(advance)rankedTasks(state.rankedPlan[result.stage])else state.tasks.mapIndexed{i,t->t.copy(done=(result.mask and (1 shl i))!=0)}
+        val next=state.copy(pool=pool,tasks=tasks,picked=emptyList(),score=result.score,words=result.words,
+            nextTileId=nextId,taskSet=result.stage+1,earlierTasksDone=if(advance)state.earlierTasksDone+state.tasks.size else state.earlierTasksDone)
+        return AtelierSubmit(next,null,word,word.length*WORD_LETTER_POINTS,completed.size*TASK_POINTS,completed,fresh)
+    }
+
     private fun freshRound(difficulty: Int = 0): AtelierState {
         repeat(ROUND_TRIES) {
             val letters = seedLetters() ?: return@repeat
@@ -146,6 +184,7 @@ internal class KelimeAtolyesiEngine(
         if (word.length < MIN_WORD) return AtelierSubmit(state, AtelierReject.TOO_SHORT, word)
         if (word in state.words) return AtelierSubmit(state, AtelierReject.ALREADY_USED, word)
         if (word !in words) return AtelierSubmit(state, AtelierReject.NOT_IN_DICTIONARY, word)
+        if (state.rankedPlan.isNotEmpty()) return submitRanked(state,word)
 
         val completed = state.tasks.indices.filter { !state.tasks[it].done && state.tasks[it].matches(word) }
         val tasks = state.tasks.mapIndexed { i, task -> if (i in completed) task.copy(done = true) else task }
