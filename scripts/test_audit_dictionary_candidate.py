@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from audit_dictionary_candidate import audit, canonical
+from extract_turkish_wiktionary_candidate import independent
 
 class CandidateAuditTest(unittest.TestCase):
     def test_turkish_case_and_nfc(self):
@@ -11,6 +12,16 @@ class CandidateAuditTest(unittest.TestCase):
         self.assertEqual("çiçek", canonical("C\u0327İÇEK"))
         self.assertEqual("kar", canonical("KÂR"))
         self.assertEqual("il", canonical("ÎL"))
+
+    def test_edition_glosses_filter_explicit_inflections_and_uncertain_name_senses(self):
+        def entry(word, gloss):
+            return {"word": word, "lang_code": "tr", "pos": "noun", "senses": [{"glosses": [gloss]}]}
+        self.assertIsNone(independent(entry("evimde", "first-person singular single-possession possessive locative of ev"), "en")[0])
+        self.assertIsNone(independent(entry("okullarımızın", "first-person plural multiple-possession possessive genitive of okul"), "en")[0])
+        self.assertEqual("editorial-hold", independent(entry("zeynep", "precious gemstone"), "en")[1])
+        self.assertEqual(("veli", "veli"), independent(entry("veli", "parent"), "en")[0])
+        self.assertEqual(("murat", "murat"), independent(entry("murat", "İstek, dilek"), "tr")[0])
+        self.assertFalse(independent({"word": "Zeynep", "lang_code": "tr", "pos": "name", "senses": [{"glosses": ["Bir kız adı."]}]})[0])
 
     def test_audit_never_activates_and_checks_hash(self):
         with tempfile.TemporaryDirectory() as folder:

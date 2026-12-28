@@ -176,3 +176,15 @@ Canlı migration geçmişinden doğrulanan ileri migration kayıtları (canlı t
 - Bu kontrollü testler gerçek canlı veritabanında yalnız geçici sentetik kimlikler üzerinde çalıştırıldı; her fixture ve yazım nested transaction rollback ile geri alındı. Bazı testlerde geçici odanın harfleri veya saatleri deterministik sonuç için değiştirildi; gerçek cihazlar arası uçtan uca test değildir.
 - Yeni public RPC'ler anonim erişime kapalı; özel resolver istemci erişimine kapalı. Eski sonuçlar ve satın alınmış haklar korunuyor. Atölye v3 kelime ispatı tam rack/task replay değildir.
 - Android QA kaynak `30da06c04bbc0c11cf1d63f98a322202ddea3bdc`: [562 birim testi, 9 cihaz kabul testi](https://github.com/makalega68-source/son-harf/actions/runs/52247291659) (hatasız). Pixel 6 / API 35 debug yazılımsal GPU pinch ölçümü 144 frame, median 1134.44 ms, p95 1610.82 ms (önceki percentile tanımı). 60 FPS doğrulanmadı; kare gecikmesi optimizasyonu gerekiyor. 
+
+### Dereceli Atölye turnuvası ve ağ kabulü (28 Aralık devamı)
+
+| Version | Ad | Repo migration |
+|---|---|---|
+| `20261228124939` | `atelier_ranked_rack_proof_v1` | `20261228018000_atelier_ranked_rack_proof_v1.sql` |
+| `20261228124950` | `atelier_ranked_tournament_v2` | `20261228019000_atelier_ranked_tournament_v2.sql` |
+
+- Dereceli rack ve görev dizisi sunucudan deterministik gelir, yedi harf multiplicity, sözlük, tekrar, görev geçişi ve skor sunucuda işlem içinde yeniden oynatılır. Kombolar görsel geri bildirimdir, doğrulanamayan bonus puan değildir. Eski bitmiş koşular ve ayrı legacy sıralaması korunur.
+- [İzole SQL kabulü](https://github.com/makalega68-source/son-harf/actions/runs/52297473180) ve [Kotlin/Android derleme kabulü](https://github.com/makalega68-source/son-harf/actions/runs/52297473264) geçti. Canlı rollback fixture testinde tam 460/6 görev skoru, erken/sahte/rack dışı gönderim, eski RPC bypass reddi, tekrarlı XP engeli ve TR/EN/legacy izolasyonu geçti. Canlı gerçek etkinliğin başlangıcı test zamanında pencere kapalı olduğu için bu son kontrollü testte yapılmadı; izole CI başlangıcı kapsadı.
+- [Canlı ağ kabulü 52295954085](https://github.com/makalega68-source/son-harf/actions/runs/52295954085) üç bağımsız gerçek Supabase oturumuyla geçti. Yeniden bağlantı, gizlilik, rövanş, kale, kritik saldırı, eşzamanlı final, üç oyunluk seri doğrulandı; üç test hesabı temizlendi. Test sonrası 27 profil, 951 envanter, 1.303.374 bakiye ve 17 günlük kayıt korundu. 10 gerçek cihazla kulüp maçı değildir.
+- [Android performans 52295954073](https://github.com/makalega68-source/son-harf/actions/runs/52295954073): 9/9 kabul; aynı emulator koşulunda median 441.67ms, p95 568.71ms, 144 geçerli frame. Öncekine göre ~%61 median iyileşme, fakat 60Hz kare bütçesine giren 0/144. Fiziksel cihaz testi değildir.

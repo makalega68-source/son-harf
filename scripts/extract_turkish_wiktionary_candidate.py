@@ -67,7 +67,19 @@ PLACE_GLOSS = re.compile(
 
 EN_NAME_GLOSS = re.compile(r"^\s*(?:a|an|the)?\s*(?:(?:male|female|unisex|masculine|feminine)\s+)?(?:given name|surname|family name|personal name)\b", re.IGNORECASE)
 EN_PLACE_GLOSS = re.compile(r"^\s*(?:a|an|the)?\s*(?:village|town|city|district|province|municipality)\s+(?:in|of)\b", re.IGNORECASE)
-EN_FORM_GLOSS = re.compile(r"^\s*(?:plural|singular|inflection|alternative form|alternative spelling|conjugation|declension|misspelling|abbreviation|initialism)\s+of\b", re.IGNORECASE)
+EN_FORM_GLOSS = re.compile(
+    r"^\s*(?:plural|singular|inflection|alternative form|alternative spelling|conjugation|"
+    r"declension|misspelling|abbreviation|initialism)\s+of\b"
+    r"|^\s*(?:first|second|third)[ -]person\s+(?:singular|plural)\b.{0,125}"
+    r"\b(?:possessive|locative|genitive|dative|accusative|ablative|indicative|imperative|"
+    r"subjunctive|tense|conjugation|participle|form)\b.{0,45}\bof\s+\S",
+    re.IGNORECASE,
+)
+
+# The English entry's rare gemstone sense is not independently corroborated by
+# the Turkish edition. Keep it out of the game review candidate until an
+# editor verifies it; do not blacklist homonyms that have established senses.
+EDITORIAL_HOLD = {"zeynep": "uncorroborated rare common-noun sense; common proper name"}
 
 def is_proper_gloss(raw, gloss, edition="tr"):
     if edition == "en":
@@ -99,6 +111,8 @@ def independent(entry, edition="tr"):
         # Wiktextract may include multiple ancestor glosses. A form-defining
         # gloss in the same sense invalidates that sense, not other senses.
         if glosses and not any(is_form_gloss(gloss, edition) or is_proper_gloss(raw, gloss, edition) for gloss in glosses):
+            if word in EDITORIAL_HOLD:
+                return None, "editorial-hold"
             return (word, raw), "accepted"
     return None, "no-independent-sense"
 
