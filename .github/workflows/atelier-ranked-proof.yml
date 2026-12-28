@@ -1,0 +1,27 @@
+name: Atelier Ranked Rack Proof
+on:
+  push:
+    branches: [codex/kelime-tahti-stabilization, claude/mascot-animations-behavior-31rof9]
+    paths: ['supabase/migrations/20261228018000_atelier_ranked_rack_proof_v1.sql','supabase/tests/atelier_ranked_rack_*','.github/workflows/atelier-ranked-proof.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_PASSWORD: atelier-local-only
+          POSTGRES_DB: atelier
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify ranked plan and exact replay in a disposable database
+        env:
+          CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          cat supabase/tests/atelier_score_fixture.sql supabase/tests/atelier_ranked_rack_fixture.sql supabase/migrations/20261228018000_atelier_ranked_rack_proof_v1.sql supabase/tests/atelier_ranked_rack_test.sql > /tmp/atelier-ranked.sql
+          docker exec -i "$CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d atelier < /tmp/atelier-ranked.sql
