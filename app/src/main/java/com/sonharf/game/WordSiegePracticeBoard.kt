@@ -120,6 +120,7 @@ internal fun WordSiegePracticeBoard(
     var mode by remember { mutableStateOf(WordSiegeBoardViewportMode.FIT) }
     // The classic light board is the default; a bought skin replaces it; Walnut/Black themes keep their own.
     val boardSkin = WordSiegeBoardSkins.presentation
+    val socketGrid = rememberSiegeSocketGrid(board,boardSkin)
     val fitScale = remember(viewport, boardPx, boardSkin) {
         wordSiegeSkinnedFitScale(viewport.width.toFloat(), viewport.height.toFloat(), boardPx, boardSkin)
     }
@@ -294,7 +295,8 @@ internal fun WordSiegePracticeBoard(
                     .graphicsLayer {
                         compositingStrategy = if (cacheAllowed && movingGrid)
                             CompositingStrategy.Offscreen else CompositingStrategy.Auto
-                    },
+                    }
+                    .then(socketGrid),
             ) {
                 // The mascot's answer tiles pulse gold while they sit on the board, so it is clear
                 // which letters the hint placed.
@@ -322,6 +324,7 @@ internal fun WordSiegePracticeBoard(
                                 myOwner = myOwner,
                                 enabled = enabled,
                                 overview = overviewMode,
+                                flatSocketGrid = boardSkin==WordSiegeBoardSkin.STONE_KEEP,
                                 threatened = false,
                                 lastMoveHighlight = { if (index in highlightedIndices) highlightAlpha.value else 0f },
                                 showDefinitionBadge = resolvedWord?.badgeIndex == index,
@@ -457,6 +460,7 @@ private fun WordSiegePracticeBoardCell(
     myOwner: Int,
     enabled: Boolean,
     overview: Boolean,
+    flatSocketGrid: Boolean,
     threatened: Boolean,
     lastMoveHighlight: () -> Float,
     showDefinitionBadge: Boolean,
@@ -476,6 +480,12 @@ private fun WordSiegePracticeBoardCell(
     val letter = pendingLetter?.toString() ?: cell.letter
     val canPlace = enabled && (cell.letter == null || pending)
     val activeZone = if (letter == null && !cell.bonusUsed) cell.bonus else null
+    if(flatSocketGrid && letter==null){
+        val semantic=if(centerSeal)Modifier.semantics{contentDescription=sh("Başlangıç mührü","Starting seal")}else Modifier
+        SiegeFlatSocketHitTarget(PracticeSiegeCellSize, activeZone, overview, PracticeSiegeBonusLabel, canPlace, onClick,
+            modifier=semantic.then(dragSource),dropTarget=dropTarget,hintGlow=hintGlow,lastMoveHighlight=lastMoveHighlight,glowColor=PracticeLastMove)
+        return
+    }
     val zoneSurface = when (activeZone) {
         "2H" -> PracticeZoneWatch
         "3H" -> PracticeZoneCritical

@@ -727,6 +727,7 @@ private fun PanSiegeBoard(
     // no double-tap toggle any more. FIT from the parent means "start zoomed out".
     // The classic light board is the default; a bought skin replaces it; Walnut/Black themes keep their own.
     val boardSkin = WordSiegeBoardSkins.presentation
+    val socketGrid = rememberSiegeSocketGrid(board,boardSkin)
     var userScale by remember(gameId) { mutableStateOf<Float?>(null) }
     val fitScale = remember(viewport, boardPx, boardSkin) {
         wordSiegeSkinnedFitScale(viewport.width.toFloat(), viewport.height.toFloat(), boardPx, boardSkin)
@@ -1000,7 +1001,8 @@ private fun PanSiegeBoard(
                     .graphicsLayer {
                         compositingStrategy = if (cacheAllowed && movingGrid)
                             CompositingStrategy.Offscreen else CompositingStrategy.Auto
-                    },
+                    }
+                    .then(socketGrid),
             ) {
                 repeat(WordSiegeBoardSpec.Size) { row ->
                     Row {
@@ -1017,6 +1019,7 @@ private fun PanSiegeBoard(
                                 myOwner = myOwner,
                                 enabled = enabled,
                                 overview = overviewMode,
+                                flatSocketGrid = boardSkin==WordSiegeBoardSkin.STONE_KEEP,
                                 size = PanSiegeCellSize,
                                 // Only pending tiles use the zoom-dependent outline.
                                 borderWidth = if (pending) borderWidthQuarterDp.dp else 0.dp,
@@ -1140,6 +1143,7 @@ private fun PanSiegeBoardCell(
     myOwner: Int,
     enabled: Boolean,
     overview: Boolean,
+    flatSocketGrid: Boolean,
     size: Dp,
     borderWidth: Dp,
     /** Read at draw time, so the last-move glow animates without recomposing the board. */
@@ -1159,6 +1163,11 @@ private fun PanSiegeBoardCell(
     val letter = pendingLetter?.toString() ?: cell.letter
     val canPlace = enabled && (cell.letter == null || pending)
     val activeBonus = if (letter == null && !cell.bonusUsed) cell.bonus else null
+    if(flatSocketGrid && letter==null){
+        SiegeFlatSocketHitTarget(size,activeBonus,overview,PanSiegeBonusLabel,canPlace,onClick,modifier=dragSource,
+            dropTarget=dropTarget,lastMoveHighlight=lastMoveHighlight,glowColor=PanSiegeLastMove)
+        return
+    }
     val bonusSurface = when (activeBonus) {
         "2H" -> PanSiegeBonus2H
         "3H" -> PanSiegeBonus3H
