@@ -2,7 +2,7 @@ name: Independent Turkish Dictionary Coverage Audit
 on:
   push:
     branches: [codex/kelime-tahti-stabilization]
-    paths: ['scripts/audit_dictionary_union.py','scripts/test_audit_dictionary_union.py','.github/workflows/dictionary-union-audit.yml']
+    paths: ['scripts/audit_dictionary_union.py','scripts/test_audit_dictionary_union.py','scripts/audit_dictionary_playability.py','scripts/test_audit_dictionary_playability.py','.github/workflows/dictionary-union-audit.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,6 +35,7 @@ jobs:
           python3 scripts/extract_turkish_wiktionary_candidate.py /tmp/tr.jsonl.gz /tmp/tr-audit --baseline app/src/main/assets/dictionary/tr.txt
           python3 scripts/extract_turkish_wiktionary_candidate.py /tmp/en.jsonl.gz /tmp/en-audit --edition en --baseline app/src/main/assets/dictionary/tr.txt
           python3 scripts/audit_dictionary_union.py /tmp/tr-audit /tmp/en-audit app/src/main/assets/dictionary/tr.txt /tmp/union-report.json
+          python3 scripts/audit_dictionary_playability.py /tmp/tr-audit /tmp/en-audit app/src/main/assets/dictionary/tr.txt /tmp/tr-licensed-review
       - uses: actions/upload-artifact@v4
         with:
           name: Turkish-Dictionary-Union-Review
@@ -46,5 +47,13 @@ jobs:
             /tmp/tr-audit/lexical-review.json
             /tmp/en-audit/lexical-review.json
             /tmp/union-report.json
+            /tmp/tr-licensed-review/manifest.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Turkish-Dictionary-Licensed-Review-Pack
+          path: /tmp/tr-licensed-review/
           if-no-files-found: error
           retention-days: 7
