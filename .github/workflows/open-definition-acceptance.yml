@@ -1,0 +1,44 @@
+name: Open Word Definition Acceptance
+on:
+  push:
+    branches: [codex/kelime-tahti-stabilization]
+    paths:
+      - 'app/src/main/java/com/sonharf/game/DictionaryDefinitionService.kt'
+      - 'app/src/main/java/com/sonharf/game/WordDefinitionDialog.kt'
+      - 'app/src/test/java/com/sonharf/game/OpenDefinitionTest.kt'
+      - '.github/workflows/open-definition-acceptance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  api-and-parser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch only six public test headwords; no match or player data
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/wiki-fixtures
+          for item in 'tr:yardım' 'tr:kalem' 'tr:deniz' 'en:river' 'en:ocean' 'en:house'; do
+            lang="${item%%:*}"
+            word="${item#*:}"
+            curl --fail --max-time 35 --retry 1 -G "https://$lang.wiktionary.org/w/api.php" \
+              -A 'KelimeTahti/1.0 (https://github.com/makalega68-source/son-harf)' \
+              --data-urlencode 'action=parse' --data-urlencode 'prop=wikitext|revid' \
+              --data-urlencode "page=$word" --data-urlencode 'format=json' --data-urlencode 'formatversion=2' \
+              -o "/tmp/wiki-fixtures/$lang-$word.json"
+            sleep 1
+          done
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;android-36" "build-tools;36.0.0"'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          validate-wrappers: false
+      - name: Run the exact production parser on current response fixtures
+        env:
+          KELIME_WIKI_API_FIXTURES: /tmp/wiki-fixtures
+        run: ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process :app:testDebugUnitTest --tests '*OpenDefinitionTest'

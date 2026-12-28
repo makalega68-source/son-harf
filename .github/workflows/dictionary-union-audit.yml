@@ -2,7 +2,7 @@ name: Independent Turkish Dictionary Coverage Audit
 on:
   push:
     branches: [codex/kelime-tahti-stabilization]
-    paths: ['scripts/extract_turkish_wiktionary_candidate.py','scripts/audit_dictionary_candidate.py','scripts/test_audit_dictionary_candidate.py','scripts/audit_dictionary_union.py','scripts/test_audit_dictionary_union.py','scripts/audit_dictionary_derived.py','scripts/test_audit_dictionary_derived.py','scripts/audit_dictionary_playability.py','scripts/test_audit_dictionary_playability.py','.github/workflows/dictionary-union-audit.yml']
+    paths: ['scripts/extract_turkish_wiktionary_candidate.py','scripts/audit_dictionary_candidate.py','scripts/test_audit_dictionary_candidate.py','scripts/audit_dictionary_union.py','scripts/test_audit_dictionary_union.py','scripts/audit_dictionary_derived.py','scripts/test_audit_dictionary_derived.py','scripts/audit_dictionary_playability.py','scripts/test_audit_dictionary_playability.py','app/src/test/java/com/sonharf/game/LicensedDictionaryCandidateRuntimeTest.kt','.github/workflows/dictionary-union-audit.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -37,7 +37,22 @@ jobs:
           python3 scripts/audit_dictionary_union.py /tmp/tr-audit /tmp/en-audit app/src/main/assets/dictionary/tr.txt /tmp/union-report.json
           python3 scripts/audit_dictionary_playability.py /tmp/tr-audit /tmp/en-audit app/src/main/assets/dictionary/tr.txt /tmp/tr-licensed-review
           python3 scripts/audit_dictionary_derived.py /tmp/tr-audit /tmp/en-audit app/src/main/assets/dictionary/tr.txt /tmp/derived-review
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;android-36" "build-tools;36.0.0"'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          validate-wrappers: false
+      - name: Exercise independently licensed words in actual Kotlin practice engines
+        env:
+          KELIME_CANDIDATE_WORDS: /tmp/tr-licensed-review/tr-candidate.txt
+        run: |
+          test -s "$KELIME_CANDIDATE_WORDS"
+          ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process :app:testDebugUnitTest --tests '*LicensedDictionaryCandidateRuntimeTest'
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: Turkish-Dictionary-Union-Review
           path: |
@@ -54,6 +69,7 @@ jobs:
           retention-days: 7
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: Turkish-Dictionary-Licensed-Review-Pack
           path: |

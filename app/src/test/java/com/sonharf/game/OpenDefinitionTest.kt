@@ -4,6 +4,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.Assume.assumeTrue
+import java.io.File
 
 class OpenDefinitionTest {
     @Test fun languageAndPartMustMatchAndExamplesAreNotDefinitions() {
@@ -48,6 +50,22 @@ class OpenDefinitionTest {
         assertNull(DictionaryDefinitionService.parsePayload(payload("Yapıt"),"yapıt","tr"))
         assertNull(DictionaryDefinitionService.parsePayload(payload("yapıt",0),"yapıt","tr"))
         assertNull(DictionaryDefinitionService.parsePayload(payload("yapıt"),"yapıt","en"))
+    }
+
+    @Test fun datedRealApiResponsesHaveAtLeastOneUsableExactSensePerLanguage() {
+        val folder=System.getenv("KELIME_WIKI_API_FIXTURES")
+        assumeTrue("Live API audit supplies temporary response fixtures",!folder.isNullOrBlank())
+        val base=File(requireNotNull(folder))
+        for((lang,words) in mapOf("tr" to listOf("yardım","kalem","deniz"),"en" to listOf("river","ocean","house"))) {
+            val definitions=words.mapNotNull { word->
+                val path=File(base,"$lang-$word.json")
+                if(!path.isFile)null else runCatching {
+                    DictionaryDefinitionService.parsePayload(path.readText(),word,lang)
+                }.getOrNull()
+            }
+            assertTrue("No usable simple $lang definition from real API",definitions.isNotEmpty())
+            assertTrue(definitions.all { it.sourceUrl?.contains("oldid=")==true && it.meanings.isNotEmpty() })
+        }
     }
 
     @Test fun sourceLinksHaveKnownHostAndNoPunctuationInput() {
