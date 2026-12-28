@@ -2,14 +2,21 @@ name: Independent Turkish Dictionary Coverage Audit
 on:
   push:
     branches: [codex/kelime-tahti-stabilization]
-    paths: ['scripts/extract_turkish_wiktionary_candidate.py','scripts/audit_dictionary_candidate.py','scripts/test_audit_dictionary_candidate.py','scripts/audit_dictionary_union.py','scripts/test_audit_dictionary_union.py','scripts/audit_dictionary_derived.py','scripts/test_audit_dictionary_derived.py','scripts/audit_dictionary_playability.py','scripts/test_audit_dictionary_playability.py','app/src/test/java/com/sonharf/game/LicensedDictionaryCandidateRuntimeTest.kt','.github/workflows/dictionary-union-audit.yml']
+    paths: ['scripts/extract_turkish_wiktionary_candidate.py','scripts/audit_dictionary_candidate.py','scripts/test_audit_dictionary_candidate.py','scripts/audit_dictionary_union.py','scripts/test_audit_dictionary_union.py','scripts/audit_dictionary_derived.py','scripts/test_audit_dictionary_derived.py','scripts/audit_dictionary_playability.py','scripts/test_audit_dictionary_playability.py','scripts/audit_dictionary_server_candidate.py','supabase/migrations/20261228182000_dictionary_nfc_parity_v1.sql','app/src/test/java/com/sonharf/game/LicensedDictionaryCandidateRuntimeTest.kt','.github/workflows/dictionary-union-audit.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   compare:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_PASSWORD: dictionary-review-local-only
+          POSTGRES_DB: review
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
       - uses: actions/checkout@v4
       - name: Validate both source filters and non-activating union
@@ -37,6 +44,12 @@ jobs:
           python3 scripts/audit_dictionary_union.py /tmp/tr-audit /tmp/en-audit app/src/main/assets/dictionary/tr.txt /tmp/union-report.json
           python3 scripts/audit_dictionary_playability.py /tmp/tr-audit /tmp/en-audit app/src/main/assets/dictionary/tr.txt /tmp/tr-licensed-review
           python3 scripts/audit_dictionary_derived.py /tmp/tr-audit /tmp/en-audit app/src/main/assets/dictionary/tr.txt /tmp/derived-review
+      - name: Test attributed corpus through isolated server validators and snapshot
+        env:
+          CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          python3 scripts/audit_dictionary_server_candidate.py /tmp/tr-licensed-review/tr-candidate.txt /tmp/dictionary-server-review.sql
+          docker exec -i "$CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d review < /tmp/dictionary-server-review.sql
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
