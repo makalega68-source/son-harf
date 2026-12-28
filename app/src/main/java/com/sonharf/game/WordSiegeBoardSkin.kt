@@ -93,21 +93,65 @@ internal enum class WordSiegeBoardSkin(
 internal object WordSiegeBoardSkins {
     private const val PREFS = "word_siege_board_skin"
     private const val KEY = "selected"
+    private var accountId: String? = null
+    private var confirmedOwned: Set<String>? = null
+    private var pendingLegacy: String? = null
+    private fun accountKey(id: String) = "selected_account_$id"
 
     /** A bought skin the player chose in Profile > Collection; null means the default Stone Keep. */
     var selectedId by mutableStateOf<String?>(null)
         private set
 
     fun restore(context: Context) {
-        selectedId = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
+        val id = accountId
+        selectedId = id?.let { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(accountKey(it), null) }
             ?.takeIf { it in WordSiegeBoardSkin.productIds }
+    }
+
+    /** A previous installation kept one unscoped selection. Preserve it for its known account,
+     * but never show it on a different account before checking that account's inventory. */
+    fun bindAccount(context: Context, userId: String, previousOwner: String?) {
+        if (accountId == userId) return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val legacy = prefs.getString(KEY, null)?.takeIf { it in WordSiegeBoardSkin.productIds }
+        if (legacy != null && previousOwner != null && !prefs.contains(accountKey(previousOwner))) {
+            prefs.edit().putString(accountKey(previousOwner), legacy).remove(KEY).apply()
+        }
+        accountId = userId
+        confirmedOwned = null
+        pendingLegacy = legacy.takeIf { previousOwner == null }
+        selectedId = prefs.getString(accountKey(userId), null)?.takeIf { it in WordSiegeBoardSkin.productIds }
+    }
+
+    fun reconcileOwned(context: Context, userId: String, owned: Set<String>) {
+        if (accountId != userId) return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        confirmedOwned = owned.intersect(WordSiegeBoardSkin.productIds)
+        val next = (selectedId ?: pendingLegacy)?.takeIf { it in confirmedOwned.orEmpty() }
+        pendingLegacy = null
+        selectedId = next
+        prefs.edit().putString(accountKey(userId), next).remove(KEY).apply()
+    }
+
+    fun unbindAccount() {
+        accountId = null
+        confirmedOwned = null
+        pendingLegacy = null
+        selectedId = null
     }
 
     /** Only owned skins are offered for selection; null returns to Stone Keep. */
     fun select(context: Context, id: String?) {
+        val account = accountId
         val next = id?.takeIf { it in WordSiegeBoardSkin.productIds }
+        // Production binds an account before this screen; the unbound path is also used in
+        // debug-only screenshot hosts. Never accept a new unowned product for a real account.
+        if (id != null && (next == null || (account != null && next !in confirmedOwned.orEmpty()))) return
         selectedId = next
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, next).apply()
+        if (account != null) {
+            pendingLegacy = null
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(accountKey(account), next).remove(KEY).apply()
+        }
     }
 
     /**

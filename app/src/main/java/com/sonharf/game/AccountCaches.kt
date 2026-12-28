@@ -17,6 +17,7 @@ internal object AccountCaches {
         if (userId.isNullOrBlank()) return
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val owner = prefs.getString(KEY_OWNER, null)
+        WordSiegeBoardSkins.bindAccount(context, userId, owner)
         if (owner == userId) return
         if (owner != null) clearLocal(context)
         prefs.edit().putString(KEY_OWNER, userId).apply()
@@ -25,6 +26,7 @@ internal object AccountCaches {
     /** Signing out: nothing of this account stays visible to the next one. */
     fun signedOut(context: Context) {
         clearLocal(context)
+        WordSiegeBoardSkins.unbindAccount()
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
     }
 

@@ -154,8 +154,10 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
 
     LaunchedEffect(Unit) {
         backend.currentUserId()?.let { id ->
-            runCatching { backend.getEquippedCosmetics() }.getOrNull()?.let(SonHarfCosmetics::apply)
+            AccountCaches.ensureFor(shellContext, id)
+            runCatching { backend.getEquippedCosmetics() }.onSuccess { SonHarfCosmetics.applyAndPersist(shellContext,it) }
             isPro = runCatching { backend.getProfile(id).isVip }.getOrDefault(false)
+            runCatching { backend.getInventory() }.onSuccess { WordSiegeBoardSkins.reconcileOwned(shellContext,id,it) }
         }
     }
     LaunchedEffect(homeRequest) {

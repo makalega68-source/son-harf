@@ -96,6 +96,10 @@ internal fun ProfileOwnedThemesSection(backend: OnlineGameBackend, category: Str
                     val nextOwned = backend.getInventory()
                     val nextCollection = backend.getOwnedShopItems(nextOwned)
                     val nextEquipped = equippedRequest.await()
+                    backend.currentUserId()?.let { id ->
+                        AccountCaches.ensureFor(context,id)
+                        WordSiegeBoardSkins.reconcileOwned(context,id,nextOwned)
+                    }
 
                     // Publish one complete snapshot only. A failed request must not erase cached UI.
                     owned = nextOwned
