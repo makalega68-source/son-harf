@@ -468,17 +468,31 @@ class PremierFinalDeviceTest {
         try {
             await("KELİME AVI")
             for(key in listOf("Q","D","Z")) {
-                val node=await(key)
+                val node=await("Harf $key",clickable=true)
                 val bounds=Rect().also(node::getBoundsInScreen)
                 assertTrue("$key is outside visible display: $bounds",node.isVisibleToUser && bounds.height()>=24 && bounds.bottom<=1280)
             }
-            "DENİZ".forEach{touch(it.toString())}
+            instrumentation.waitForIdleSync()
+            assertTrue("Cipher window lacks focus",activity.hasWindowFocus())
+            capture("compact-ready","Game-cipher")
+            "DENİZ".forEachIndexed { index,key ->
+                val target=await("Harf $key",clickable=true)
+                val area=Rect().also(target::getBoundsInScreen)
+                physicalTap(area)
+                try {
+                    await("${index+1}/5")
+                    await("DENİZ".take(index+1))
+                } catch(error:AssertionError) {
+                    capture("compact-failed-$index","Game-cipher")
+                    throw AssertionError("Key $key at $area failed: ${error.message}",error)
+                }
+            }
             await("DENİZ")
-            val send=await("GÖNDER")
+            val send=await("GÖNDER",clickable=true)
             val sendBounds=Rect().also(send::getBoundsInScreen)
             assertTrue("Submit clipped: $sendBounds",send.isVisibleToUser && sendBounds.height()>=24 && sendBounds.bottom<=1280)
             capture("compact-keyboard","Game-cipher")
-            touch("GÖNDER")
+            physicalTap(sendBounds)
             await("Deneme kaydedildi")
             capture("compact-accepted","Game-cipher")
         } finally { close(activity) }

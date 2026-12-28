@@ -207,7 +207,13 @@ private fun SharedKeyboardKeyButton(
 ) {
     val palette = SonHarfCosmetics.keyboardPalette
     val kind = when { action -> KeyKind.ACTION; alt -> KeyKind.ALT; else -> KeyKind.LETTER }
-    SkinKey(kind, enabled, 11.dp, modifier.height(35.dp), onClick) {
+    val spoken = when {
+        label.singleOrNull()?.isLetter() == true -> sh("Harf $label", "Letter $label")
+        label == "⌫" -> sh("Son karakteri sil", "Backspace")
+        label == "GÖNDER  ➤" -> sh("GÖNDER", "SEND")
+        else -> null
+    }
+    SkinKey(kind, enabled, 11.dp, modifier.height(35.dp), onClick, accessibilityLabel = spoken) {
         Text(label, color = palette.labelColor(kind, enabled), fontSize = if (label.length > 4) 10.sp else 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }

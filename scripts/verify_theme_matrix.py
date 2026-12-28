@@ -32,6 +32,14 @@ def capture(theme,stage_kind,stage):
     # The standalone profile card occupies the top viewport, not a full page.
     y0,y1=(h//20,h//4) if stage=="club-prestige" else (h//8,h*7//8)
     step=7 if stage=="club-prestige" else 9
+    # Search is a short heading and an input at the top. Sample that actual
+    # content densely, keeping the same minimum color diversity as other screens.
+    if stage=="social-search":
+        y0,y1,step=h//20,h*36//100,3
+        for top,bottom in ((h//12,h//7),(h//4,h*34//100)):
+            ink=[sum(rows[y][x*bpp:x*bpp+3]) for y in range(top,bottom,2)
+                 for x in range(w//12,w//2,2)]
+            assert max(ink)-min(ink)>180,(theme,stage,"missing heading or search value",top)
     colors={tuple(rows[y][x*bpp:x*bpp+3]) for y in range(y0,y1,step) for x in range(0,w,step)}
     log=adb("logcat","-d","-s","ThemeQA:I","AndroidRuntime:E").decode(errors="replace")
     image=Path(f"Game-revision-theme-{theme}-{stage}-Android.png")
