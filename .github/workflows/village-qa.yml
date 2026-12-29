@@ -1,0 +1,19 @@
+name: Village sync checks
+on:
+  push:
+    branches: [codex/kelime-tahti-village-20261229]
+    paths:
+      - 'supabase/migrations/*tahti_village_v1.sql'
+      - 'scripts/test_village_isolated.sql'
+      - '.github/workflows/village-qa.yml'
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo systemctl start postgresql
+          sudo -u postgres psql -v ON_ERROR_STOP=1 -c 'create database village_test'
+          sudo -u postgres psql -v ON_ERROR_STOP=1 -d village_test -f scripts/test_village_isolated.sql
