@@ -31,8 +31,16 @@ def switches():
             root = ET.fromstring(adb("exec-out", "cat", path))
             diagnostic = [(n.get("package"), n.get("class"), n.get("content-desc"), n.get("checked"))
                           for n in root.iter("node") if n.get("checkable") == "true"] or root[0].get("package") if len(root) else "Empty root"
-            found = {n.get("content-desc"): n for n in root.iter("node")
-                     if n.get("checkable") == "true" and n.get("content-desc") in LABELS}
+            # Compose can expose the role as a virtual child of a labelled row.
+            # Accept only a unique checkable control inside that exact row.
+            found = {}
+            for row in root.iter("node"):
+                label = row.get("content-desc")
+                if label not in LABELS:
+                    continue
+                controls = [node for node in row.iter("node") if node.get("checkable") == "true"]
+                if len(controls) == 1 and controls[0].get("checked") in ("true", "false"):
+                    found[label] = controls[0]
             if set(found) == set(LABELS):
                 return found
         except (ET.ParseError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:

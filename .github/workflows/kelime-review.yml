@@ -59,9 +59,16 @@ jobs:
             for i in 1 2 3; do adb install -r -t Kelime-Tahti-Guncel.apk && break; sleep 20; adb wait-for-device; done
             adb shell pm list packages | grep -q com.sonharf.game
             adb shell settings put global hide_error_dialogs 1 || true
-            python3 scripts/verify_village.py
-            python3 scripts/verify_audio_settings.py
-            python3 scripts/verify_son_harf.py
+            python3 scripts/review_batch.py
+      - name: Preserve emulator evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android-review
+          retention-days: 7
+          path: |
+            Game-*-Android.png
+            app/build/test-results/testDebugUnitTest/*.xml
       - name: Diagnostics
         if: failure()
         run: |

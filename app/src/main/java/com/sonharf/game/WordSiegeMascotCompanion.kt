@@ -819,6 +819,21 @@ internal fun WordSiegeMascotCompanion(
     var actionKey by remember { mutableLongStateOf(0L) }
     var action by remember { mutableStateOf<WordSiegeMascotAction?>(null) }
     var watching by remember { mutableStateOf(true) }
+    var reaction by remember { mutableStateOf<WordSiegeMascotEmotion?>(null) }
+    LaunchedEffect(actionKey) {
+        val gesture = action
+        reaction = when (gesture) {
+            WordSiegeMascotAction.CHEER, WordSiegeMascotAction.DANCE -> WordSiegeMascotEmotion.EXCITED
+            WordSiegeMascotAction.GIGGLE, WordSiegeMascotAction.CLAP, WordSiegeMascotAction.LOVE -> WordSiegeMascotEmotion.HAPPY
+            WordSiegeMascotAction.THINK -> WordSiegeMascotEmotion.CALM
+            WordSiegeMascotAction.SHRUG -> WordSiegeMascotEmotion.SURPRISED
+            else -> null
+        }
+        if (gesture != null && reaction != null) {
+            delay(mascotActionMillis(gesture))
+            reaction = null
+        }
+    }
     var stageEmotion by remember { mutableStateOf<WordSiegeMascotEmotion?>(null) }
     var busy by remember { mutableStateOf(false) }
     var lastTypingAt by remember { mutableLongStateOf(0L) }
@@ -1793,7 +1808,7 @@ internal fun WordSiegeMascotCompanion(
                     .requiredSize(with(density) { eveWidthPx.toDp() }, with(density) { eveHeightPx.toDp() }),
                 action = action,
                 actionKey = actionKey,
-                emotion = stageEmotion ?: requestedEmotion,
+                emotion = stageEmotion ?: requestedEmotion ?: reaction,
                 speaking = talking,
                 moving = flying,
                 heading = heading,
@@ -1826,7 +1841,7 @@ internal fun WordSiegeMascotCompanion(
                 moveCell = moveCell,
                 pendingCells = pendingCells,
                 playerTurn = playerTurn,
-                requestedEmotion = stageEmotion ?: requestedEmotion,
+                requestedEmotion = stageEmotion ?: requestedEmotion ?: reaction,
                 modifier = Modifier.matchParentSize(),
                 urgency = urgency,
                 momentum = (momentum + bond.mood * .05f).coerceIn(-1f, 1f),

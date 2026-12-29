@@ -410,6 +410,9 @@ internal fun circuitUpper(value:String,language:String)=value.uppercase(if(langu
                 CircuitStudio(asset=when(room.phase){"castles"->"castles";else->"obi"},
                     emotion=if(room.lastAction=="critical")"Surprise"else"Idle",
                     event=room.eventSeq,castles=room.castles.map{if(it.owner<0)it else it.copy(owner=if(it.owner==room.mySide)0 else 1)},modifier=Modifier.fillMaxSize())
+                if (room.phase == "castles" && !arenaLightEffects()) {
+                    key(room.id, room.phaseNo) { CastleFall(room) }
+                }
                 CircuitWordBurst(acceptedWord,burst)
             }
             if(room.format=="throne")Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
@@ -499,7 +502,17 @@ internal fun circuitUpper(value:String,language:String)=value.uppercase(if(langu
             if(won && room.format=="throne") {
                 val reduced = arenaLightEffects()
                 val seal = remember(room.id) { Animatable(if(reduced) 1f else 0f) }
-                LaunchedEffect(room.id) { if (!reduced) seal.animateTo(1f,tween(880)) }
+                LaunchedEffect(room.id, reduced) {
+                    if (reduced) seal.snapTo(1f) else seal.animateTo(1f,tween(880))
+                }
+                Box(Modifier.align(Alignment.TopCenter).padding(top=6.dp).graphicsLayer {
+                    val t = seal.value
+                    translationY = -(1f-t)*40.dp.toPx()
+                    rotationZ = (1f-t)*(-14f)
+                    scaleX = .8f+.2f*t
+                    scaleY = scaleX
+                    alpha = t
+                }) { ThroneCrown() }
                 Box(Modifier.align(Alignment.CenterEnd).padding(end=17.dp).graphicsLayer {
                     translationY = (1f-seal.value)*(-64f.dp.toPx())
                     alpha = seal.value
@@ -598,5 +611,72 @@ internal fun circuitUpper(value:String,language:String)=value.uppercase(if(langu
         }
         map?.standings?.take(3)?.forEachIndexed{i,c->Text("${i+1}. ${c.name}  ·  ${c.trophies} 🏆",color=CircuitText,fontSize=12.sp)}
         Text(sh("Galibiyet 3 kupa · Diğer sonuçlar 1 kupa. Aynı rakiple haftada bir ödüllü savaş. Kupa için iki takım da en az 5 kelime üretmeli.","Win: 3 trophies · Other results: 1. One rewarded war per rival each week. Both teams need at least 5 words."),color=CircuitMuted,fontSize=10.sp,lineHeight=15.sp)
+    }
+}
+
+internal fun fallingCastleSlots(previous: Map<Int, Pair<Int,Int>>, next: Map<Int, Pair<Int,Int>>): List<Int> =
+    next.keys.filter { slot ->
+        val old = previous[slot] ?: return@filter false
+        val current = next.getValue(slot)
+        (old.second > 0 && current.second <= 0) ||
+            (old.first >= 0 && current.first >= 0 && old.first != current.first && old.second > 0)
+    }
+
+@Composable private fun CastleFall(room: CircuitRoom) {
+    val state = remember(room.castles) { room.castles.associate { it.slot.toInt() to (it.owner.toInt() to it.health.toInt()) } }
+    val previous = remember { mutableStateOf(state) }
+    // Record each change once. Ordinary damage updates must not cancel a collapse.
+    val impact = remember { mutableStateOf<Pair<Long,List<Int>>?>(null) }
+    LaunchedEffect(state) {
+        val slots = fallingCastleSlots(previous.value,state)
+        previous.value = state
+        if (slots.isNotEmpty()) impact.value = room.eventSeq.toLong() to slots
+    }
+    val event = impact.value ?: return
+    val progress = remember(event) { Animatable(0f) }
+    LaunchedEffect(event) {
+        progress.animateTo(1f,tween(700,easing=androidx.compose.animation.core.LinearEasing))
+        impact.value = null
+    }
+    Canvas(Modifier.fillMaxSize()) {
+        val t = progress.value
+        val h = size.height
+        for (slot in event.second) {
+            val index = room.castles.indexOfFirst { it.slot.toInt() == slot }
+            if (index < 0) continue
+            val x = (index+.5f)*size.width/room.castles.size
+            val origin = Offset(x, h*.55f)
+            drawCircle(CircuitGold.copy(alpha=.42f*(1f-t)),h*(.03f+.24f*t),origin,
+                style=androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+            repeat(12) { i ->
+                val dx = (i%4 - 1.5f)*h*(.046f+.16f*t)
+                val dy = h*(.89f*t*t-(.43f+.06f*(i%5))*t-.05f*(i/4))
+                val pos = origin + Offset(dx,dy)
+                val ink = if(i%3==0) Color(0xFFFAD498) else Color(0xFFA89180)
+                drawRect(ink.copy(alpha=1f-t*t),pos,androidx.compose.ui.geometry.Size(h*.043f,h*.034f))
+                drawLine(Color.White.copy(alpha=.68f*(1f-t)),pos,pos+Offset(h*.043f,0f),1.dp.toPx())
+            }
+        }
+    }
+}
+
+@Composable private fun ThroneCrown() {
+    val body = remember { androidx.compose.ui.graphics.Path() }
+    Canvas(Modifier.size(52.dp,30.dp)) {
+        val w=size.width
+        val h=size.height
+        body.reset()
+        body.moveTo(0f,h*.2f)
+        body.lineTo(w*.26f,h*.53f)
+        body.lineTo(w*.5f,h*.04f)
+        body.lineTo(w*.74f,h*.53f)
+        body.lineTo(w,h*.2f)
+        body.lineTo(w*.88f,h*.94f)
+        body.lineTo(w*.12f,h*.94f)
+        body.close()
+        drawPath(body,Brush.linearGradient(listOf(Color(0xFFA45F16),Color(0xFFFFEAA1),Color(0xFFD49328))))
+        drawLine(Color(0xFF824216),Offset(w*.12f,h*.88f),Offset(w*.88f,h*.88f),h*.06f)
+        drawCircle(Color(0xFF017464),h*.13f,Offset(w*.5f,h*.6f))
+        drawCircle(Color.White,h*.035f,Offset(w*.48f,h*.55f))
     }
 }

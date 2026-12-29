@@ -114,7 +114,7 @@ internal fun MatchResultScreen(
                             .padding(bottom = clipSize * .035f)
                             .duelRelief(if (won) Color(0xFFB77D29) else Color(0xFF5B5965), 36.dp, 6.dp))
                     }
-                    if (won && lastLetter) VictoryHalo()
+                    if (won && lastLetter && !arenaLightEffects()) VictoryHalo()
                     ChromaKeyVideo(
                         raw = if (won) R.raw.mascot_victory else R.raw.mascot_defeat,
                         modifier = Modifier.fillMaxSize(),

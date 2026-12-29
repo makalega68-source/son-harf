@@ -142,7 +142,7 @@ internal fun HomeSiegeHero(onSiege: () -> Unit) {
                 drawOval(Brush.radialGradient(listOf(glow.copy(alpha = .34f), Color.Transparent),
                     center = center, radius = size.width * .48f))
             }
-            HfGameArt(R.drawable.kelime_tahti_brand_logo, 268.dp, 134.dp, description = "KELİME TAHTI")
+            BrandEntrance { HfGameArt(R.drawable.kelime_tahti_brand_logo, 268.dp, 134.dp, description = "KELİME TAHTI") }
         }
         Row(Modifier.padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
