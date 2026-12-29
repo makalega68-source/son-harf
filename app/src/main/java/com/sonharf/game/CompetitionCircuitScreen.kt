@@ -135,6 +135,7 @@ private fun circuitError(error: Throwable): String {
     var target by remember { mutableIntStateOf(1) }
     var defense by remember { mutableStateOf(false) }
     var region by remember { mutableIntStateOf(4) }
+    var season by remember { mutableStateOf<ClubSeasonSnapshot?>(null) }
     var map by remember { mutableStateOf<CircuitWarMap?>(null) }
     var exit by remember { mutableStateOf(false) }
     var clubs by remember { mutableStateOf(false) }
@@ -210,6 +211,17 @@ private fun circuitError(error: Throwable): String {
             delay(20_000)
         }
     }
+    LaunchedEffect(mode, foreground, room?.id, map?.week) {
+        if(mode!=CircuitMode.CLUBS || !foreground || room!=null || map==null) return@LaunchedEffect
+        season = null
+        while(true) {
+            try {
+                season = withTimeoutOrNull(8_000L) { CompetitionCircuit.clubSeason() }
+            } catch(e:CancellationException) { throw e }
+            catch(_:Exception) { season = null }
+            delay(90_000L)
+        }
+    }
     val current=room
     fun back() { when { clubs->clubs=false;current==null->onBack();current.status in listOf("finished","cancelled")->forget();else->exit=true } }
     BackHandler { back() }
@@ -235,7 +247,7 @@ private fun circuitError(error: Throwable): String {
                 item { Text(mode.title + "   ·   " + mode.detail,color=CircuitHeading,fontWeight=FontWeight.Bold,fontSize=13.sp) }
                 if(notice.isNotBlank())item { CircuitNotice(notice) }
                 if(mode==CircuitMode.CLUBS) {
-                    item { CircuitWarMapCard(map,region){region=it} }
+                    item { CircuitWarMapCard(map,region,season){region=it} }
                     item { OutlinedButton(onClick={clubs=true},modifier=Modifier.fillMaxWidth()) { Text(sh("Kulübümü yönet / Kulübe katıl","Manage / join a club"),color=CircuitPlayer) } }
                 }
                 if (mode == CircuitMode.MIND) item {
@@ -592,8 +604,21 @@ internal fun circuitUpper(value:String,language:String)=value.uppercase(if(langu
     }
 }
 
-@Composable private fun CircuitWarMapCard(map:CircuitWarMap?,selected:Int,onSelect:(Int)->Unit) {
+@Composable private fun CircuitWarMapCard(map:CircuitWarMap?,selected:Int,season:ClubSeasonSnapshot?,onSelect:(Int)->Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CircuitSurface).padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+        season?.let { current ->
+            Text(sh("FETİH SEZONU · ${current.week}/4. HAFTA","CONQUEST SEASON · WEEK ${current.week}/4"),
+                color=CircuitGold,fontWeight=FontWeight.Black,fontSize=14.sp)
+            current.own?.let { team ->
+                Text(sh("Kulübüm · #${team.rank} · ${team.wins} zafer · ${team.regions} bölge",
+                    "My club · #${team.rank} · ${team.wins} wins · ${team.regions} regions"),color=CircuitText,fontSize=13.sp)
+            }
+            current.standings.take(3).forEach { team ->
+                Text("#${team.rank}   ${team.name}   ·   "+sh("${team.wins} zafer, ${team.regions} bölge",
+                    "${team.wins} wins, ${team.regions} regions"),color=CircuitText,fontSize=12.sp)
+            }
+            HorizontalDivider(color=CircuitMuted.copy(alpha=.32f))
+        }
         Text(sh("HAFTALIK SAVAŞ HARİTASI","WEEKLY WAR MAP"),color=CircuitHeading,fontWeight=FontWeight.Black,fontSize=14.sp)
         Text(sh("Savaşta kazanmak istediğin bölgeyi seç.","Choose the region you want to win."),color=CircuitMuted,fontSize=12.sp)
         for(row in 0..2)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -605,7 +630,7 @@ internal fun circuitUpper(value:String,language:String)=value.uppercase(if(langu
                     .clickable{onSelect(index)}.padding(7.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                     Icon(Icons.Rounded.Castle,null,tint=if(selected==index)CircuitHeading else CircuitPlayer,modifier=Modifier.size(22.dp))
                     Text(parcel?.name?.ifBlank{sh("Tarafsız","Neutral")}?:"…",color=CircuitText,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
-                    Text("${index+1}",color=CircuitHeading,fontSize=10.sp)
+                    Text(if(parcel?.owner!=null && parcel.owner==season?.myClub) sh("Bizim · ","Ours · ")+(index+1) else "${index+1}",color=CircuitHeading,fontSize=10.sp)
                 }
             }
         }

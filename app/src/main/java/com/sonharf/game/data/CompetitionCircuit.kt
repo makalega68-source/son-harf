@@ -53,7 +53,24 @@ import kotlinx.serialization.json.put
 /** Arena RPCs return a JSON object (jsonb), not a table-row array. */
 internal inline fun <reified T> PostgrestResult.decodeCircuitRpc(): T = decodeObjectRpc()
 
+@Serializable internal data class ClubKeepSnapshot(
+    @SerialName("club_id") val clubId: String, val wins: Long
+)
+@Serializable internal data class ClubSeasonStanding(
+    @SerialName("club_id") val clubId: String, val name: String, val tag: String,
+    val wins: Int, val regions: Int, val rank: Long, val symbol: String, val tone: String
+)
+@Serializable internal data class ClubSeasonSnapshot(
+    @SerialName("season_start") val start: String, val week: Int,
+    @SerialName("resets_at") val reset: String,
+    @SerialName("my_club_id") val myClub: String? = null,
+    val own: ClubSeasonStanding? = null, val standings: List<ClubSeasonStanding> = emptyList(),
+    val history: kotlinx.serialization.json.JsonArray = kotlinx.serialization.json.JsonArray(emptyList())
+)
+
 internal object CompetitionCircuit {
+    suspend fun keep(): ClubKeepSnapshot = SupabaseProvider.client.postgrest.rpc("tahti_club_keep_v1").decodeCircuitRpc()
+    suspend fun clubSeason(): ClubSeasonSnapshot = SupabaseProvider.client.postgrest.rpc("tahti_club_season_v1").decodeCircuitRpc()
     suspend fun open(format: String, language: String, publicQueue: Boolean, region: Int): CircuitRoom =
         SupabaseProvider.client.postgrest.rpc("tahti_arena_open_v1", buildJsonObject {
             put("p_format", format); put("p_language", language); put("p_public", publicQueue); put("p_region", region)

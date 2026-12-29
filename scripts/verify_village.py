@@ -32,8 +32,19 @@ def tap(label):
 
 for before,after in [("Geceye geç","Gündüze geç"),("Gündüze geç","Geceye geç")]:
     start()
+    locate("Kulüp kalesi · Seviye 4")
     locate("Haftalık altın sancak kazanıldı")
     tap("Evimi ve köyümü düzenle")
+    if before=="Geceye geç":
+        tap("Çatı · Kiremit")
+        tap("Sancak · Mavi")
+    else:
+        tap("Çatı · Petrol")
+        tap("Çatı · Mor")
+        tap("Sancak · Bordo")
+        tap("Sancak · Mor")
     tap(before)
     locate(after)
+    with open("Game-village-" + ("night" if before=="Geceye geç" else "day") + "-Android.png","wb") as out:
+        out.write(adb("exec-out","screencap","-p"))
 print("PASS: village prestige, theme change, persistence and restoration")

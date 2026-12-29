@@ -1,5 +1,6 @@
 package com.sonharf.game
 
+import com.sonharf.game.data.CompetitionCircuit
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,10 +24,24 @@ internal fun fortressProgress(points: Long, targets: List<Long>): FortressProgre
     return FortressProgress(completed, goals.getOrNull(completed), goals.size)
 }
 
-@Composable internal fun WeeklyFortress(player: String, club: String, points: Long, goals: List<Long>) {
+internal fun keepLevel(wins: Long) = fortressProgress(wins, listOf(1L,5L,15L,30L,60L))
+
+@Composable internal fun WeeklyFortress(player: String, club: String, points: Long, goals: List<Long>, fixtureWins: Long? = null) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("village_style", 0) }
     val key = "$player/$club/"
+    val wins by produceState<Long?>(fixtureWins, key, fixtureWins) {
+        value = fixtureWins
+        if (fixtureWins == null) {
+            try {
+                value = kotlinx.coroutines.withTimeoutOrNull(8000L) {
+                    CompetitionCircuit.keep().takeIf { it.clubId == club }?.wins
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { value = null }
+        }
+    }
+    val keep = remember(wins) { keepLevel(wins ?: 0L) }
     val progress = remember(points, goals) { fortressProgress(points, goals) }
     var roof by remember(key) { mutableIntStateOf(prefs.getInt(key+"roof",0).coerceIn(0,2)) }
     var night by remember(key) { mutableStateOf(prefs.getBoolean(key+"night",false)) }
@@ -62,7 +77,7 @@ internal fun fortressProgress(points: Long, targets: List<Long>): FortressProgre
                 for(i in 0..6) peak(i/6f,.79f,.27f,.29f+(i%3)*.085f,if(night) Color(0xFF324665) else Color(0xFF609587))
                 block(0f,.74f,1f,.26f,if(night) Color(0xFF1B3544) else Color(0xFF457461))
                 block(.29f,.59f,.42f,.22f,shade)
-                val lift = if(progress.total == 0) 0f else .16f*progress.cleared/progress.total
+                val lift = .16f*keep.cleared/keep.total
                 for(i in -1..1) {
                     val x = .50f+i*.18f
                     val y = if(i==0) .47f-lift else .51f
@@ -70,7 +85,7 @@ internal fun fortressProgress(points: Long, targets: List<Long>): FortressProgre
                     block(x+.025f,y,.035f,.82f-y,shade)
                     for(j in -1..1) block(x+j*.045f-.015f,y-.04f,.03f,.05f,stone)
                     block(x-.012f,y+.05f,.024f,.07f,if(night) gold else shade)
-                    if(i==0 || progress.cleared>0) {
+                    if(i==0 || keep.cleared>0) {
                         block(x,y-.23f,.005f,.22f,gold)
                         block(x+.005f,y-.23f,.08f,.086f,if(awarded) gold else flags[flag])
                         block(x+.035f,y-.215f,.016f,.056f,if(awarded) flags[flag] else gold)
@@ -86,11 +101,17 @@ internal fun fortressProgress(points: Long, targets: List<Long>): FortressProgre
                 }
             }
             Column(Modifier.padding(start=14.dp,end=14.dp,bottom=10.dp)) {
-                Text(sh("Kulüp kalesi · Seviye ","Club fortress · Level ")+(progress.cleared+1),color=SonHarfText,fontWeight=FontWeight.Black)
+                val verifiedWins = wins
+                Text(if(verifiedWins==null) sh("Kulüp kalesi","Club fortress") else
+                    sh("Kulüp kalesi · Seviye ","Club fortress · Level ")+(keep.cleared+1),color=SonHarfText,fontWeight=FontWeight.Black)
+                if(verifiedWins!=null) {
+                    Text(sh("Ödüllü savaş zaferi · ","Rewarded war wins · ")+verifiedWins+
+                        (keep.next?.let { " / $it" } ?: sh(" · En yüksek seviye"," · Max level")),color=SonHarfMuted,fontSize=13.sp)
+                }
                 val next = progress.next
                 Text(when {
                     awarded -> sh("Haftalık altın sancak kazanıldı","Weekly gold banner earned")
-                    next != null -> sh("Sonraki seviye için ${next-points} kulüp puanı","Earn ${next-points} more club points to advance")
+                    next != null -> sh("Haftalık sancak aşaması için ${next-points} kulüp puanı","Earn ${next-points} more points for the next banner tier")
                     else -> sh("Haftalık görevler bekleniyor","Waiting for weekly missions")
                 },color=SonHarfMuted,fontSize=13.sp)
                 TextButton(onClick={ expanded = !expanded }) {

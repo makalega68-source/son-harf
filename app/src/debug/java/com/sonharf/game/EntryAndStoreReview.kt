@@ -57,7 +57,7 @@ internal fun EntryAndStoreReview(stage: String) {
                 }
             }
             stage == "village" -> Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())) {
-                WeeklyFortress("fixture","fixture",100,listOf(50L,100L))
+                WeeklyFortress("fixture","fixture",100,listOf(50L,100L),fixtureWins=15L)
             }
             stage == "audio-settings" -> Column(
                 Modifier.fillMaxSize().background(Hf.Ground).statusBarsPadding().navigationBarsPadding().padding(16.dp),
