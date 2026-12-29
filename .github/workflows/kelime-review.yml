@@ -60,4 +60,5 @@ jobs:
             python3 scripts/verify_son_harf.py
       - name: Diagnostics
         if: failure()
-        run: grep -E '^e: |FAILED' gradle-build.log | head -80 || true
+        run: |
+          grep -E '^e: |FAILED' gradle-build.log | head -80 || true
