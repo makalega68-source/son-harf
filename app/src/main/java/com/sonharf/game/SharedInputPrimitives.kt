@@ -23,6 +23,7 @@ internal fun EmbeddedWordKeyboard(
     onValueChange: (String) -> Unit,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
+    keyDecoration: (String) -> Modifier = { Modifier },
 ) {
     val palette = SonHarfCosmetics.keyboardPalette
     val rows = if (language.lowercase() == "en") {
@@ -64,7 +65,7 @@ internal fun EmbeddedWordKeyboard(
                         SharedKeyboardKeyButton(
                             label = key,
                             enabled = enabled && value.length < maxLength,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).then(keyDecoration(key)),
                             onClick = {
                                 SonHarfSoundFx.typingClick()
                                 onValueChange((value + key).take(maxLength))
@@ -101,7 +102,7 @@ internal fun EmbeddedWordKeyboard(
                 SharedKeyboardKeyButton(
                     label = "GÖNDER  ➤",
                     enabled = submitEnabled && value.isNotBlank(),
-                    modifier = Modifier.weight(2.15f),
+                    modifier = Modifier.weight(2.15f).then(keyDecoration("submit")),
                     action = true,
                     onClick = {
                         SonHarfSoundFx.tap()

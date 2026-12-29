@@ -119,6 +119,7 @@ fun DailyCipherScreen(onBack: () -> Unit) {
 internal fun DailyCipherContent(
     status:DailyCipherStatusDto?, guess:String, busy:Boolean, notice:String,
     onBack:()->Unit, onGuess:(String)->Unit, onSubmit:()->Unit, onRetry:()->Unit,
+    keyDecoration:(String)->Modifier={Modifier},
 ) {
     val context=LocalContext.current
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(CipherPanel2,CipherBg,CipherBg)))) {
@@ -187,7 +188,7 @@ internal fun DailyCipherContent(
                     }
                 }
                 EmbeddedWordKeyboard(value=guess,language=SonHarfUiState.language,enabled=!busy,
-                    submitEnabled=!busy && guess.length==5,maxLength=5,onValueChange=onGuess,onSubmit=onSubmit)
+                    submitEnabled=!busy && guess.length==5,maxLength=5,onValueChange=onGuess,onSubmit=onSubmit,keyDecoration=keyDecoration)
             }
         }
     }

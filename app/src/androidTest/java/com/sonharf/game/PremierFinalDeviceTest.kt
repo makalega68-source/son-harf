@@ -464,20 +464,28 @@ class PremierFinalDeviceTest {
     }
 
     @Test fun compactCipherKeepsFullKeyboardAndSubmitVisible()=compactDisplay {
+        CipherKeyLayout.bounds.clear()
         val activity=launchStage("neon","daily-cipher","game_stage")
         try {
             await("KELİME AVI")
+            fun keyBounds(label:String):Rect {
+                val bounds=requireNotNull(CipherKeyLayout.bounds[label]) { "Missing layout $label" }
+                assertTrue("$label outside compact viewport: $bounds",bounds.left>=0 && bounds.right<=720 &&
+                    bounds.top>=0 && bounds.bottom<=1280 && bounds.width()>=24 && bounds.height()>=24)
+                return bounds
+            }
+            instrumentation.waitForIdleSync()
             for(key in listOf("Q","D","Z")) {
-                val node=await("Harf $key",clickable=true)
-                val bounds=Rect().also(node::getBoundsInScreen)
+                val node=await("Harf $key")
+                val bounds=keyBounds(key)
                 assertTrue("$key is outside visible display: $bounds",node.isVisibleToUser && bounds.height()>=24 && bounds.bottom<=1280)
             }
             instrumentation.waitForIdleSync()
-            assertTrue("Cipher window lacks focus",activity.hasWindowFocus())
+            instrumentation.runOnMainSync { assertTrue("Cipher window lacks focus",activity.hasWindowFocus()) }
             capture("compact-ready","Game-cipher")
             "DENİZ".forEachIndexed { index,key ->
-                val target=await("Harf $key",clickable=true)
-                val area=Rect().also(target::getBoundsInScreen)
+                await("Harf $key")
+                val area=keyBounds(key.toString())
                 physicalTap(area)
                 try {
                     await("${index+1}/5")
@@ -488,8 +496,8 @@ class PremierFinalDeviceTest {
                 }
             }
             await("DENİZ")
-            val send=await("GÖNDER",clickable=true)
-            val sendBounds=Rect().also(send::getBoundsInScreen)
+            val send=await("GÖNDER")
+            val sendBounds=keyBounds("submit")
             assertTrue("Submit clipped: $sendBounds",send.isVisibleToUser && sendBounds.height()>=24 && sendBounds.bottom<=1280)
             capture("compact-keyboard","Game-cipher")
             physicalTap(sendBounds)

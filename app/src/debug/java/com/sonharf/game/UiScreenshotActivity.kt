@@ -18,6 +18,8 @@ import androidx.compose.runtime.*
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -33,6 +35,10 @@ import androidx.compose.foundation.layout.size
 import java.time.Instant
 
 /** Debug-only host used by CI to render the real production Compose shell for screenshots. */
+object CipherKeyLayout {
+    val bounds=java.util.concurrent.ConcurrentHashMap<String,android.graphics.Rect>()
+}
+
 class UiScreenshotActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -163,7 +169,14 @@ private fun WalnutIvoryScreenshotFixture() {
               status=status.copy(attempts=status.attempts+1,guesses=status.guesses+guess,feedbacks=status.feedbacks+"XYGXX")
               guess="";notice="Deneme kaydedildi"
           }
-      },onRetry={})
+      },onRetry={},keyDecoration={ key ->
+          Modifier.onGloballyPositioned { coordinates ->
+              val p=coordinates.positionInWindow()
+              val x=p.x.toInt()
+              val y=p.y.toInt()
+              CipherKeyLayout.bounds[key]=android.graphics.Rect(x,y,x+coordinates.size.width,y+coordinates.size.height)
+          }
+      })
   }
   "events-calendar" -> Box(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding()) { EventsCalendarScreen(onBack={},onAtelier={},onThrone={}) }
   "profile-theme" -> Column(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
