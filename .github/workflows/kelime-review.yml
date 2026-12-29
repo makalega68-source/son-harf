@@ -2,10 +2,15 @@ name: Kelime Tahti Android review
 on:
   push:
     branches: ['codex/kelime-tahti-20261229']
+    paths:
+      - 'app/**'
+      - 'scripts/**'
+      - '.github/workflows/kelime-review.yml'
 permissions:
   contents: read
 jobs:
   review:
+    if: "!contains(github.event.head_commit.message, '[history-only]')"
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:

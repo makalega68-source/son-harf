@@ -1,0 +1,21 @@
+name: Locate December game revisions
+on:
+  push:
+    branches: [codex/kelime-tahti-20261229]
+    paths: ['.github/workflows/kelime-source-check.yml']
+permissions:
+  contents: read
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: Identify recent revisions and game files
+        run: |
+          git log --all --since=2026-12-26 --format="%h %cs %s" --max-count=100
+          git for-each-ref --sort=-committerdate --count=18 --format="%(objectname:short) %(committerdate:short) %(refname:short)" refs/remotes
+          git grep -nE "(fun SiegeSolidTile|fun .*isRuntimeReadyStyle|class EquippedCosmeticsDto|class ShopItemDto|object SonHarfCosmetics|fun SeasonCenterContent|fun arenaLightEffects|fun .*goldUnit|fun .*isEquipped\\(|class WorkshopAiDuel|fun .*wo[rR]dSiege.*[Dd]rag)" -- app/src/main/java | cut -c1-180
