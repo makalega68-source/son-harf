@@ -1,7 +1,7 @@
 name: Extended Android Theme Matrix (no release)
 on:
   push:
-    branches: [codex/kelime-tahti-stabilization]
+    branches: [codex/kelime-tahti-stabilization, codex/kelime-tahti-village-20261229]
     paths:
       - 'scripts/verify_theme_matrix.py'
       - 'app/src/main/java/com/sonharf/game/ConversationScreen.kt'
@@ -39,12 +39,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - shard: dark
-            themes: black petrol aurora
-          - shard: mixed
-            themes: classic neon
-          - shard: light
-            themes: walnut blue-white
+          - shard: black
+            themes: black
+          - shard: classic
+            themes: classic
+          - shard: neon
+            themes: neon
+          - shard: petrol
+            themes: petrol
+          - shard: aurora
+            themes: aurora
+          - shard: walnut
+            themes: walnut
+          - shard: blue-white
+            themes: blue-white
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
