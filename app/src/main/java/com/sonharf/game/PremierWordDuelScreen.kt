@@ -1697,6 +1697,9 @@ internal fun PremierArena(
         }
     }
     val latestMoveScore = moveGain.pointsFor(room.validWordCount, words.size, latestMoveMine)
+    val edgeImpact = rememberDuelImpact(room.id, room.validWordCount, words.size, moveGain,
+        latestMoveMine, live && !preparing && !reconnectGraceActive && room.roundWordCount > 0,
+        PremierBoard.Gold, PremierBoard.Rival)
 
     // Sound: your turn, the rival's word, the last seconds.
     val initialMoveId = remember(room.id) { latestMove?.id }
@@ -1994,6 +1997,7 @@ internal fun PremierArena(
             ) {
                 BoxWithConstraints(
                     Modifier.fillMaxSize()
+                        .then(edgeImpact)
                         .duelStage(PremierBoard.BoardTop, PremierBoard.BoardBottom, PremierBoard.TileEdge)
                         .padding(horizontal = 10.dp, vertical = 6.dp)
                 ) {
@@ -2588,6 +2592,7 @@ private fun PremierSymmetricPlayerCard(
             pop.animateTo(1f, tween(900))
         }
     }
+    val showGain by remember(pop) { derivedStateOf { pop.value < 1f } }
     val avatarView: @Composable () -> Unit = {
         if (bot) {
             PremierBotAvatar(size = 70.dp, accent = accent, name = name)
@@ -2662,7 +2667,7 @@ private fun PremierSymmetricPlayerCard(
                     scaleY = bump
                 },
             )
-            if (gain != null && pop.value < 1f && gain.second != 0) {
+            if (gain != null && showGain && gain.second != 0) {
                 Text(
                     if (gain.second > 0) "+${gain.second}" else gain.second.toString(),
                     color = if (gain.second > 0) accent else PremierBoard.Danger,
@@ -3039,7 +3044,7 @@ private fun PremierTileShine(position: Float, modifier: Modifier) {
 
 /** The letter to play: one polished tile; a light sweep marks each new letter and your turn. */
 @Composable
-private fun PremierTargetCard(
+internal fun PremierTargetCard(
     language: String,
     required: String,
     gameMode: String,
@@ -3127,7 +3132,7 @@ private fun PremierTargetCard(
 
 /** The word just played as tiles that drop in one by one; the linking letters are gold. */
 @Composable
-private fun PremierLastWordCard(
+internal fun PremierLastWordCard(
     language: String,
     word: String,
     mine: Boolean,

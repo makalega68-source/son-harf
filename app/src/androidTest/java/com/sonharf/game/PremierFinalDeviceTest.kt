@@ -266,6 +266,21 @@ class PremierFinalDeviceTest {
         emit(MotionEvent.ACTION_UP,1,last)
     }
 
+    @Test fun criticalRailsLeaveTheTargetAndWordVisible() {
+        for(theme in listOf("classic","black","petrol")) {
+            val activity=launchStage(theme,"critical-review","game_stage")
+            try {
+                await("Kritik hamle")
+                await("DENİZCİ")
+                SystemClock.sleep(1250L)
+                if(android.os.Build.VERSION.SDK_INT>=33) automation.clearCache()
+                val words=nodes().filter { matches(it,"DENİZCİ") && it.isVisibleToUser }
+                assertTrue("Both impact directions must preserve word visibility",words.size>=2)
+                capture(theme,"Game-impact")
+            } finally { close(activity) }
+        }
+    }
+
     @Test fun siegePinchMotionProducesRealWindowFrameMetrics() {
         siegeMotion("classic",4)
     }

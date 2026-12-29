@@ -263,6 +263,21 @@ private fun WalnutIvoryScreenshotFixture() {
      }
   }
   "premium-board", "tile-match" -> PremiumSiegeReview()
+  "critical-review" -> Column(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding(),
+      verticalArrangement=Arrangement.SpaceEvenly,horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally) {
+      Text("Kritik hamle",color=LobbyPalette.Ink)
+      for(mine in listOf(true,false)) {
+          // Freeze the effect midway for a reproducible frame. Real match timing remains untouched.
+          Column(Modifier.fillMaxWidth().height(210.dp).background(LobbyPalette.Paper)
+              .duelEdgeImpact(mine,if(mine)Color(0xFFE0A82E) else Color(0xFFD0514A)){.46f}
+              .padding(12.dp),horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally) {
+              Box(Modifier.fillMaxWidth().height(55.dp)) {
+                  PremierLastWordCard("tr","DENİZCİ",mine,1,false,null)
+              }
+              PremierTargetCard("tr","İ","classic",2,90.dp,active=!mine)
+          }
+      }
+  }
   "sculpted-board" -> SculptedSiegeReview()
   "fallback"->FallbackRuntimeFixture()
   "entry" -> EntryReview()
