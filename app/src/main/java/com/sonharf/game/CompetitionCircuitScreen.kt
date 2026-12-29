@@ -227,6 +227,14 @@ private fun circuitError(error: Throwable): String {
     val current=room
     fun back() { when { clubs->clubs=false;current==null->onBack();current.status in listOf("finished","cancelled")->forget();else->exit=true } }
     BackHandler { back() }
+    var chat by remember(clubs) { mutableStateOf<ConversationRoom?>(null) }
+    val channel=chat
+    if(clubs && channel!=null) {
+        Box(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding()) {
+            ConversationScreen(channel,onBack={chat=null})
+        }
+        return
+    }
     Column(Modifier.fillMaxSize().background(CircuitBackground).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically) {
             IconButton(onClick={back()}){Icon(Icons.Rounded.ArrowBack,sh("Geri","Back"),tint=CircuitHeading)}
@@ -237,7 +245,7 @@ private fun circuitError(error: Throwable): String {
             Icon(Icons.Rounded.Shield,null,tint=CircuitPlayer,modifier=Modifier.padding(12.dp).size(23.dp))
         }
         if(clubs) {
-            Box(Modifier.weight(1f)){ClubCompetitionTab()}
+            Box(Modifier.weight(1f)){ClubCompetitionTab(onChat={chat=it})}
         } else if(current==null) {
             LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 item { CircuitStudio(emotion="Excited",modifier=Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(24.dp))) }

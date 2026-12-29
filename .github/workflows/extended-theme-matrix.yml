@@ -4,6 +4,8 @@ on:
     branches: [codex/kelime-tahti-stabilization]
     paths:
       - 'scripts/verify_theme_matrix.py'
+      - 'app/src/main/java/com/sonharf/game/ConversationScreen.kt'
+      - 'app/src/main/java/com/sonharf/game/CompetitionHubScreen.kt'
       - '.github/workflows/extended-theme-matrix.yml'
   workflow_dispatch:
 permissions:
