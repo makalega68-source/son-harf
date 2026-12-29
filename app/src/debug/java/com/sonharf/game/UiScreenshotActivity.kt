@@ -36,10 +36,19 @@ import java.time.Instant
 
 /** Debug-only host used by CI to render the real production Compose shell for screenshots. */
 object CipherKeyLayout {
+    @Volatile var rendered = -1
+    @Volatile var callback = -1
+    @Volatile var touch = ""
     val bounds=java.util.concurrent.ConcurrentHashMap<String,android.graphics.Rect>()
 }
 
 class UiScreenshotActivity : ComponentActivity() {
+    override fun dispatchTouchEvent(event:android.view.MotionEvent):Boolean {
+        if(intent.getStringExtra("game_stage")=="daily-cipher") {
+            CipherKeyLayout.touch += " ${event.actionMasked}@${event.x.toInt()},${event.y.toInt()}"
+        }
+        return super.dispatchTouchEvent(event)
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (intent.getStringExtra("review_stage")?.startsWith("home-") == true) {
@@ -164,7 +173,8 @@ private fun WalnutIvoryScreenshotFixture() {
       var guess by remember { mutableStateOf("") }
       var notice by remember { mutableStateOf("") }
       var status by remember { mutableStateOf(DailyCipherStatusDto("2026-12-28","tr")) }
-      DailyCipherContent(status,guess,false,notice,{},onGuess={guess=it},onSubmit={
+      SideEffect { CipherKeyLayout.rendered=guess.length }
+      DailyCipherContent(status,guess,false,notice,{},onGuess={CipherKeyLayout.callback=it.length;guess=it},onSubmit={
           if(guess.length==5) {
               status=status.copy(attempts=status.attempts+1,guesses=status.guesses+guess,feedbacks=status.feedbacks+"XYGXX")
               guess="";notice="Deneme kaydedildi"

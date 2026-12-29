@@ -274,9 +274,10 @@ internal fun SkinKey(
     palette: WordKeyboardPalette = SonHarfCosmetics.keyboardPalette,
     interactive: Boolean = true,
     accessibilityLabel: String? = null,
+    pressSource: MutableInteractionSource? = null,
     content: @Composable () -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
+    val interaction = pressSource ?: remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val image = rememberSkinImage(palette.keyImage)
     val base = modifier.graphicsLayer {

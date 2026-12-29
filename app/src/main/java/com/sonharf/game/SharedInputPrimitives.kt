@@ -1,6 +1,12 @@
 package com.sonharf.game
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -214,7 +220,15 @@ private fun SharedKeyboardKeyButton(
         label == "GÖNDER  ➤" -> sh("GÖNDER", "SEND")
         else -> null
     }
-    SkinKey(kind, enabled, 11.dp, modifier.height(35.dp), onClick, accessibilityLabel = spoken) {
-        Text(label, color = palette.labelColor(kind, enabled), fontSize = if (label.length > 4) 10.sp else 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    // Keep hit testing on a stable face while only its artwork tilts on press.
+    val interaction = remember { MutableInteractionSource() }
+    val face = modifier.height(35.dp).then(
+        if (spoken == null) Modifier else Modifier.semantics { contentDescription = spoken }
+    ).clickable(interactionSource = interaction, indication = null, enabled = enabled,
+        role = Role.Button, onClick = onClick)
+    Box(face) {
+        SkinKey(kind, enabled, 11.dp, Modifier.fillMaxSize(), onClick, interactive = false, pressSource = interaction) {
+            Text(label, color = palette.labelColor(kind, enabled), fontSize = if (label.length > 4) 10.sp else 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
     }
 }

@@ -483,13 +483,23 @@ class PremierFinalDeviceTest {
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync { assertTrue("Cipher window lacks focus",activity.hasWindowFocus()) }
             capture("compact-ready","Game-cipher")
+            fun awaitCipher(label:String) {
+                val end=SystemClock.elapsedRealtime()+5_000
+                do {
+                    if(android.os.Build.VERSION.SDK_INT>=33) automation.clearCache()
+                    if(findNode(label)?.isVisibleToUser==true) return
+                    SystemClock.sleep(120)
+                } while(SystemClock.elapsedRealtime()<end)
+                throw AssertionError("Missing $label, touch=${CipherKeyLayout.touch} callback=${CipherKeyLayout.callback} rendered=${CipherKeyLayout.rendered}")
+            }
             "DENİZ".forEachIndexed { index,key ->
                 await("Harf $key")
+                CipherKeyLayout.touch=""
                 val area=keyBounds(key.toString())
                 physicalTap(area)
                 try {
-                    await("${index+1}/5")
-                    await("DENİZ".take(index+1))
+                    awaitCipher("${index+1}/5")
+                    awaitCipher("DENİZ".take(index+1))
                 } catch(error:AssertionError) {
                     capture("compact-failed-$index","Game-cipher")
                     throw AssertionError("Key $key at $area failed: ${error.message}",error)
@@ -501,7 +511,7 @@ class PremierFinalDeviceTest {
             assertTrue("Submit clipped: $sendBounds",send.isVisibleToUser && sendBounds.height()>=24 && sendBounds.bottom<=1280)
             capture("compact-keyboard","Game-cipher")
             physicalTap(sendBounds)
-            await("Deneme kaydedildi")
+            awaitCipher("Deneme kaydedildi")
             capture("compact-accepted","Game-cipher")
         } finally { close(activity) }
     }
