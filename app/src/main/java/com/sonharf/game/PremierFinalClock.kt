@@ -8,6 +8,10 @@ internal data class PremierFinalClock(val prepMs: Long, val playMs: Long, val re
         val play = (playMs - (elapsed - prepMs).coerceAtLeast(0L)).coerceAtLeast(0L)
         return preparation to play
     }
+    fun isOpenAt(now: Long): Boolean {
+        val (prep, play) = at(now)
+        return now >= receivedAt && prep == 0L && play > 0L
+    }
     companion object {
         fun fromServer(prepMs: Long, playMs: Long, requestAt: Long, responseAt: Long): PremierFinalClock =
             PremierFinalClock(prepMs.coerceIn(0L, 10_000L), playMs.coerceIn(0L, 10_000L),

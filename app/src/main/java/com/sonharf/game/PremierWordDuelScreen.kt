@@ -3591,14 +3591,21 @@ internal fun PremierSimultaneousFinal(
     val (prep, play) = clock?.at(now) ?: (0L to 0L)
     val seconds = premierFinalSeconds(if (prep > 0L) prep else play)
     val preparing = prep > 0L
-    val enabled = meId != null && !locked && !busy && !preparing && prompt != null && play > 0L
+    val foreground = rememberAppForeground()
+    val enabled = foreground && meId != null && !locked && !busy && !preparing && prompt != null && play > 0L
     if(onKeyboardReady!=null) SideEffect { onKeyboardReady(enabled) }
 
-    LaunchedEffect(room.id) {
-        while (true) { now = SystemClock.elapsedRealtime(); delay(100L) }
+    LaunchedEffect(room.id, foreground, clock) {
+        while (foreground) {
+            now = SystemClock.elapsedRealtime()
+            val reading = clock?.at(now) ?: break
+            val remaining = if (reading.first > 0) reading.first else reading.second
+            if (remaining <= 0L) break
+            delay((remaining - 1L) % 1000L + 1L)
+        }
     }
-    LaunchedEffect(room.id) {
-        while (true) {
+    LaunchedEffect(room.id, foreground) {
+        while (foreground) {
             val began = SystemClock.elapsedRealtime()
             val state = gameRequestResult(timeoutMillis = 2_500L) { fetchLatest() }.getOrNull()
             val ended = SystemClock.elapsedRealtime()
@@ -3619,11 +3626,13 @@ internal fun PremierSimultaneousFinal(
         }
     }
     LaunchedEffect(seconds, preparing) {
-        if (!preparing && seconds in 1..5 && prompt != null) SonHarfSoundFx.clockTick()
+        if (foreground && !locked && !preparing && seconds in 1..5 && prompt != null) SonHarfSoundFx.clockTick()
     }
 
     fun send() {
-        if (!enabled || input.length < 2) return
+        if (!enabled || busy || acknowledged || input.length < 2) return
+        // A delayed frame must never extend the server's final window.
+        if (clock?.isOpenAt(SystemClock.elapsedRealtime()) != true) return
         val candidate = input
         val problem = premierLocalRejection(candidate,prompt.orEmpty(),emptyList(),language)
         if (problem != null) { feedback = validationMessage(language,problem); return }
@@ -3654,6 +3663,9 @@ internal fun PremierSimultaneousFinal(
 
     BoxWithConstraints(Modifier.fillMaxSize().duelStage(PremierArenaSky.Surface,PremierArenaSky.BackgroundBottom,PremierBoard.TileEdge,false)) {
         val compact = maxHeight < 680.dp
+        if (foreground && !preparing && play > 0 && prompt != null) {
+            key(room.id) { FinalEdgeLight(locked, seconds, Modifier.matchParentSize()) }
+        }
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal=14.dp,vertical=8.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             // The non-weighted input and keyboard are measured first, so the send
@@ -4107,3 +4119,33 @@ private fun PremierRoundAnnouncements(
 }
 
 private const val PREMIER_ROUND_WORDS = 10
+
+/** Short light along the arena edges only. Animation frames invalidate drawing, not the keyboard. */
+@Composable
+private fun FinalEdgeLight(locked: Boolean, seconds: Int, modifier: Modifier) {
+    val progress = remember { Animatable(0f) }
+    val beat = if (!locked && seconds in 1..3) seconds else 0
+    LaunchedEffect(locked, beat) {
+        progress.snapTo(0f)
+        progress.animateTo(1f, tween(if (beat > 0) 470 else 820, easing = LinearEasing))
+    }
+    val tint = when {
+        locked -> Color(0xFF51D5AB)
+        beat > 0 -> Color(0xFFFF845A)
+        else -> Color(0xFFFFCE68)
+    }
+    Canvas(modifier) {
+        val t = progress.value
+        if (t >= 1f) return@Canvas
+        val alpha = 4f * t * (1f - t)
+        val radius = size.minDimension * (.21f + .12f * t)
+        for (x in listOf(0f, size.width)) {
+            val origin = Offset(x, size.height * (.46f - .22f * t))
+            drawCircle(Brush.radialGradient(listOf(tint.copy(alpha=.31f*alpha), tint.copy(alpha=0f)),
+                center=origin, radius=radius), radius, origin)
+            val length = radius * (.3f + .6f*t)
+            drawLine(tint.copy(alpha=.88f*alpha), Offset(x, origin.y-length),
+                Offset(x, origin.y+length), 5.dp.toPx(), StrokeCap.Round)
+        }
+    }
+}
