@@ -12,7 +12,7 @@ class WordSiege15x15InteractionContractTest {
 
         assertExplicitBoardOriginBeforeRequiredSize(
             source,
-            "requiredSize(PanSiegeCellSize * WordSiegeBoardSpec.Size)",
+            "PanSiegeCellSize",
         )
         assertTrue(source.contains("val index = WordSiegeBoardSpec.index(row, column)"))
         assertTrue(source.contains("onClick = { onCell(index) }"))
@@ -33,7 +33,7 @@ class WordSiege15x15InteractionContractTest {
 
         assertExplicitBoardOriginBeforeRequiredSize(
             source,
-            "requiredSize(PracticeSiegeCellSize * WordSiegeBoardSpec.Size)",
+            "PracticeSiegeCellSize",
         )
         assertTrue(source.contains("val index = WordSiegeBoardSpec.index(row, column)"))
         assertTrue(source.contains("onClick = { onCell(index) }"))
@@ -43,7 +43,11 @@ class WordSiege15x15InteractionContractTest {
         assertFalse(source.contains("Çift dokun:"))
     }
 
-    private fun assertExplicitBoardOriginBeforeRequiredSize(source: String, requiredSize: String) {
+    private fun assertExplicitBoardOriginBeforeRequiredSize(source: String, cellSize: String) {
+        val pitch=source.indexOf("val tilePx = siegeCellPixels(with(density) { $cellSize.toPx() })")
+        val extent=source.indexOf("val boardSide = with(density) { (tilePx * WordSiegeBoardSpec.Size).toDp() }")
+        assertTrue("Board and hit testing must share one rounded pixel pitch",pitch>=0 && extent>pitch)
+        val requiredSize="requiredSize(boardSide)"
         val explicitOrigin = source.indexOf("wrapContentSize(Alignment.TopStart, unbounded = true)")
         val oversizedBoard = source.indexOf(requiredSize)
         assertTrue("Oversized board must have an explicit top-left layout origin", explicitOrigin >= 0)
