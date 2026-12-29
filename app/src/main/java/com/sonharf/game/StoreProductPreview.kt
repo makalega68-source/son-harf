@@ -50,11 +50,12 @@ internal fun StoreProductPreview(
 ) {
     val shape = RoundedCornerShape(if (expanded) 20.dp else 16.dp)
     // Only the expanded product animates; off-screen store rows never run animation loops.
-    val reveal=remember(item.id,expanded){Animatable(if(expanded)0f else 1f)}
-    LaunchedEffect(item.id,expanded){if(expanded)reveal.animateTo(1f,tween(480))}
+    val animate = expanded && !arenaLightEffects()
+    val reveal=remember(item.id,animate){Animatable(if(animate)0f else 1f)}
+    LaunchedEffect(item.id,animate){if(animate)reveal.animateTo(1f,tween(740))}
     Box(
         modifier = modifier.clip(shape).graphicsLayer {
-            if(expanded){ val progress=reveal.value; alpha=.65f+.35f*progress; scaleX=.92f+.08f*progress; scaleY=scaleX; rotationY=(1f-progress)*14f; cameraDistance=12f*density }
+            if(expanded){ val progress=reveal.value; alpha=.65f+.35f*progress; scaleX=.92f+.08f*progress; scaleY=scaleX; rotationY=(1f-progress)*18f; cameraDistance=16f*density; translationY=-6.dp.toPx()*kotlin.math.sin(Math.PI*progress).toFloat() }
         },
         contentAlignment = Alignment.Center,
     ) {

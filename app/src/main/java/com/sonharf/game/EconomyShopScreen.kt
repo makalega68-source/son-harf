@@ -319,6 +319,9 @@ private fun EconomyCatalogScreen(
                         color=LobbyPalette.Muted,fontSize=12.sp)
                 }
             }
+            if (selected == null && backend != null) item(key="season-benefits") {
+                SeasonBenefits(backend) { scope.launch { reload() } }
+            }
             if (selected == null) item { StoreProBanner(profile?.isVip == true) { onSection(3) } }
             item {
                 HfSecondaryButton(

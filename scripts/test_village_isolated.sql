@@ -7,7 +7,7 @@ create table public.profiles (id uuid primary key,wins int);
 create table public.club_members(user_id uuid);
 insert into public.profiles values ('10000000-0000-0000-0000-000000000001',10),('10000000-0000-0000-0000-000000000002',0);
 insert into public.club_members select id from public.profiles;
-\i supabase/migrations/20261229145500_tahti_village_v1.sql
+\i supabase/migrations/20261229145140_tahti_village_v1.sql
 set role authenticated;
 do $$
 declare a uuid:='10000000-0000-0000-0000-000000000001'; b uuid:='10000000-0000-0000-0000-000000000002'; r jsonb;
