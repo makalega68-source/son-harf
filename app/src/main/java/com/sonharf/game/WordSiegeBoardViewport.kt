@@ -10,6 +10,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.positionChange
 import kotlin.math.floor
+import kotlin.math.roundToInt
 
 /**
  * Kuşatma board viewport policy.
@@ -310,3 +311,10 @@ internal fun rememberSiegeGridCacheAllowed(boardPx: Float): Boolean {
             memory.memoryClass >= 192
     }
 }
+
+/** The integer pixel pitch used by each Compose size modifier. */
+internal fun siegeCellPixels(raw:Float):Float = raw.roundToInt().coerceAtLeast(1).toFloat()
+
+internal fun siegeCanFollowMove(
+    mode:WordSiegeBoardViewportMode, movingGrid:Boolean, rackIndex:Int?, fromCell:Int?,
+):Boolean = mode==WordSiegeBoardViewportMode.CLOSE && !movingGrid && rackIndex==null && fromCell==null

@@ -105,7 +105,9 @@ internal fun WordSiegePracticeBoard(
     onCell: (Int) -> Unit,
 ) {
     val density = LocalDensity.current
-    val tilePx = with(density) { PracticeSiegeCellSize.toPx() }
+    // Compose rounds each cell individually. Keep the last row, hit tests and artwork aligned.
+    val tilePx = siegeCellPixels(with(density) { PracticeSiegeCellSize.toPx() })
+    val boardSide = with(density) { (tilePx * WordSiegeBoardSpec.Size).toDp() }
     val boardPx = tilePx * WordSiegeBoardSpec.Size
     val cacheAllowed = rememberSiegeGridCacheAllowed(boardPx)
     var movingGrid by remember { mutableStateOf(false) }
@@ -142,6 +144,7 @@ internal fun WordSiegePracticeBoard(
     // The gesture handler is never restarted mid-pinch; it reads the latest values instead.
     val currentGestureTransform by rememberUpdatedState(transformState)
     val gestureMin by rememberUpdatedState(minScale)
+    val gestureBoardPx by rememberUpdatedState(boardPx)
     val gestureViewport by rememberUpdatedState(viewport)
     val gestureSkin by rememberUpdatedState(boardSkin)
     var consumedHighlightKey by remember { mutableStateOf(moveEventKey) }
@@ -169,6 +172,10 @@ internal fun WordSiegePracticeBoard(
     }
 
     val actionVfxEvents = emptyList<PurchasedBoardVfxEvent>()
+    val showCompanion = WordSiegeBoardCompanionPreference.visible
+    val bonusHint = if (showCompanion && enabled && placements.isEmpty()) {
+        remember(board) { practiceBonusHint(board) }
+    } else null
 
     fun clampClosePan(candidate: Offset): Offset = clampWordSiegeSkinnedPan(
         candidate,
@@ -269,7 +276,7 @@ internal fun WordSiegePracticeBoard(
                                 candidate,
                                 gestureViewport.width.toFloat(),
                                 gestureViewport.height.toFloat(),
-                                boardPx,
+                                gestureBoardPx,
                                 newScale,
                                 gestureSkin,
                             )
@@ -280,7 +287,7 @@ internal fun WordSiegePracticeBoard(
             Column(
                 Modifier
                     .wrapContentSize(Alignment.TopStart, unbounded = true)
-                    .requiredSize(PracticeSiegeCellSize * WordSiegeBoardSpec.Size)
+                    .requiredSize(boardSide)
                     .graphicsLayer {
                         val transform = transformState.value
                         translationX = transform.pan.x
@@ -352,18 +359,19 @@ internal fun WordSiegePracticeBoard(
                 }
             }
 
-            WithBoardTransform(transformState) { transform ->
-            WordSiegePendingMoveBadges(
+            if (placements.isNotEmpty() || actionVfxEvents.isNotEmpty() || captureEffect != null || showCompanion)
+            WithBoardTransform(transformState) { current ->
+            if (placements.isNotEmpty()) WordSiegePendingMoveBadges(
                 cells = placements.keys.filter { it !in hiddenCells }.takeIf { it.size == placements.size }.orEmpty(),
-                transform = transform,
+                transform = current.value,
                 cellSizePx = tilePx,
                 valid = pendingValid,
                 score = pendingScore,
             )
 
-            PurchasedBoardActionVfxOverlay(
+            if (actionVfxEvents.isNotEmpty()) PurchasedBoardActionVfxOverlay(
                 events = actionVfxEvents,
-                transform = transform,
+                transform = current.value,
                 cellSizePx = tilePx,
                 modifier = Modifier.matchParentSize(),
             )
@@ -372,7 +380,7 @@ internal fun WordSiegePracticeBoard(
                 val sourcePositions = effect.batch.indices.associateWith { index ->
                     wordSiegeCaptureCellCenterInWindow(
                         index = index,
-                        transform = transform,
+                        transform = current.value,
                         cellSizePx = tilePx,
                         viewportOriginInWindow = viewportOriginInWindow,
                     )
@@ -383,7 +391,7 @@ internal fun WordSiegePracticeBoard(
                     anchorOriginInWindow = viewportOriginInWindow,
                 )
             }
-            if (WordSiegeBoardCompanionPreference.visible) WordSiegeMascotCompanion(
+            if (showCompanion) WordSiegeMascotCompanion(
                 anchors = WordSiegeBoardMascotPerches,
                 mascotSize = 76.dp,
                 moveId = moveEventKey?.toLong(),
@@ -407,7 +415,7 @@ internal fun WordSiegePracticeBoard(
                         wordSiegeMascotCellVisit(
                             key = "hintmove:${hint.first}",
                             indices = hintCells,
-                            transform = transform,
+                            transform = current.value,
                             cellSizePx = tilePx,
                             viewportWidthPx = viewport.width.toFloat(),
                             viewportHeightPx = viewport.height.toFloat(),
@@ -418,18 +426,18 @@ internal fun WordSiegePracticeBoard(
                         wordSiegeMascotCellVisit(
                             key = "cap:$moveEventKey",
                             indices = listOf(moveCell),
-                            transform = transform,
+                            transform = current.value,
                             cellSizePx = tilePx,
                             viewportWidthPx = viewport.width.toFloat(),
                             viewportHeightPx = viewport.height.toFloat(),
                             kind = WordSiegeMascotVisitKind.CAPTURE,
                         )
                     // Practice only: a gentle pointer to a playable bonus square if the player is stuck.
-                    enabled && placements.isEmpty() -> practiceBonusHint(board)?.let { index ->
+                    enabled && placements.isEmpty() -> bonusHint?.let { index ->
                         wordSiegeMascotCellVisit(
                             key = "hint:$index:${moveEventKey ?: 0}",
                             indices = listOf(index),
-                            transform = transform,
+                            transform = current.value,
                             cellSizePx = tilePx,
                             viewportWidthPx = viewport.width.toFloat(),
                             viewportHeightPx = viewport.height.toFloat(),
@@ -844,7 +852,7 @@ private fun practiceHasLetterNeighbour(board: List<WordSiegeCellDto>, index: Int
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.WithBoardTransform(
     state: androidx.compose.runtime.State<WordSiegeBoardTransform>,
-    content: @Composable androidx.compose.foundation.layout.BoxScope.(WordSiegeBoardTransform) -> Unit,
+    content: @Composable androidx.compose.foundation.layout.BoxScope.(androidx.compose.runtime.State<WordSiegeBoardTransform>) -> Unit,
 ) {
-    content(state.value)
+    content(state)
 }

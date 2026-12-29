@@ -40,17 +40,20 @@ internal class WorkshopAiDuel(
         require(letters.length == 7 && durationMillis > 0)
         require(allowed.isNotEmpty())
         val random = Random(seed)
-        val candidates = allowed.sorted().shuffled(random).let { words ->
-            when (level) {
-                WorkshopAiLevel.RELAXED -> words.sortedBy { if (it.length <= 5) 0 else 1 }
-                WorkshopAiLevel.EXPERT -> words.sortedByDescending { it.length }
-                else -> words
+        // Rank once before play. A short, familiar-looking word can occur between
+        // long finds, even on Expert. No response to or inspection of the player's picks.
+        val candidates = allowed.sorted().map { word ->
+            val preference = when (level) {
+                WorkshopAiLevel.RELAXED -> -word.length * 3
+                WorkshopAiLevel.BALANCED -> -kotlin.math.abs(5 - word.length)
+                WorkshopAiLevel.EXPERT -> word.length * 2
             }
-        }
+            word to (preference + random.nextInt(12))
+        }.sortedByDescending { it.second }.map { it.first }
         var at = 0L
         plan = buildList {
             for (word in candidates) {
-                at += random.nextLong(level.minDelay, level.maxDelay + 1)
+                at += workshopFindDelay(level,word.length,size,random)
                 if (at >= durationMillis) break
                 add(at to word)
             }
@@ -95,4 +98,11 @@ internal fun fitsWorkshopRack(normalizedWord: String, rack: String): Boolean {
         used = used or (1 shl at)
     }
     return true
+}
+
+/** Extra search time for longer words and one short pause every four finds. */
+internal fun workshopFindDelay(level:WorkshopAiLevel,length:Int,found:Int,random:Random):Long {
+    val typing=(length.coerceIn(3,7)-3)*180L
+    val pause=if(found>0 && found%4==0) random.nextLong(650L,1251L) else 0L
+    return random.nextLong(level.minDelay,level.maxDelay+1)+typing+pause
 }

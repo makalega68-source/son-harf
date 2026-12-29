@@ -708,14 +708,15 @@ private fun PanSiegeBoard(
     hintCells: List<Int> = emptyList(),
 ) {
     val density = LocalDensity.current
-    val tilePx = with(density) { PanSiegeCellSize.toPx() }
+    // Compose rounds each cell individually. Keep the last row, hit tests and artwork aligned.
+    val tilePx = siegeCellPixels(with(density) { PanSiegeCellSize.toPx() })
+    val boardSide = with(density) { (tilePx * WordSiegeBoardSpec.Size).toDp() }
     val boardPx = tilePx * WordSiegeBoardSpec.Size
     val cacheAllowed = rememberSiegeGridCacheAllowed(boardPx)
     var movingGrid by remember { mutableStateOf(false) }
     var gestureOverview by remember { mutableStateOf(true) }
     var viewport by remember(gameId) { mutableStateOf(IntSize.Zero) }
     var closePan by remember(gameId) { mutableStateOf(Offset.Zero) }
-    var dragging by remember(gameId) { mutableStateOf(false) }
     var initialized by remember(gameId) { mutableStateOf(false) }
     var viewportOriginInWindow by remember(gameId) { mutableStateOf(Offset.Unspecified) }
     val mascotTouches = remember(gameId) { WordSiegeMascotTouchState() }
@@ -854,6 +855,7 @@ private fun PanSiegeBoard(
     // never restarted mid-pinch (restarting it was what stopped the zoom after a tiny step).
     val gestureFit by rememberUpdatedState(fitScale)
     val gestureMax by rememberUpdatedState(maxScale)
+    val gestureBoardPx by rememberUpdatedState(boardPx)
     val gestureViewport by rememberUpdatedState(viewport)
     val gestureSkin by rememberUpdatedState(boardSkin)
 
@@ -898,7 +900,7 @@ private fun PanSiegeBoard(
                 delay(WORD_SIEGE_LAST_MOVE_HOLD_MS.toLong())
                 highlightAlpha.animateTo(WORD_SIEGE_LAST_MOVE_REST_ALPHA, tween(WORD_SIEGE_LAST_MOVE_EXIT_MS))
             }
-            if (!dragging && viewportMode == WordSiegeBoardViewportMode.CLOSE) {
+            if (siegeCanFollowMove(viewportMode, movingGrid, tileDrag?.rackIndex, tileDrag?.fromCell)) {
                 val indices = lastMove.placedTiles.map { it.index }.filter(WordSiegeBoardSpec::isValidIndex)
                 if (indices.isNotEmpty()) {
                     val avgRow = indices.map(WordSiegeBoardSpec::row).average()
@@ -975,7 +977,7 @@ private fun PanSiegeBoard(
                             centroid + (before.pan - centroid) * ratio + pan,
                             gestureViewport.width.toFloat(),
                             gestureViewport.height.toFloat(),
-                            boardPx,
+                            gestureBoardPx,
                             newScale,
                             gestureSkin,
                         )
@@ -985,7 +987,7 @@ private fun PanSiegeBoard(
             Column(
                 Modifier
                     .wrapContentSize(Alignment.TopStart, unbounded = true)
-                    .requiredSize(PanSiegeCellSize * WordSiegeBoardSpec.Size)
+                    .requiredSize(boardSide)
                     .graphicsLayer {
                         translationX = transform.pan.x
                         translationY = transform.pan.y
@@ -1015,7 +1017,7 @@ private fun PanSiegeBoard(
                             val pending = pendingRackIndex != null
                             val boardCell = board.getOrElse(index) { WordSiegeCellDto(bonus = WordSiegeBoardSpec.bonusAt(index)) }
                             PanSiegeBoardCell(
-                                cell = board.getOrElse(index) { WordSiegeCellDto(bonus = WordSiegeBoardSpec.bonusAt(index)) },
+                                cell = boardCell,
                                 pendingLetter = pendingRackIndex?.let(rack::getOrNull),
                                 pending = pending,
                                 myOwner = myOwner,
@@ -1048,8 +1050,8 @@ private fun PanSiegeBoard(
             }
 
             // Overlays follow the zoom in their own scope, so a pinch never redraws the cells.
-            PanSiegeScopedBox(Modifier.matchParentSize()) {
-                WordSiegePendingMoveBadges(
+            if (placements.isNotEmpty() || actionVfxEvents.isNotEmpty() || captureEffect != null) PanSiegeScopedBox(Modifier.matchParentSize()) {
+                if (placements.isNotEmpty()) WordSiegePendingMoveBadges(
                     cells = placements.keys.filter { it != draggedFrom }.takeIf { it.size == placements.size }.orEmpty(),
                     transform = transform,
                     cellSizePx = tilePx,
@@ -1057,7 +1059,7 @@ private fun PanSiegeBoard(
                     score = pendingScore,
                 )
 
-                PurchasedBoardActionVfxOverlay(
+                if (actionVfxEvents.isNotEmpty()) PurchasedBoardActionVfxOverlay(
                     events = actionVfxEvents,
                     transform = transform,
                     cellSizePx = tilePx,

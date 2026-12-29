@@ -114,4 +114,20 @@ class WorkshopAiDuelTest {
         assertEquals(expert.rival.sumOf { it.length * 10 }, expert.rivalScore)
         assertEquals(relaxed.rival.sumOf { it.length * 10 }, relaxed.rivalScore)
     }
+
+    @Test fun longerWordsAndSearchPausesTakeTime() {
+        fun delay(length:Int,found:Int)=workshopFindDelay(WorkshopAiLevel.BALANCED,length,found,kotlin.random.Random(42))
+        assertEquals(720L,delay(7,0)-delay(3,0))
+        repeat(100) { seed ->
+            val pause=workshopFindDelay(WorkshopAiLevel.EXPERT,3,4,kotlin.random.Random(seed))
+            assertTrue(pause in 2850L..5250L)
+        }
+    }
+
+    @Test fun difficultyProducesDistinctResultsAcrossManyPlans() {
+        fun total(level:WorkshopAiLevel)= (1L..100L).sumOf { match(level,it).advance(60_000).rivalScore }
+        val middle=total(WorkshopAiLevel.BALANCED)
+        assertTrue(total(WorkshopAiLevel.RELAXED)<middle)
+        assertTrue(middle<total(WorkshopAiLevel.EXPERT))
+    }
 }
