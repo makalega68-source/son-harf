@@ -51,6 +51,38 @@ class Actor:
     def state(self,room):
         return self.rpc("tahti_arena_state_v1",p_room_id=room)
 
+def verify_world():
+    actors=[Actor(uid) for uid in IDS]
+    request=str(uuid.uuid4())
+    def replay(_):
+        return actors[0].rpc("tahti_world_send_v1",p_body="  Merhaba   dünya  ",p_request_id=request)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        ids=list(pool.map(replay,range(8)))
+    assert len(set(ids))==1 and ids[0]
+    def write(i):
+        return actors[i].rpc("tahti_world_send_v1",p_body="Selam "+str(i),p_request_id=str(uuid.uuid4()))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=10) as pool:
+        assert len(set(pool.map(write,range(1,11))))==10
+    for i,actor in enumerate(actors):
+        feed=actor.rpc("tahti_world_feed_v1")
+        visible={row["sender_id"] for row in feed}
+        expected=set(IDS)
+        if i in (0,10): expected.remove(IDS[10-i])
+        assert visible==expected and len(feed)==len(expected)
+        assert all(set(row)=={"sender_id","id","body","display_name","created_at"} for row in feed)
+        assert all(row["body"]=="Merhaba dünya" for row in feed if row["sender_id"]==IDS[0])
+    for body,key,error in [("   ",str(uuid.uuid4()),"chat_invalid_text"),
+                           ("x"*301,str(uuid.uuid4()),"chat_invalid_text"),
+                           ("changed",request,"chat_request_conflict"),
+                           ("Merhaba dünya",str(uuid.uuid4()),"chat_rate_limited")]:
+        try:
+            actors[0].rpc("tahti_world_send_v1",p_body=body,p_request_id=key)
+        except RpcError as exc:
+            assert error in exc.message,exc
+        else: raise AssertionError(error)
+    print("PASS world feed: 11 sessions, replay, parallel send, two-way blocks, validation")
+    return {"sessions":11,"parallel_retries":8,"passed":True}
+
 def verify():
     actors=[Actor(uid)for uid in IDS]
     a,b=actors[0],actors[5]
@@ -140,6 +172,8 @@ def verify():
 if __name__=="__main__":
     report={"passed":False}
     try:
+        world=verify_world()
         report=verify()
+        report['world_chat']=world
     finally:
         Path("Club-Network-Acceptance.json").write_text(json.dumps(report,indent=2))

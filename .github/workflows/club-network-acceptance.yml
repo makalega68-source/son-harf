@@ -48,6 +48,18 @@ jobs:
           for i in range(11):
               uid=UUID(int=i+10001)
               parts.append(f"INSERT INTO auth.users(id) VALUES ('{uid}'); INSERT INTO public.profiles(id,display_name,diamonds) VALUES ('{uid}','CIPlayer{i}',{1000 if i in (0,5) else 0});")
+          # Only the isolated DB gets these stand-ins for managed auth and pg_cron.
+          parts.append("""
+          ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS is_anonymous boolean default false,
+             ADD COLUMN IF NOT EXISTS banned_until timestamptz, ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+          ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS chat_suspended_until timestamptz;
+          CREATE TABLE IF NOT EXISTS public.user_blocks(blocker_id uuid,blocked_id uuid,primary key(blocker_id,blocked_id));
+          CREATE OR REPLACE FUNCTION public.sonharf_config_enabled(text,boolean) RETURNS boolean LANGUAGE sql AS $ SELECT $2 $;
+          CREATE SCHEMA cron;
+          CREATE FUNCTION cron.schedule(text,text,text) RETURNS bigint LANGUAGE sql AS $ SELECT 1::bigint $;
+          """)
+          parts.append(Path('supabase/migrations/20261229062806_tahti_world_conversation_v1.sql').read_text())
+          parts.append(f"insert into public.user_blocks(blocker_id,blocked_id) values ('{UUID(int=10011)}','{UUID(int=10001)}');")
           parts.append("COMMIT;")
           Path('/tmp/club-network.sql').write_text('\n'.join(parts))
           PY
