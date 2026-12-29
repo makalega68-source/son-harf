@@ -58,14 +58,14 @@ def capture(theme,stage_kind,stage):
         dark=theme in ("black","petrol","aurora","neon")
         assert (gutter<100 if dark else gutter>160),(theme,stage,"wrong root surface",gutter)
     reward_contrast=None
-    # Compact CI fixture has a fixed top bar and offer strip. Quantiles avoid
+    # Cover both 48 and 68 px status-bar insets above the gift. Quantiles avoid
     # treating a single bright pixel as readable type. Test the title alone.
     if stage=="store-light" and (w,h)==(720,1280):
         def linear(channel):
             c=channel/255
             return c/12.92 if c<=.04045 else ((c+.055)/1.055)**2.4
         light=[]
-        for y in range(755,795):
+        for y in range(778,833):
             for x in range(137,360):
                 r,g,b=rows[y][x*bpp:x*bpp+3]
                 light.append(.2126*linear(r)+.7152*linear(g)+.0722*linear(b))
