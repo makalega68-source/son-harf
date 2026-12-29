@@ -20,18 +20,25 @@ def start(theme):
     time.sleep(3)
 
 def switches():
-    for attempt in range(5):
+    diagnostic = "No readable hierarchy"
+    for attempt in range(8):
         try:
-            adb("shell", "uiautomator", "dump", "--compressed", "/sdcard/qa-audio.xml")
-            root = ET.fromstring(adb("shell", "cat", "/sdcard/qa-audio.xml"))
+            # Never accept the previous frame if the dump command silently fails.
+            path = "/sdcard/qa-audio.xml"
+            adb("shell", "rm", "-f", path)
+            args = ["--compressed"] if attempt % 2 == 0 else []
+            adb("shell", "uiautomator", "dump", *args, path)
+            root = ET.fromstring(adb("exec-out", "cat", path))
+            diagnostic = [(n.get("package"), n.get("class"), n.get("content-desc"), n.get("checked"))
+                          for n in root.iter("node") if n.get("checkable") == "true"] or root[0].get("package") if len(root) else "Empty root"
             found = {n.get("content-desc"): n for n in root.iter("node")
                      if n.get("checkable") == "true" and n.get("content-desc") in LABELS}
             if set(found) == set(LABELS):
                 return found
-        except (ET.ParseError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
-            pass
+        except (ET.ParseError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+            diagnostic = str(error)
         time.sleep(2)
-    raise AssertionError("Audio switches inaccessible or incomplete")
+    raise AssertionError(("Audio switches inaccessible or incomplete", diagnostic))
 
 def states(nodes):
     return {name: node.get("checked") == "true" for name, node in nodes.items()}

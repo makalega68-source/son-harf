@@ -114,6 +114,7 @@ internal fun MatchResultScreen(
                             .padding(bottom = clipSize * .035f)
                             .duelRelief(if (won) Color(0xFFB77D29) else Color(0xFF5B5965), 36.dp, 6.dp))
                     }
+                    if (won && lastLetter) VictoryHalo()
                     ChromaKeyVideo(
                         raw = if (won) R.raw.mascot_victory else R.raw.mascot_defeat,
                         modifier = Modifier.fillMaxSize(),
@@ -271,5 +272,28 @@ private fun ResultScoreColumn(score: ResultScore, color: Color, modifier: Modifi
             modifier = Modifier.padding(horizontal = 8.dp),
         )
         Text(score.score, color = color, fontSize = 28.sp, lineHeight = 30.sp, fontWeight = FontWeight.Black, maxLines = 1)
+    }
+}
+
+@Composable
+private fun VictoryHalo() {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        progress.animateTo(1f, tween(1700, easing = androidx.compose.animation.core.LinearEasing))
+    }
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        val t = progress.value
+        if (t >= 1f) return@Canvas
+        val radius = size.minDimension
+        for (i in 0 until 28) {
+            val u = ((t - (i % 4)*.055f)/.82f).coerceIn(0f,1f)
+            if (u <= 0f || u >= 1f) continue
+            val angle = i * 2.39996f + u*.32f
+            val direction = androidx.compose.ui.geometry.Offset(kotlin.math.cos(angle), kotlin.math.sin(angle))
+            val point = center + direction * (radius * (.16f + .30f*u*(2f-u)))
+            val gold = if (i%3 == 0) Color(0xFFFFF4D1) else Color(0xFFFFC451)
+            drawLine(gold.copy(alpha = minOf(1f, u*6f, (1f-u)*2f)), point,
+                point + direction*(radius*.048f*(1f-u)), 2.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+        }
     }
 }

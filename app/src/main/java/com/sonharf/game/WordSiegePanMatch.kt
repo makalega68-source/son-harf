@@ -200,7 +200,7 @@ internal fun WordSiegePanMatch(
     val rivalTerritoryPoints = if (rivalOwner == 1) game.playerOneAreaScore else game.playerTwoAreaScore
     val myTargetScore = WordSiegeFinalRules.scoreWithTerritoryLedger(myWordPoints, myTerritoryPoints)
     val rivalTargetScore = WordSiegeFinalRules.scoreWithTerritoryLedger(rivalWordPoints, rivalTerritoryPoints)
-    val boardOwners = game.board.map { it.owner }
+    val boardOwners = remember(game.id, game.board) { game.board.map { it.owner } }
     val captureTracker = remember(game.id) {
         WordSiegeCaptureTracker(
             initialUpdateKey = lastMove?.id?.toString(),

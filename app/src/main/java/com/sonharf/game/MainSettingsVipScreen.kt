@@ -510,7 +510,7 @@ private fun MainToggleSetting(
         Switch(
             checked = checked,
             onCheckedChange = onChange,
-            modifier = Modifier.semantics { contentDescription = title },
+            modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = title },
             enabled = enabled,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,

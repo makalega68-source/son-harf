@@ -179,8 +179,12 @@ internal fun workshopPaceShare(mine: Int, rival: Int?): Float {
 
 @Composable private fun ForgeStage(accepted: String, event: Long, combo: Int, light: Boolean, modifier: Modifier) {
     val progress = remember { Animatable(1f) }
-    LaunchedEffect(event) {
-        if (event > 0 && !light) { progress.snapTo(0f); progress.animateTo(1f, tween(940)) }
+    LaunchedEffect(event, light) {
+        progress.snapTo(1f)
+        if (event > 0 && !light) {
+            progress.snapTo(0f)
+            progress.animateTo(1f, tween(940, easing = androidx.compose.animation.core.LinearEasing))
+        }
     }
     Box(modifier.clip(RoundedCornerShape(20.dp)).border(1.dp, CircuitBorder,RoundedCornerShape(20.dp))) {
         CircuitStudio("press", if (event > 0) "Press" else "Idle", event, modifier = Modifier.fillMaxSize())
@@ -197,8 +201,25 @@ internal fun workshopPaceShare(mine: Int, rival: Int?): Float {
                     drawLine(c.copy(.16f), Offset(edge, y), Offset(edge-sign*6.dp.toPx(),y+4.dp.toPx()),2.dp.toPx())
                 }
             }
-            if (p > .1f && p < 1f) {
-                val t = (p-.1f)/.9f
+            // Twin brass pistons travel down, hold at impact, then rebound.
+            if (p < 1f) {
+                val travel = when {
+                    p < .26f -> (p / .26f) * (p / .26f)
+                    p < .31f -> 1f
+                    else -> (1f - (p - .31f) / .45f).coerceIn(0f, 1f).let { it * it }
+                }
+                for (side in -1..1 step 2) {
+                    val x = cx + side * size.width * .315f
+                    val top = size.height * .18f
+                    val bottom = size.height * (.36f + travel * .32f)
+                    val fade = minOf(1f, p * 18f, (1f-p)*5f)
+                    drawLine(Color(0xFF513523).copy(alpha = fade), Offset(x,top), Offset(x,bottom), 7.dp.toPx(), StrokeCap.Round)
+                    drawLine(CircuitGold.copy(alpha = fade), Offset(x,top), Offset(x,bottom), 4.dp.toPx(), StrokeCap.Round)
+                    drawCircle(Color.White.copy(alpha = .82f*fade), 2.dp.toPx(), Offset(x,bottom))
+                }
+            }
+            if (p > .26f && p < 1f) {
+                val t = (p-.26f)/.74f
                 drawCircle(Brush.radialGradient(listOf(CircuitGold.copy((1f-t)*.66f), Color.Transparent),Offset(cx,cy), size.height*.6f),
                     size.height*.6f,Offset(cx,cy))
                 for (i in 0 until 18) {

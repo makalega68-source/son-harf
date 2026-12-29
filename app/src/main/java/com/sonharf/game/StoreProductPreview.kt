@@ -1,5 +1,10 @@
 package com.sonharf.game
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
@@ -40,8 +45,22 @@ internal fun StoreProductPreview(
     expanded: Boolean = false,
 ) {
     val shape = RoundedCornerShape(if (expanded) 20.dp else 16.dp)
+    // Keep scrolling catalog cards static. Animate once when the detail dialog opens.
+    val stage = if (expanded) {
+        val turn = remember(item.id) { Animatable(0f) }
+        LaunchedEffect(item.id) { turn.animateTo(1f, tween(1050)) }
+        Modifier.graphicsLayer {
+            val t = turn.value
+            val arc = kotlin.math.sin(t * Math.PI).toFloat()
+            cameraDistance = 18f * density
+            rotationY = (t - 1f) * 24f + arc * 15f
+            translationY = -6.dp.toPx() * arc
+            scaleX = .91f + .09f * t + .055f * arc
+            scaleY = scaleX
+        }
+    } else Modifier
     Box(
-        modifier = modifier.clip(shape),
+        modifier = modifier.clip(shape).then(stage),
         contentAlignment = Alignment.Center,
     ) {
         when {
