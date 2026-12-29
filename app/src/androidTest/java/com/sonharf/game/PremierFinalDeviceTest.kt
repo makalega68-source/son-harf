@@ -266,6 +266,35 @@ class PremierFinalDeviceTest {
         emit(MotionEvent.ACTION_UP,1,last)
     }
 
+    @Test fun villageStyleSurvivesActivityRestartAndStaysLocal() {
+        val prefs=context.getSharedPreferences("village_style",0)
+        val keys=listOf("roof","flag","night").map { "fixture/village/"+it }
+        fun cleanFixture() { val edit=prefs.edit();keys.forEach { edit.remove(it) };edit.commit() }
+        cleanFixture()
+        try {
+            for(theme in listOf("classic","black")) {
+                val activity=launchStage(theme,"personal-village","game_stage")
+                try {
+                    await("Haftalık altın sancak kazanıldı")
+                    touch("Evimi ve köyümü düzenle")
+                    if(theme=="classic") {
+                        await("Çatı · Kiremit")
+                        touch("Çatı · Kiremit")
+                        await("Çatı · Petrol")
+                        touch("Sancak · Mavi")
+                        await("Sancak · Bordo")
+                        touch("Geceye geç")
+                    }
+                    await("Gündüze geç")
+                    await("Çatı · Petrol")
+                    await("Sancak · Bordo")
+                    SystemClock.sleep(550)
+                    capture(theme,"Game-village")
+                } finally { close(activity) }
+            }
+        } finally { cleanFixture() }
+    }
+
     @Test fun castlePreviewPreservesEarnedLevel()=compactDisplay {
         val activity=launchStage("black","club-keep","game_stage")
         try {

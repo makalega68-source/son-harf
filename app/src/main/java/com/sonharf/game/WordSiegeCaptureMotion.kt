@@ -106,6 +106,9 @@ internal fun WordSiegeCaptureFlightOverlay(effect: WordSiegeCaptureEffect,
 
 @Composable internal fun SiegeCaptureCanvas(flight: SiegeFlightRequest, origin: Offset) {
     val groups = remember(flight.key) { siegeCaptureGroups(flight.indices) }
+    val light = arenaLightEffects()
+    val labels = remember(groups) { groups.map { "+${it.size * WORD_SIEGE_CAPTURE_POINTS_PER_CUBE}" } }
+    val rim = with(LocalDensity.current) { remember(density) { androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()) } }
     val time = remember(flight.key) { Animatable(0f) }
     LaunchedEffect(flight.key) {
         time.animateTo(1f, tween(760, easing = androidx.compose.animation.core.LinearEasing))
@@ -125,15 +128,37 @@ internal fun WordSiegeCaptureFlightOverlay(effect: WordSiegeCaptureEffect,
                 if (local <= 0f || local >= 1f) return@forEachIndexed
                 val eased = FastOutSlowInEasing.transform(local)
                 val start = flight.sources.getValue(cells[cells.size / 2]) - origin
+                if (!light && ordinal == 0 && local < .85f) {
+                    val u = local / .85f
+                    val opacity = minOf(1f, u*10f, (1f-u)*6f)
+                    val unit = 1.dp.toPx()
+                    val base = start + Offset(0f, -9f*unit)
+                    val team = flight.accent.copy(alpha = opacity)
+                    val metal = Color(0xFFFFDB87).copy(alpha = opacity)
+                    val pole = base - Offset(0f, (10f + 22f*minOf(1f,u*2f))*unit)
+                    drawLine(metal,base,pole,2f*unit)
+                    for (i in 0..9) {
+                        val wave = kotlin.math.sin(i*.5f-u*9f)*1.4f
+                        val top = pole + Offset((i+1)*unit, wave*unit)
+                        drawLine(team,top,top+Offset(0f,(10-i*.45f)*unit),1.5f*unit)
+                    }
+                    for (side in -1..1 step 2) {
+                        val foot = base + Offset(side*(20f-12f*minOf(1f,u*2f))*unit, 0f)
+                        val head = foot - Offset(0f,10f*unit)
+                        drawLine(team,foot,head,6f*unit)
+                        drawCircle(metal,3f*unit,head)
+                        drawLine(metal,foot+Offset(side*4f*unit,0f),head+Offset(side*5f*unit,-6f*unit),unit)
+                    }
+                }
                 val point = wordSiegeCaptureArcPoint(start, flight.target - origin, eased)
                 val alpha = minOf(1f, local * 8f, (1f - local) * 9f)
                 drawCircle(flight.accent.copy(alpha = .12f * alpha), 20.dp.toPx(), point)
                 drawCircle(Color(0xFFFFF4DC).copy(alpha = alpha), 14.dp.toPx(), point)
                 drawCircle(flight.accent.copy(alpha = .65f * alpha), 14.dp.toPx(), point,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                    style = rim)
                 ink.color = Color(0xFF4C4436).copy(alpha = alpha).toArgb()
                 ink.textSize = 11.dp.toPx()
-                drawContext.canvas.nativeCanvas.drawText("+${cells.size * WORD_SIEGE_CAPTURE_POINTS_PER_CUBE}", point.x, point.y + ink.textSize * .35f, ink)
+                drawContext.canvas.nativeCanvas.drawText(labels[ordinal], point.x, point.y + ink.textSize * .35f, ink)
             }
     }
 }

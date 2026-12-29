@@ -1,5 +1,7 @@
 package com.sonharf.game
 
+import androidx.compose.ui.graphics.graphicsLayer
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -534,7 +536,9 @@ fun RequiredAuthGate(onAuthenticated: () -> Unit) {
                     })
                 }
                 if (methodMenu) {
-                    EntryArtwork(R.drawable.kelime_tahti_brand_logo, artHeight, uiLanguage == "en")
+                    BrandEntrance {
+                        EntryArtwork(R.drawable.kelime_tahti_brand_logo, artHeight, uiLanguage == "en")
+                    }
                 } else AuthBrandHeader()
                 if (pendingVerificationEmail != null) {
                     EmailVerificationCard(
@@ -1009,4 +1013,21 @@ private fun EmailVerificationCard(
             }
         }
     }
+}
+
+@androidx.compose.runtime.Composable
+internal fun BrandEntrance(content: @androidx.compose.runtime.Composable () -> Unit) {
+    val reduced = arenaLightEffects()
+    val progress = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(if(reduced) 1f else 0f) }
+    androidx.compose.runtime.LaunchedEffect(reduced) {
+        if(reduced) progress.snapTo(1f)
+        else progress.animateTo(1f,androidx.compose.animation.core.tween(600))
+    }
+    androidx.compose.foundation.layout.Box(Modifier.graphicsLayer {
+        val t = progress.value
+        scaleX = .93f + .07f*t
+        scaleY = scaleX
+        translationY = (1f-t)*10.dp.toPx()
+        alpha = .65f+.35f*t
+    },contentAlignment = Alignment.Center) { content() }
 }

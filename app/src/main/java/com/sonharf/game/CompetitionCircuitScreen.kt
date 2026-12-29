@@ -522,7 +522,17 @@ internal fun circuitUpper(value:String,language:String)=value.uppercase(if(langu
             if(won && room.format=="throne") {
                 val reduced = arenaLightEffects()
                 val seal = remember(room.id) { Animatable(if(reduced) 1f else 0f) }
-                LaunchedEffect(room.id) { if (!reduced) seal.animateTo(1f,tween(880)) }
+                LaunchedEffect(room.id, reduced) {
+                    if (reduced) seal.snapTo(1f) else seal.animateTo(1f,tween(880))
+                }
+                Box(Modifier.align(Alignment.TopCenter).padding(top=6.dp).graphicsLayer {
+                    val t = seal.value
+                    translationY = -(1f-t)*40.dp.toPx()
+                    rotationZ = (1f-t)*(-14f)
+                    scaleX = .8f+.2f*t
+                    scaleY = scaleX
+                    alpha = t
+                }) { ThroneCrown() }
                 Box(Modifier.align(Alignment.CenterEnd).padding(end=17.dp).graphicsLayer {
                     translationY = (1f-seal.value)*(-64f.dp.toPx())
                     alpha = seal.value
@@ -743,5 +753,26 @@ private fun warRegionName(region: Int): String = when(region) {
             }
         }
         Text(sh("Galibiyet 3 kupa · Diğer sonuçlar 1 kupa. Aynı rakiple haftada bir ödüllü savaş. Her takımdan 5 farklı oyuncu geçerli kelime göndermeli. Taht için galibiyet, sonra bölge sayısı belirleyici.","Win: 3 trophies · Other results: 1. One rewarded war per rival each week. Five distinct players per side must submit valid words. The crown uses wins, then territories."),color=CircuitMuted,fontSize=10.sp,lineHeight=15.sp)
+    }
+}
+
+@Composable private fun ThroneCrown() {
+    val body = remember { androidx.compose.ui.graphics.Path() }
+    Canvas(Modifier.size(52.dp,30.dp)) {
+        val w=size.width
+        val h=size.height
+        body.reset()
+        body.moveTo(0f,h*.2f)
+        body.lineTo(w*.26f,h*.53f)
+        body.lineTo(w*.5f,h*.04f)
+        body.lineTo(w*.74f,h*.53f)
+        body.lineTo(w,h*.2f)
+        body.lineTo(w*.88f,h*.94f)
+        body.lineTo(w*.12f,h*.94f)
+        body.close()
+        drawPath(body,Brush.linearGradient(listOf(Color(0xFFA45F16),Color(0xFFFFEAA1),Color(0xFFD49328))))
+        drawLine(Color(0xFF824216),Offset(w*.12f,h*.88f),Offset(w*.88f,h*.88f),h*.06f)
+        drawCircle(Color(0xFF017464),h*.13f,Offset(w*.5f,h*.6f))
+        drawCircle(Color.White,h*.035f,Offset(w*.48f,h*.55f))
     }
 }

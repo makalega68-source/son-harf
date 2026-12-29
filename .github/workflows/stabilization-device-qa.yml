@@ -1,7 +1,7 @@
 name: Stabilization Android Device QA
 on:
   push:
-    branches: [codex/kelime-tahti-stabilization]
+    branches: [codex/kelime-tahti-stabilization, codex/kelime-tahti-village-20261229]
     paths:
       - 'app/src/main/java/com/sonharf/game/PremierWordDuelScreen.kt'
       - 'app/src/main/java/com/sonharf/game/MainSettingsVipScreen.kt'
@@ -51,6 +51,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Verify game cues
+        run: python3 scripts/verify_game_audio.py
       - name: Install Android SDK
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;android-36" "build-tools;36.0.0"
@@ -81,7 +83,7 @@ jobs:
             adb shell settings put global hide_error_dialogs 1 || true
             adb shell settings put global animator_duration_scale 0
             adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            python3 scripts/verify_audio_settings.py; audio_status=$?; adb shell am instrument -w -r -e class com.sonharf.game.PremierFinalDeviceTest com.sonharf.game.test/androidx.test.runner.AndroidJUnitRunner | tee final-instrumentation.txt; grep -Eq '^OK \((1[8-9]|[2-9][0-9]|[1-9][0-9]{2,}) tests\)' final-instrumentation.txt; final_status=$?; adb exec-out run-as com.sonharf.game tar -C files -cf - qa-evidence | tar -xf -; python3 scripts/summarize_siege_frames.py qa-evidence/siege-motion-frames.csv; metrics_status=$?; test "$audio_status" = 0 && test "$final_status" = 0 && test "$metrics_status" = 0
+            python3 scripts/verify_audio_settings.py; audio_status=$?; adb shell am instrument -w -r -e class com.sonharf.game.PremierFinalDeviceTest com.sonharf.game.test/androidx.test.runner.AndroidJUnitRunner | tee final-instrumentation.txt; grep -Eq '^OK \((19|[2-9][0-9]|[1-9][0-9]{2,}) tests\)' final-instrumentation.txt; final_status=$?; adb exec-out run-as com.sonharf.game tar -C files -cf - qa-evidence | tar -xf -; python3 scripts/summarize_siege_frames.py qa-evidence/siege-motion-frames.csv; metrics_status=$?; test "$audio_status" = 0 && test "$final_status" = 0 && test "$metrics_status" = 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -306,6 +306,11 @@ internal fun ClubCompetitionTab(onChat:(ConversationRoom)->Unit) {
                 val emblem=clubEmblem?.takeIf { it.clubId==club.clubId }
                 ClubKeepPanel(club.clubId,emblem?.symbol?:"shield",emblem?.tone?:"gold")
             }
+            if (clubSection == 0) item(key="village-"+club.clubId) {
+                val player = backend?.currentUserId()
+                if (!player.isNullOrBlank()) PersonalVillage(player,club.clubId,
+                    club.weeklyPoints.toLong(),clubMissions.map { it.targetPoints.toLong() })
+            }
             if (clubSection == 3) item {
                 val challenge = clubChallenge
                 Card(
