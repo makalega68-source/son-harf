@@ -24,7 +24,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sonharf.game.data.*
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -35,13 +34,19 @@ fun CompetitionHubScreen(onBack: () -> Unit, clubEntry: Boolean = false) {
         return
     }
     if (clubEntry) {
+        var room by remember { mutableStateOf<ConversationRoom?>(null) }
+        val currentRoom=room
+        if(currentRoom!=null) {
+            ConversationScreen(currentRoom,onBack={room=null})
+            return
+        }
         androidx.activity.compose.BackHandler(onBack = onBack)
         Column(Modifier.fillMaxSize().background(SonHarfBg)) {
             MainScreenHeader(title = sh("Kulüp Merkezi", "Club Centre"), subtitle = sh("Üyeler · Sohbet · Haftalık görevler", "Members · Chat · Weekly missions"), onBack = onBack)
             OutlinedButton(onClick = { clubWar = true }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 Text(sh("KULÜP SAVAŞLARI · 5'E 5", "CLUB WARS · 5 VS 5"), color = SonHarfGold)
             }
-            Box(Modifier.weight(1f)) { ClubCompetitionTab() }
+            Box(Modifier.weight(1f)) { ClubCompetitionTab(onChat={room=it}) }
         }
         return
     }
@@ -80,7 +85,7 @@ fun CompetitionHubScreen(onBack: () -> Unit, clubEntry: Boolean = false) {
 }
 
 @Composable
-internal fun ClubCompetitionTab() {
+internal fun ClubCompetitionTab(onChat:(ConversationRoom)->Unit) {
     val backend = remember { if (SupabaseProvider.configured) OnlineGameBackend() else null }
     val scope = rememberCoroutineScope()
     var myClub by remember { mutableStateOf<MyClubDto?>(null) }
@@ -91,7 +96,6 @@ internal fun ClubCompetitionTab() {
     var directory by remember { mutableStateOf<List<ClubDirectoryRowDto>>(emptyList()) }
     var members by remember { mutableStateOf<List<ClubMemberDto>>(emptyList()) }
     var memberProfiles by remember { mutableStateOf<Map<String, ProfileDto?>>(emptyMap()) }
-    var messages by remember { mutableStateOf<List<ClubMessageDto>>(emptyList()) }
     var clubMissions by remember { mutableStateOf<List<ClubWeeklyMissionDto>>(emptyList()) }
     var clubChallenge by remember { mutableStateOf<ClubChallengeDto?>(null) }
     var challengeContributions by remember { mutableStateOf<List<ClubChallengeContributionDto>>(emptyList()) }
@@ -102,7 +106,6 @@ internal fun ClubCompetitionTab() {
     var createOpen by remember { mutableStateOf(false) }
     var leaveConfirm by remember { mutableStateOf(false) }
     var challengePickerOpen by remember { mutableStateOf(false) }
-    var messageInput by remember { mutableStateOf("") }
     var clubSection by remember { mutableIntStateOf(0) }
 
     suspend fun reload() {
@@ -115,7 +118,6 @@ internal fun ClubCompetitionTab() {
                 if (club == null) {
                     members = emptyList()
                     memberProfiles = emptyMap()
-                    messages = emptyList()
                     clubMissions = emptyList()
                     directory = runCatching { b.getClubDirectory(50) }.getOrDefault(emptyList())
                 } else {
@@ -130,7 +132,6 @@ internal fun ClubCompetitionTab() {
                     }
                     val activeMemberIds = nextMembers.mapTo(mutableSetOf()) { it.userId }
                     memberProfiles = nextProfiles.filterKeys { it in activeMemberIds }
-                    messages = runCatching { b.getClubMessages(club.clubId) }.getOrDefault(emptyList())
                     clubMissions = runCatching { b.getClubWeeklyMissions() }.getOrDefault(emptyList())
                     challengeCandidates = runCatching { b.getClubDirectory(100).filter { it.clubId != club.clubId } }.getOrDefault(emptyList())
                     clubChallenge = runCatching { b.getMyClubChallenge() }.getOrNull()
@@ -144,14 +145,6 @@ internal fun ClubCompetitionTab() {
     }
 
     LaunchedEffect(Unit) { reload() }
-    LaunchedEffect(myClub?.clubId) {
-        while (myClub != null) {
-            delay(3500)
-            val club = myClub ?: break
-            val b = backend ?: break
-            messages = runCatching { b.getClubMessages(club.clubId) }.getOrDefault(messages)
-        }
-    }
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -173,6 +166,17 @@ internal fun ClubCompetitionTab() {
         }
 
         val club = myClub
+        item(key="conversations") {
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick={onChat(ConversationRoom())},modifier=Modifier.weight(1f),contentPadding=PaddingValues(8.dp)) {
+                    Text(sh("Dünya sohbeti","World chat"),color=LobbyPalette.Accent)
+                }
+                if(club!=null) Button(onClick={onChat(ConversationRoom(club.clubId,club.name))},
+                    modifier=Modifier.weight(1f),contentPadding=PaddingValues(8.dp)) {
+                    Text(sh("Kulüp sohbeti","Club chat"))
+                }
+            }
+        }
         if (club != null) {
             item {
                 ScrollableTabRow(selectedTabIndex = clubSection, edgePadding = 0.dp, containerColor = Color.Transparent, divider = {}) {
@@ -441,56 +445,6 @@ internal fun ClubCompetitionTab() {
                                 contentPadding=PaddingValues(horizontal=6.dp)) {
                                 Text(sh("Yönet","Manage"),fontSize=11.sp)
                             }
-                        }
-                    }
-                }
-            }
-
-            if (clubSection == 0) item { Text(sh("KULÜP SOHBETİ", "CLUB CHAT"), color = SonHarfGold, fontSize = 13.sp, fontWeight = FontWeight.Black) }
-            if (clubSection == 0) item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = SonHarfSurface),
-                    shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(1.dp, SonHarfBlue.copy(alpha = .16f)),
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        if (messages.isEmpty()) {
-                            Text(sh("İlk mesajı sen gönder.", "Send the first message."), Modifier.fillMaxWidth().padding(vertical = 16.dp), color = SonHarfMuted, textAlign = TextAlign.Center)
-                        } else {
-                            messages.takeLast(18).forEach { msg ->
-                                val sender = members.firstOrNull { it.userId == msg.senderId }?.displayName ?: sh("Üye", "Member")
-                                Column {
-                                    Text(sender, color = SonHarfBlue, fontSize = 8.sp, fontWeight = FontWeight.Black)
-                                    Text(msg.body, color = SonHarfText, fontSize = 12.sp)
-                                }
-                            }
-                        }
-                        HorizontalDivider(color = SonHarfMuted.copy(alpha = .12f))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(
-                                value = messageInput,
-                                onValueChange = { messageInput = it.take(300) },
-                                modifier = Modifier.weight(1f),
-                                singleLine = true,
-                                placeholder = { Text(sh("Kulübe yaz…", "Message club…")) },
-                            )
-                            IconButton(
-                                onClick = {
-                                    val outgoing = messageInput.trim()
-                                    if (outgoing.isEmpty()) return@IconButton
-                                    scope.launch {
-                                        busy = true
-                                        runCatching { backend?.sendClubMessage(club.clubId, outgoing) }
-                                            .onSuccess {
-                                                messageInput = ""
-                                                messages = runCatching { backend?.getClubMessages(club.clubId).orEmpty() }.getOrDefault(messages)
-                                            }
-                                            .onFailure { notice = friendlyCompetitionError(it.message.orEmpty()) }
-                                        busy = false
-                                    }
-                                },
-                                enabled = !busy && messageInput.isNotBlank(),
-                            ) { Icon(Icons.Rounded.Send, sh("Gönder", "Send"), tint = SonHarfBlue) }
                         }
                     }
                 }

@@ -35,6 +35,8 @@ import androidx.compose.foundation.layout.size
 import java.time.Instant
 
 /** Debug-only host used by CI to render the real production Compose shell for screenshots. */
+object ConversationFixture { @Volatile var extra=0 }
+
 object CipherKeyLayout {
     @Volatile var rendered = -1
     @Volatile var callback = -1
@@ -169,6 +171,16 @@ private fun WalnutIvoryScreenshotFixture() {
   "workshop-ai-repeat" -> WorkshopAiScreen(onBack = {}, rackFactory = { _, _ -> "masakil" })
   "learning" -> Box(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding()) { LearningJournalScreen("qa-learning",onBack={}) }
   "special-day" -> Box(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding()) { DailyWordEventScreen(DailyWordEvent.MIX,"qa-learning",special=SpecialDayWindow(specialDayCatalog.first(),java.time.LocalDate.parse("2027-01-01")),onExit={}) }
+  "conversation-world","conversation-club" -> Box(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding()) {
+      val world=stage=="conversation-world"
+      val room=if(world) ConversationRoom() else ConversationRoom("test-club","Boğaz Muhafızları")
+      ConversationPage(room,"me",{},fetch={
+          (40+ConversationFixture.extra downTo 1).map { i ->
+              ConversationLine("line-$i",if(i%3==0)"me" else "guest","Deniz",
+                  (if(world)"Dünya" else "Kulüp")+" mesajı $i",Instant.ofEpochSecond(1798400000L+i*60).toString())
+          }
+      },send={_,_->error("fixture")},moderate={_,_->error("fixture")})
+  }
   "daily-cipher" -> Box(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding()) {
       var guess by remember { mutableStateOf("") }
       var notice by remember { mutableStateOf("") }

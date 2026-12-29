@@ -1,6 +1,7 @@
 package com.sonharf.game.data
 
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -211,10 +212,13 @@ suspend fun OnlineGameBackend.manageClubMember(userId: String, action: String) {
 
 suspend fun OnlineGameBackend.getClubMessages(clubId: String): List<ClubMessageDto> =
     SupabaseProvider.client.from("club_messages")
-        .select { filter { eq("club_id", clubId); gte("created_at", java.time.Instant.now().minusSeconds(15L * 86400).toString()) } }
-        .decodeList<ClubMessageDto>()
-        .sortedBy { it.createdAt }
-        .takeLast(100)
+        .select {
+            filter { eq("club_id", clubId) }
+            order("created_at", Order.DESCENDING)
+            order("id", Order.DESCENDING)
+            limit(100L)
+        }
+        .decodeList<ClubMessageDto>().asReversed()
 
 suspend fun OnlineGameBackend.sendClubMessage(clubId: String, text: String) {
     val me = currentUserId() ?: error("not_authenticated")
@@ -298,3 +302,30 @@ suspend fun OnlineGameBackend.getWeeklyTournamentHistory(limit: Int = 12): List<
 
 suspend fun OnlineGameBackend.claimPreviousWeeklyTournamentReward(): TournamentRewardClaimDto =
     SupabaseProvider.client.postgrest.rpc("claim_previous_weekly_tournament_reward_v1").decodeAs()
+
+@Serializable
+internal data class ConversationLine(
+    val id:String,
+    @SerialName("sender_id") val senderId:String,
+    @SerialName("display_name") val displayName:String,
+    val body:String,
+    @SerialName("created_at") val createdAt:String,
+)
+
+internal suspend fun OnlineGameBackend.worldFeed():List<ConversationLine> =
+    SupabaseProvider.client.postgrest.rpc("tahti_world_feed_v1").decodeList<ConversationLine>()
+
+internal suspend fun OnlineGameBackend.sendWorld(body:String, request:String) {
+    SupabaseProvider.client.postgrest.rpc("tahti_world_send_v1",buildJsonObject {
+        put("p_body",body)
+        put("p_request_id",request)
+    })
+}
+
+internal suspend fun OnlineGameBackend.reportWorld(line:ConversationLine) {
+    require(line.senderId!=currentUserId())
+    SupabaseProvider.client.postgrest.rpc("report_player",buildJsonObject {
+        put("p_reported_id",line.senderId)
+        put("p_reason","world_chat_spam_or_abuse:"+line.id)
+    })
+}

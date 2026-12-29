@@ -463,6 +463,42 @@ class PremierFinalDeviceTest {
         }
     }
 
+    @Test fun conversationsKeepReadingPositionWhenNewMessagesArrive()=compactDisplay {
+        for(world in listOf(false,true)) {
+            ConversationFixture.extra=0
+            val label=if(world)"Dünya" else "Kulüp"
+            val stage=if(world)"conversation-world" else "conversation-club"
+            val activity=launchStage(if(world)"petrol" else "black",stage,"game_stage")
+            try {
+                fun fresh(value:String) {
+                    val deadline=SystemClock.elapsedRealtime()+12500L
+                    do {
+                        if(android.os.Build.VERSION.SDK_INT>=33) automation.clearCache()
+                        if(findNode(value)?.isVisibleToUser==true)return
+                        SystemClock.sleep(170L)
+                    } while(SystemClock.elapsedRealtime()<deadline)
+                    throw AssertionError("Missing $value in $stage")
+                }
+                fresh("$label mesajı 40")
+                capture("$stage-start","Game-chat")
+                shell("input swipe 360 360 360 920 640")
+                fresh("En yeniye git")
+                SystemClock.sleep(1000)
+                fun visible():Map<String,Int> = nodes().filter { it.isVisibleToUser && it.text?.toString()?.startsWith("$label mesajı ")==true }
+                    .associate { it.text.toString() to Rect().also(it::getBoundsInScreen).centerY() }
+                val anchor=visible().entries.minByOrNull { kotlin.math.abs(it.value-640) } ?: error("No visible message")
+                ConversationFixture.extra=1
+                fresh("1 yeni mesaj")
+                val after=visible()[anchor.key] ?: error("Lost reading position: $anchor")
+                assertTrue("Reading position shifted: $anchor -> $after",kotlin.math.abs(after-anchor.value)<=4)
+                capture("$stage-unread","Game-chat")
+                touch("1 yeni mesaj")
+                fresh("$label mesajı 41")
+                capture("$stage-latest","Game-chat")
+            } finally { close(activity);ConversationFixture.extra=0 }
+        }
+    }
+
     @Test fun compactCipherKeepsFullKeyboardAndSubmitVisible()=compactDisplay {
         CipherKeyLayout.bounds.clear()
         val activity=launchStage("neon","daily-cipher","game_stage")
