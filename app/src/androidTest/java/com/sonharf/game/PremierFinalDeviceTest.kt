@@ -494,6 +494,18 @@ class PremierFinalDeviceTest {
                 capture("$stage-unread","Game-chat")
                 touch("1 yeni mesaj")
                 fresh("$label mesajı 41")
+                val until=SystemClock.elapsedRealtime()+5000L
+                var reached=false
+                do {
+                    SystemClock.sleep(150)
+                    if(android.os.Build.VERSION.SDK_INT>=33) automation.clearCache()
+                    val position=visible()["$label mesajı 41"]
+                    reached=position!=null && position in 300..1120 &&
+                        findNode("1 yeni mesaj")==null && findNode("En yeniye git")==null
+                } while(!reached && SystemClock.elapsedRealtime()<until)
+                assertTrue("Failed to reach newest message: ${visible()}",reached)
+                instrumentation.waitForIdleSync()
+                SystemClock.sleep(850)
                 capture("$stage-latest","Game-chat")
             } finally { close(activity);ConversationFixture.extra=0 }
         }
