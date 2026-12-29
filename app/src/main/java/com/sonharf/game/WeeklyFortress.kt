@@ -111,7 +111,7 @@ internal fun keepLevel(wins: Long) = fortressProgress(wins, listOf(1L,5L,15L,30L
                 val next = progress.next
                 Text(when {
                     awarded -> sh("Haftalık altın sancak kazanıldı","Weekly gold banner earned")
-                    next != null -> sh("Haftalık sancak aşaması için ${next-points} kulüp puanı","Earn ${next-points} more points for the next banner tier")
+                    next != null -> sh("Haftalık sancak · ${progress.cleared}/${progress.total} görev · Sonraki hedefe ${next-points} puan","Weekly banner · ${progress.cleared}/${progress.total} quests · ${next-points} points to next target")
                     else -> sh("Haftalık görevler bekleniyor","Waiting for weekly missions")
                 },color=SonHarfMuted,fontSize=13.sp)
                 TextButton(onClick={ expanded = !expanded }) {

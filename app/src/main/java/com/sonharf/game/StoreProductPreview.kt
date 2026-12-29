@@ -46,7 +46,7 @@ internal fun StoreProductPreview(
 ) {
     val shape = RoundedCornerShape(if (expanded) 20.dp else 16.dp)
     // Keep scrolling catalog cards static. Animate once when the detail dialog opens.
-    val stage = if (expanded) {
+    val stage = if (expanded && !arenaLightEffects()) {
         val turn = remember(item.id) { Animatable(0f) }
         LaunchedEffect(item.id) { turn.animateTo(1f, tween(1050)) }
         Modifier.graphicsLayer {

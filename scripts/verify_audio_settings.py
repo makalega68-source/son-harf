@@ -29,19 +29,20 @@ def switches():
             args = ["--compressed"] if attempt % 2 == 0 else []
             adb("shell", "uiautomator", "dump", *args, path)
             root = ET.fromstring(adb("exec-out", "cat", path))
-            diagnostic = [(n.get("package"), n.get("class"), n.get("content-desc"), n.get("checked"))
-                          for n in root.iter("node") if n.get("checkable") == "true"] or root[0].get("package") if len(root) else "Empty root"
-            # Compose can expose the role as a virtual child of a labelled row.
-            # Accept only a unique checkable control inside that exact row.
+            nodes = list(root.iter("node"))
+            diagnostic = [(n.get("class"), n.get("text"), n.get("content-desc"), n.get("checked"))
+                          for n in nodes if n.get("package") == APP]
+            # Compose may put the spoken label, text and switch role on
+            # separate nodes. Match only within a single, unambiguous row.
             found = {}
-            for row in root.iter("node"):
-                label = row.get("content-desc")
-                if label not in LABELS:
-                    continue
-                controls = [node for node in row.iter("node") if node.get("checkable") == "true"]
-                if len(controls) == 1 and controls[0].get("checked") in ("true", "false"):
-                    found[label] = controls[0]
-            if set(found) == set(LABELS):
+            for row in nodes:
+                children = list(row.iter("node"))
+                labels = {v for child in children for v in (child.get("content-desc"), child.get("text"))
+                          if v in LABELS}
+                controls = [child for child in children if child.get("checkable") == "true"]
+                if len(labels) == len(controls) == 1 and controls[0].get("checked") in ("true", "false"):
+                    found[labels.pop()] = controls[0]
+            if set(found) == set(LABELS) and len(set(found.values())) == len(LABELS):
                 return found
         except (ET.ParseError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
             diagnostic = str(error)

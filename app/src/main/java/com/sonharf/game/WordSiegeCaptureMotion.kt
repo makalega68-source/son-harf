@@ -106,6 +106,7 @@ internal fun WordSiegeCaptureFlightOverlay(effect: WordSiegeCaptureEffect,
 
 @Composable internal fun SiegeCaptureCanvas(flight: SiegeFlightRequest, origin: Offset) {
     val groups = remember(flight.key) { siegeCaptureGroups(flight.indices) }
+    val light = arenaLightEffects()
     val labels = remember(groups) { groups.map { "+${it.size * WORD_SIEGE_CAPTURE_POINTS_PER_CUBE}" } }
     val rim = with(LocalDensity.current) { remember(density) { androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()) } }
     val time = remember(flight.key) { Animatable(0f) }
@@ -127,7 +128,7 @@ internal fun WordSiegeCaptureFlightOverlay(effect: WordSiegeCaptureEffect,
                 if (local <= 0f || local >= 1f) return@forEachIndexed
                 val eased = FastOutSlowInEasing.transform(local)
                 val start = flight.sources.getValue(cells[cells.size / 2]) - origin
-                if (ordinal == 0 && local < .85f) {
+                if (!light && ordinal == 0 && local < .85f) {
                     val u = local / .85f
                     val opacity = minOf(1f, u*10f, (1f-u)*6f)
                     val unit = 1.dp.toPx()

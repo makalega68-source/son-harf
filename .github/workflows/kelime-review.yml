@@ -14,6 +14,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Check store and tile integration points
+        run: |
+          git grep -nE "(fun SiegeSolidTile|fun .*isRuntimeReadyStyle|class EquippedCosmeticsDto|class ShopItemDto|object SonHarfCosmetics|fun SeasonCenterContent|fun arenaLightEffects|fun .*goldUnit)" -- app/src/main/java | cut -c1-170
       - name: Inventory game resources
         run: |
           git ls-files | grep -Ei '(dictionary|license|licence|sozluk|tdk|seasonpass|clubwar|mascotface|village|coronation|fortress|crown|conquest|monetization|\.wav$|\.ogg$)' | head -200
