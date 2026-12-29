@@ -4,6 +4,11 @@ on:
     branches: [codex/kelime-tahti-stabilization, codex/kelime-tahti-village-20261229]
     paths:
       - 'scripts/verify_theme_matrix.py'
+      - 'app/src/main/java/com/sonharf/game/PersonalVillage.kt'
+      - 'app/src/main/java/com/sonharf/game/StoreProductPreview.kt'
+      - 'app/src/main/java/com/sonharf/game/EconomyShopScreen.kt'
+      - 'app/src/main/java/com/sonharf/game/SeasonBenefits.kt'
+      - 'app/src/main/java/com/sonharf/game/WordSiegePanMatch.kt'
       - 'app/src/main/java/com/sonharf/game/ConversationScreen.kt'
       - 'app/src/main/java/com/sonharf/game/CompetitionHubScreen.kt'
       - '.github/workflows/extended-theme-matrix.yml'
