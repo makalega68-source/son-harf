@@ -54,9 +54,9 @@ jobs:
              ADD COLUMN IF NOT EXISTS banned_until timestamptz, ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
           ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS chat_suspended_until timestamptz;
           CREATE TABLE IF NOT EXISTS public.user_blocks(blocker_id uuid,blocked_id uuid,primary key(blocker_id,blocked_id));
-          CREATE OR REPLACE FUNCTION public.sonharf_config_enabled(text,boolean) RETURNS boolean LANGUAGE sql AS $ SELECT $2 $;
+          CREATE OR REPLACE FUNCTION public.sonharf_config_enabled(text,boolean) RETURNS boolean LANGUAGE sql AS $fixture$ SELECT $2 $fixture$;
           CREATE SCHEMA cron;
-          CREATE FUNCTION cron.schedule(text,text,text) RETURNS bigint LANGUAGE sql AS $ SELECT 1::bigint $;
+          CREATE FUNCTION cron.schedule(text,text,text) RETURNS bigint LANGUAGE sql AS $fixture$ SELECT 1::bigint $fixture$;
           """)
           parts.append(Path('supabase/migrations/20261229062806_tahti_world_conversation_v1.sql').read_text())
           parts.append(f"insert into public.user_blocks(blocker_id,blocked_id) values ('{UUID(int=10011)}','{UUID(int=10001)}');")

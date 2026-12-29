@@ -179,6 +179,14 @@ def main():
         for i in range(3):
             client=Client();clients.append(client)
             client.rpc("complete_profile_identity_v2",p_display_name="ArenaQA"+uuid.uuid4().hex[:10],p_gender="erkek")
+        for client in clients:
+            try:
+                client.rpc("tahti_world_feed_v1")
+            except RpcError as exc:
+                assert exc.detail=="world_membership_required", "Unexpected world feed response"
+            else:
+                raise AssertionError("Temporary guest could access world conversation")
+        print("PASS: 3 guest accounts denied world feed",flush=True)
         run(*clients);success=True
     finally:
         for client in clients:
