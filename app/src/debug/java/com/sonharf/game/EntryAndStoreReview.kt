@@ -56,6 +56,9 @@ internal fun EntryAndStoreReview(stage: String) {
                     Box(Modifier.size(130.dp), contentAlignment = Alignment.Center) { AdminFrameArt(88.dp) }
                 }
             }
+            stage == "village" -> Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())) {
+                WeeklyFortress("fixture","fixture",100,listOf(50L,100L))
+            }
             stage == "audio-settings" -> Column(
                 Modifier.fillMaxSize().background(Hf.Ground).statusBarsPadding().navigationBarsPadding().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),

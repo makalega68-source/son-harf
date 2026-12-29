@@ -1,5 +1,8 @@
 package com.sonharf.game
 
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
@@ -500,7 +503,9 @@ private fun MainToggleSetting(
     enabled: Boolean = true,
     onChange: (Boolean) -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp)
+        .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+        .semantics { contentDescription = title }, verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = LobbyPalette.Ink, modifier = Modifier.size(30.dp))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -509,8 +514,7 @@ private fun MainToggleSetting(
         }
         Switch(
             checked = checked,
-            onCheckedChange = onChange,
-            modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = title },
+            onCheckedChange = null,
             enabled = enabled,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,

@@ -288,6 +288,12 @@ internal fun ClubCompetitionTab() {
                 }
             }
 
+            if (clubSection == 0) item(key = "village-${club.clubId}") {
+                val player = backend?.currentUserId()
+                if (!player.isNullOrBlank()) WeeklyFortress(player, club.clubId.toString(),
+                    club.weeklyPoints.toLong(), clubMissions.map { it.targetPoints.toLong() })
+            }
+
             if (clubSection == 3) item {
                 val challenge = clubChallenge
                 Card(
