@@ -166,6 +166,14 @@ def verify():
     assert region["owner"]==club_b and region["symbol"]=="bolt"
     throne=b.rpc("tahti_club_throne_v1")
     assert any(r["club_id"]==club_b and r["wins"]==1 for r in throne["standings"])
+    for i,member in enumerate(actors[:10]):
+        assert member.rpc("tahti_club_keep_v1")=={"club_id":club_a if i<5 else club_b,"wins":int(i>=5)}
+    try:
+        outsider.rpc("tahti_club_keep_v1")
+        raise AssertionError("Non-member accessed a keep")
+    except RpcError as exc:
+        assert "club_membership_required" in exc.message,exc
+    print("PASS: both clubs see only their own awarded keep wins, non-member excluded")
     print("PASS: 10 independent authenticated REST sessions, 5+5 roster, ten parallel unique moves, exact score/retry, outsider privacy, surrender, region/crest and club throne")
     return {"passed":True,"distinct_sessions":10,"accepted_moves":len(accepted),"seconds":120,"namespace":"isolated CI PostgREST (not physical devices or hosted production)"}
 

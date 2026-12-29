@@ -235,6 +235,7 @@ private fun WalnutIvoryScreenshotFixture() {
   "club-prestige" -> Column(Modifier.fillMaxSize().background(SonHarfTheme.Background).statusBarsPadding().navigationBarsPadding().padding(12.dp)) {
       ClubProfilePrestigeCard(MyClubDto("club-fixture","Kuzey Kalesi","KK",memberCount=10),ClubEmblem("club-fixture","castle","forest"),ClubThroneState("w","w","end","now","club-fixture",ClubThroneOwner("club-fixture","Kuzey Kalesi"),"crowned")){}
   }
+  "club-keep" -> Column(Modifier.fillMaxSize().background(SonHarfTheme.Background).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(12.dp)) { ClubKeepCard(1,"castle","forest") }
   "club-season" -> Column(Modifier.fillMaxSize().background(SonHarfTheme.Background).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(12.dp)) {
       val standings=listOf(
           ClubThroneStanding("club-fixture","Kuzey Kalesi","KK",8,5,1,"castle","forest"),

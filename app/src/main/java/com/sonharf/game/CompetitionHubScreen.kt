@@ -302,6 +302,10 @@ internal fun ClubCompetitionTab(onChat:(ConversationRoom)->Unit) {
                 }
             }
 
+            if (clubSection == 0) item(key="club-keep-"+club.clubId) {
+                val emblem=clubEmblem?.takeIf { it.clubId==club.clubId }
+                ClubKeepPanel(club.clubId,emblem?.symbol?:"shield",emblem?.tone?:"gold")
+            }
             if (clubSection == 3) item {
                 val challenge = clubChallenge
                 Card(

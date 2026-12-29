@@ -266,6 +266,27 @@ class PremierFinalDeviceTest {
         emit(MotionEvent.ACTION_UP,1,last)
     }
 
+    @Test fun castlePreviewPreservesEarnedLevel()=compactDisplay {
+        val activity=launchStage("black","club-keep","game_stage")
+        try {
+            await("Seviye 2/5")
+            await("Taş Surlar")
+            SystemClock.sleep(1350)
+            capture("2","Game-keep")
+            listOf("Gözcü Kulesi","İkiz Kuleler","Sancak Hisarı","Taç Kalesi").forEachIndexed { i,name ->
+                val goal=listOf(0,3,6,10)[i]
+                val state=if(i==0)"açık" else "kilitli"
+                if(android.os.Build.VERSION.SDK_INT>=33) automation.clearCache()
+                touch("$name, $goal galibiyet, $state")
+                SystemClock.sleep(1350)
+                if(android.os.Build.VERSION.SDK_INT>=33) automation.clearCache()
+                await("Ön izleme · "+name)
+                await("Seviye 2/5")
+                capture(listOf("1","3","4","5")[i],"Game-keep")
+            }
+        } finally { close(activity) }
+    }
+
     @Test fun criticalRailsLeaveTheTargetAndWordVisible() {
         for(theme in listOf("classic","black","petrol")) {
             val activity=launchStage(theme,"critical-review","game_stage")

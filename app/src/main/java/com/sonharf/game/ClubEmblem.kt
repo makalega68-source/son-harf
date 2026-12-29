@@ -49,7 +49,7 @@ private fun emblemToneName(tone: String) = when(tone) {
     "slate" -> sh("Çelik","Slate")
     else -> sh("Altın","Gold")
 }
-private fun emblemColors(tone: String): Pair<Color,Color> = when(tone) {
+internal fun emblemColors(tone: String): Pair<Color,Color> = when(tone) {
     "forest" -> Color(0xFF397A5A) to Color(0xFF143D32)
     "ocean" -> Color(0xFF3185AD) to Color(0xFF183B67)
     "ember" -> Color(0xFFB65445) to Color(0xFF54252D)

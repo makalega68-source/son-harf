@@ -80,6 +80,7 @@ import kotlinx.serialization.json.put
     val wins: Int = 0, val regions: Int = 0, val outcome: String,
     val symbol: String = "shield", val tone: String = "gold",
 )
+@Serializable internal data class ClubKeepStatus(@SerialName("club_id") val clubId:String, val wins:Int)
 @Serializable internal data class ClubSeasonState(
     @SerialName("season_start") val seasonStart: String,
     val week: Int, @SerialName("resets_at") val resetsAt: String,
@@ -115,6 +116,7 @@ internal object CompetitionCircuit {
         "tahti_arena_rematch_v1", buildJsonObject { put("p_room_id", id) },
     ).decodeCircuitRpc()
     suspend fun clubThrone(): ClubThroneState = SupabaseProvider.client.postgrest.rpc("tahti_club_throne_v1").decodeCircuitRpc()
+    suspend fun clubKeep(): ClubKeepStatus = SupabaseProvider.client.postgrest.rpc("tahti_club_keep_v1").decodeCircuitRpc()
     suspend fun clubSeason(): ClubSeasonState = SupabaseProvider.client.postgrest.rpc("tahti_club_season_v1").decodeCircuitRpc()
     suspend fun warMap(): CircuitWarMap = SupabaseProvider.client.postgrest.rpc("tahti_club_war_map_v1").decodeCircuitRpc()
 }
