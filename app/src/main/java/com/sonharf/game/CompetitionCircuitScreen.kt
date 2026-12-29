@@ -111,6 +111,12 @@ private fun circuitError(error: Throwable): String {
 }
 
 @Composable internal fun CompetitionCircuitScreen(onBack: () -> Unit, initialMode: String = "clubs", initialCode: String = "") {
+    var practice by remember { mutableStateOf<CircuitMode?>(null) }
+    val selectedPractice=practice
+    if(selectedPractice!=null) {
+        PracticeWarScreen(selectedPractice) { practice=null }
+        return
+    }
     var aiPractice by remember { mutableStateOf(false) }
     if (aiPractice) {
         WorkshopAiScreen(onBack = { aiPractice = false })
@@ -248,6 +254,11 @@ private fun circuitError(error: Throwable): String {
             Box(Modifier.weight(1f)){ClubCompetitionTab(onChat={chat=it})}
         } else if(current==null) {
             LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                if(BuildConfig.BUILD_TYPE=="releaseCheck" || BuildConfig.DEBUG) item {
+                    Button(onClick={practice=mode},enabled=!busy,modifier=Modifier.fillMaxWidth()) {
+                        Text("AI İLE TEST ET · 5 MOD")
+                    }
+                }
                 item { CircuitStudio(emotion="Excited",modifier=Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(24.dp))) }
                 if (initialCode.isNotBlank() && code.length == 8) item {
                     Button(onClick={ request { CompetitionCircuit.join(code) } }, enabled=!busy,modifier=Modifier.fillMaxWidth()) {
@@ -554,6 +565,7 @@ internal fun circuitUpper(value:String,language:String)=value.uppercase(if(langu
         }}
         if(room.streak>1)item{Text(sh("${room.streak} GALİBİYETLİK SERİ","${room.streak}-WIN STREAK"),color=CircuitPlayer,fontWeight=FontWeight.Black,modifier=Modifier.fillMaxWidth(),textAlign=TextAlign.Center)}
         if(room.format=="clubs")item{Text(when(room.rewardReason){
+            "practice"->"AI testi · Kupa ve kale ilerlemesi kaydedilmez."
             "awarded"->if(won)sh("Kulübüne +3 kupa!","+3 trophies for your club!")else sh("Kulübüne +1 kupa.","+1 trophy for your club.")
             "weekly_limit"->sh("Bu rakiple haftalık savaş ödülü daha önce alındı.","The weekly war reward for this rival has already been earned.")
             else->sh("Kupa için iki takımda da 5 ayrı oyuncu en az bir geçerli kelime üretmeli.","All five players on each team must submit a valid word to qualify for trophies.")
