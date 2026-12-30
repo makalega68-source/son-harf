@@ -652,32 +652,29 @@ class PremierFinalDeviceTest {
             SystemClock.sleep(1400)
             capture("rack","Game-fort")
             assertFalse(nodes().any { matches(it,"Harf Q") || matches(it,"GÖNDER") })
-            touch("Raftaki K");await("Çıkar K")
-            touch("Raftaki A");await("Çıkar A")
-            touch("Raftaki L");await("Çıkar L")
-            touch("Çıkar A")
-            await("Raftaki A")
-            val removedBy=SystemClock.elapsedRealtime()+5000
-            while(findNode("Çıkar A")!=null && SystemClock.elapsedRealtime()<removedBy) SystemClock.sleep(80)
-            assertNull(findNode("Çıkar A"))
-            assertNotNull(findNode("Çıkar L"))
-            touch("Raftaki A");await("Çıkar A")
-            touch("Temizle")
-            await("Raftaki K")
-            val clearBy=SystemClock.elapsedRealtime()+5000
-            while(findNode("Çıkar K")!=null && SystemClock.elapsedRealtime()<clearBy) SystemClock.sleep(80)
-            assertNull(findNode("Çıkar K"))
-            assertNull(findNode("Çıkar L"))
-            assertNull(findNode("Çıkar A"))
-            SystemClock.sleep(450)
-            touch("Raftaki K");await("Çıkar K")
-            touch("Raftaki A");await("Çıkar A")
-            touch("Raftaki L");await("Çıkar L")
-            touch("Raftaki E");await("Çıkar E")
+            fun step(label:String, expected:String) {
+                touch(label)
+                await(if(expected.isEmpty()) "Kelime boş" else "Kelime $expected")
+                SystemClock.sleep(180)
+            }
+            step("Raftaki K","K")
+            step("Raftaki A","KA")
+            step("Raftaki L","KAL")
+            step("Çıkar A","KL")
+            step("Raftaki A","KLA")
+            step("Temizle","")
+            step("Raftaki K","K")
+            step("Raftaki A","KA")
+            step("Raftaki L","KAL")
+            step("Raftaki E","KALE")
             capture("word","Game-fort")
             touch("Saldır")
             await("36 / 100")
+            await("Kelime boş")
             capture("hit","Game-fort")
+        } catch (failure:Throwable) {
+            capture("failure","Game-fort")
+            throw failure
         } finally {close(activity)}
     }
 

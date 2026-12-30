@@ -826,15 +826,17 @@ internal fun siegeRackSlots(letters:String, word:String, language:String):List<I
     Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(CircuitSurface,CircuitBackground)))
         .padding(horizontal=12.dp,vertical=5.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
         if(notice.isNotBlank()) Text(notice,color=CircuitText,fontSize=12.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(CircuitInk.copy(.86f)).padding(4.dp),
+        val description=if(word.isBlank())sh("Kelime boş","Word empty") else sh("Kelime ","Word ")+word
+        Row(Modifier.fillMaxWidth().semantics { contentDescription=description }
+            .clip(RoundedCornerShape(14.dp)).background(CircuitInk.copy(.86f)).padding(4.dp),
             horizontalArrangement=Arrangement.spacedBy(3.dp)) {
             repeat(maxOf(letters.length,word.length,1)) { i ->
                 val ch=word.getOrNull(i)
-                Box(Modifier.weight(1f).height(39.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(.09f))
+                val remove=if(ch==null) "" else sh("Çıkar ","Remove ")+ch
+                Box(Modifier.weight(1f).height(39.dp).semantics { if(ch!=null) contentDescription=remove }.clip(RoundedCornerShape(8.dp)).background(Color.White.copy(.09f))
                     .clickable(enabled=enabled&&ch!=null) { if(i in slots.indices) change(slots.filterIndexed { j,_->j!=i }) },
                     contentAlignment=Alignment.Center) {
-                    if(ch!=null) Text(ch.toString(),color=CircuitGold,fontSize=23.sp,fontWeight=FontWeight.Black,
-                        modifier=Modifier.semantics{contentDescription=sh("Çıkar ","Remove ")+ch})
+                    if(ch!=null) Text(ch.toString(),color=CircuitGold,fontSize=23.sp,fontWeight=FontWeight.Black)
                 }
             }
         }
@@ -842,9 +844,10 @@ internal fun siegeRackSlots(letters:String, word:String, language:String):List<I
             letters.forEachIndexed { i,ch ->
                 val used=i in slots
                 val label=circuitUpper(ch.toString(),language)
-                Box(Modifier.weight(1f).heightIn(max=56.dp).aspectRatio(1f).clickable(enabled=enabled&&!used) {
+                val rackDescription=sh("Raftaki ","Rack ")+label
+                Box(Modifier.weight(1f).heightIn(max=56.dp).aspectRatio(1f).semantics { contentDescription=rackDescription }.clickable(enabled=enabled&&!used) {
                     if(i !in selected) change(selected+i)
-                }.semantics { contentDescription=sh("Raftaki ","Rack ")+label }) {
+                }) {
                     DuelDie(label,if(used)Color(0xFF385567)else Color(0xFFFFF0C6),
                         if(used)Color(0xFF8CA6B3)else CircuitInk,Modifier.fillMaxSize(),gold=!used,large=false)
                 }
