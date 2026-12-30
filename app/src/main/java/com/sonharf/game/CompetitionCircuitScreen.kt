@@ -420,6 +420,11 @@ internal fun circuitUpper(value:String,language:String)=value.uppercase(if(langu
         return
     }
     val siege=room.phase=="castles"
+    val fort=room.castles.firstOrNull { it.slot==target }
+    val defending=fort?.owner==room.mySide
+    LaunchedEffect(siege,target,defending) {
+        if(siege && defense!=defending) onDefense(defending)
+    }
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(CircuitBackground,CircuitRaised,CircuitBackground)))) {
         Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
             Text(when(room.phase){"mind"->sh("AKIL SAVAŞI","BATTLE OF WITS");"castles"->sh("ÜÇ KALE","THREE CASTLES");"final"->sh("SON 10 SANİYE","FINAL 10 SECONDS");else->sh("ÖLÜM KALIM","SUDDEN DEATH")},color=CircuitHeading,fontSize=15.sp,fontWeight=FontWeight.Black)
@@ -441,7 +446,7 @@ internal fun circuitUpper(value:String,language:String)=value.uppercase(if(langu
             }
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val stageSize=if(siege) (maxHeight-128.dp).coerceIn(119.dp,246.dp) else (maxHeight-139.dp).coerceIn(95.dp,228.dp)
+            val stageSize=if(siege) (maxHeight-(if(room.format=="throne") 111.dp else 90.dp)).coerceIn(101.dp,218.dp) else (maxHeight-139.dp).coerceIn(95.dp,228.dp)
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=10.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
             Box(Modifier.fillMaxWidth().height(stageSize).clip(RoundedCornerShape(18.dp)).border(1.dp,CircuitGold.copy(alpha=.6f),RoundedCornerShape(18.dp))) {
                 CircuitStudio(asset=when(room.phase){"castles"->"castles";else->"obi"},
@@ -473,16 +478,13 @@ internal fun circuitUpper(value:String,language:String)=value.uppercase(if(langu
                         Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(CircuitSurface)
                             .border(if(target==castle.slot)2.dp else 1.dp,if(target==castle.slot)CircuitGold else tint.copy(.4f),RoundedCornerShape(12.dp))
                             .clickable(enabled=enabled){onTarget(castle.slot);onDefense(castle.owner==room.mySide)}.padding(5.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                            Text(sh("KALE ","CASTLE ")+ (castle.slot+1),color=tint,fontWeight=FontWeight.Black,fontSize=11.sp)
+                            Text(sh("KALE ","CASTLE ")+ (castle.slot+1) + if (target==castle.slot && word.length>=3)
+                                (if(defending) "  +${CircuitRules.defenseRepair(word.length)}" else "  −${CircuitRules.attackDamage(word.length)}") else "",color=tint,fontWeight=FontWeight.Black,fontSize=11.sp)
                             LinearProgressIndicator(progress={castle.health/100f},modifier=Modifier.fillMaxWidth().padding(top=6.dp,bottom=3.dp).height(4.dp),color=tint,trackColor=Color(0xFF284552))
                             Text("${castle.health} / 100",color=CircuitText,fontSize=11.sp,fontWeight=FontWeight.Bold)
+
                         }
                     }
-                }
-                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected=!defense,onClick={onDefense(false)},enabled=enabled,label={Text(sh("SALDIR","ATTACK"))},leadingIcon={Icon(Icons.Rounded.Bolt,null,modifier=Modifier.size(16.dp))})
-                    FilterChip(selected=defense,onClick={onDefense(true)},enabled=enabled,label={Text(sh("SAVUN","DEFEND"))},leadingIcon={Icon(Icons.Rounded.Shield,null,modifier=Modifier.size(16.dp))})
-                    Text(if(word.length<3)"—"else if(defense)"+${CircuitRules.defenseRepair(word.length)}"else "−${CircuitRules.attackDamage(word.length)}",color=CircuitHeading,fontSize=17.sp,modifier=Modifier.align(Alignment.CenterVertically))
                 }
             }
             if (!siege) {
@@ -504,7 +506,10 @@ internal fun circuitUpper(value:String,language:String)=value.uppercase(if(langu
         }
         }
         if(siege) key(room.id,room.phaseNo,room.letters) {
-            SiegeTileDeck(room.letters,room.language,word,enabled,validRack,notice,defense,onWord,onSubmit)
+            SiegeTileDeck(room.letters,room.language,word,enabled,
+                validRack && fort!=null && defending==defense && (!defending || fort.health<100),
+                if(notice.isNotBlank()) notice else if(defending && fort?.health==100) sh("Kale sağlam. Başka bir kale seç.","Full health. Choose another castle.") else "",
+                defending,onWord,onSubmit)
         } else EmbeddedWordKeyboard(word,room.language,enabled,submitEnabled=enabled&&word.length>=3&&validRack,maxLength=if(rack)7 else 24,onValueChange=onWord,onSubmit=onSubmit,modifier=Modifier.padding(top=6.dp))
     }
 }
@@ -812,6 +817,7 @@ internal fun siegeRackSlots(letters:String, word:String, language:String):List<I
     var selected by remember { mutableStateOf(emptyList<Int>()) }
     fun spelling(slots:List<Int>)=slots.joinToString("") { circuitUpper(letters.getOrNull(it)?.toString().orEmpty(),language) }
     val slots=if(spelling(selected)==word) selected else siegeRackSlots(letters,word,language)
+    SideEffect { if(selected!=slots) selected=slots }
     fun change(next:List<Int>) {
         selected=next
         onWord(spelling(next))
@@ -837,7 +843,7 @@ internal fun siegeRackSlots(letters:String, word:String, language:String):List<I
                 val used=i in slots
                 val label=circuitUpper(ch.toString(),language)
                 Box(Modifier.weight(1f).heightIn(max=56.dp).aspectRatio(1f).clickable(enabled=enabled&&!used) {
-                    if(i !in selected || spelling(selected)!=word) change(slots+i)
+                    if(i !in selected) change(selected+i)
                 }.semantics { contentDescription=sh("Raftaki ","Rack ")+label }) {
                     DuelDie(label,if(used)Color(0xFF385567)else Color(0xFFFFF0C6),
                         if(used)Color(0xFF8CA6B3)else CircuitInk,Modifier.fillMaxSize(),gold=!used,large=false)

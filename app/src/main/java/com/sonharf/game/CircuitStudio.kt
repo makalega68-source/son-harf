@@ -1,6 +1,10 @@
 package com.sonharf.game
 
 import android.app.ActivityManager
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -157,7 +161,8 @@ internal fun CircuitStudio(
 private class CircuitCastleRig(engine: Engine, asset: FilamentAsset) {
     private val tm = engine.transformManager
     private val soldierNames=(-1..1).filter{it!=0}.flatMap{side->(0..3).map{"Soldier${side}_$it"}}
-    private val names = (0..2).flatMap { slot -> listOf("Wall$slot") + (-1..1).map { "Flag${slot}_$it" } } + soldierNames + soldierNames.flatMap { n -> listOf(n.replace("Soldier","Spear"),n.replace("Soldier","Leg")+"_1",n.replace("Soldier","Leg")+"_-1") }
+    private val joints=soldierNames.associateWith { n -> listOf(n.replace("Soldier","Leg")+"_1",n.replace("Soldier","Leg")+"_-1",n.replace("Soldier","Spear")) }
+    private val names = (0..2).flatMap { slot -> listOf("Wall$slot") + (-1..1).map { "Flag${slot}_$it" } } + soldierNames + joints.values.flatten()
     private val instances = names.mapNotNull { name ->
         val entity = asset.getFirstEntityByName(name)
         if (entity == 0) null else name to entity
@@ -224,10 +229,10 @@ private class CircuitCastleRig(engine: Engine, asset: FilamentAsset) {
                 matrix[9]=-matrix[6];matrix[10]=matrix[5]
                 tm.setTransform(tm.getInstance(child),matrix)
             }
-            val leg=name.replace("Soldier","Leg")
-            rotateChild(leg+"_1",step*.33f)
-            rotateChild(leg+"_-1",-step*.33f)
-            rotateChild(name.replace("Soldier","Spear"),.16f+.09f*step+.97f*advance)
+            val bone=joints.getValue(name)
+            rotateChild(bone[0],step*.33f)
+            rotateChild(bone[1],-step*.33f)
+            rotateChild(bone[2],.16f+.09f*step+.97f*advance)
         }
     }
 }
@@ -260,6 +265,38 @@ private class CircuitCastleRig(engine: Engine, asset: FilamentAsset) {
             cycle.animateTo(0f,androidx.compose.animation.core.tween(420))
         }
     }
+    if(asset=="castles") {
+        // Both layers come from the same fortress mesh, rendered once offline for low-memory GPUs.
+        val field=ImageBitmap.imageResource(R.drawable.siege_garrison)
+        val gate=ImageBitmap.imageResource(R.drawable.siege_gate)
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val w=minOf(size.width,size.height*2.5f)
+            val h=w*.4f
+            val left=(size.width-w)/2f
+            val top=(size.height-h)/2f
+            val scale=w/1200f
+            for (slot in 0..2) {
+                val castle=castles.firstOrNull { it.slot==slot }
+                val health=castleFrames[slot]?.wallHealth ?: (castle?.health?:100).toFloat()
+                val centerX=left+w*(.5f+(slot-1)*1.9f/6.05f)
+                val gateHeight=(178*scale*(.25f+.75f*health/100f)).toInt().coerceAtLeast(1)
+                drawImage(gate,srcOffset=IntOffset(492,219),srcSize=IntSize(216,178),
+                    dstOffset=IntOffset((centerX-108*scale).toInt(),(top+397*scale).toInt()-gateHeight),
+                    dstSize=IntSize((216*scale).toInt().coerceAtLeast(1),gateHeight))
+                val flag=when(castle?.owner){0->CircuitBlue;1->CircuitRed;else->CircuitGold}
+                val y=top+73f*scale
+                val banner=androidx.compose.ui.graphics.Path().apply {
+                    moveTo(centerX,y);lineTo(centerX+83*scale,y+6*scale)
+                    lineTo(centerX+67*scale,y+26*scale);lineTo(centerX+83*scale,y+49*scale)
+                    lineTo(centerX,y+44*scale);close()
+                }
+                drawPath(banner,flag)
+            }
+            drawImage(field,dstOffset=IntOffset(left.toInt(),top.toInt()),
+                dstSize=IntSize(w.toInt().coerceAtLeast(1),h.toInt().coerceAtLeast(1)))
+        }
+        return
+    }
     androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
@@ -275,38 +312,7 @@ private class CircuitCastleRig(engine: Engine, asset: FilamentAsset) {
         val shadow = Color(0xFF0A1C2F)
         val brass = Color(0xFF985C20)
         val ivory = Color(0xFFFFF1C5)
-        if (asset == "castles") (0..2).forEach { slot ->
-            val fort = castles.firstOrNull { it.slot == slot }
-            val x = 62f+slot*118f
-            val color = when(fort?.owner) { 0 -> CircuitBlue; 1 -> CircuitRed; else -> CircuitGold }
-            val visual=if(!reduceMotion) castleFrames[slot] ?: CastleMotionFrame((fort?.health?:100).coerceIn(0,100).toFloat()) else CastleMotionFrame((fort?.health?:100).coerceIn(0,100).toFloat())
-            val level=visual.wallHealth.coerceIn(0f,100f)
-            val y=74f-level*.23f
-            block(x-48f,127f,96f,14f,steel,shadow)
-            val wallY=y+18f+(1f-level/100f)*26f
-            block(x-41f,wallY,82f,(127f-wallY).coerceAtLeast(0f),Color(0xFF93B2BC),Color(0xFF244454))
-            block(x-1f,14f,2f,y+10f,CircuitGold,brass)
-            block(x+1f,15f,24f,14f,color,color.copy(.55f),1f)
-            for (offset in listOf(-45f,23f)) {
-                block(x+offset,y,22f,128f-y,Color(0xFFC5D6DD),steel)
-                for(j in 0..2) block(x+offset+j*8f,y-6,6f,10f,ivory,steel,1f)
-                block(x+offset,y+8f,22f,4f,CircuitGold,brass)
-                block(x+offset+8f,y+19f,6f,15f,shadow,Color(0xFF174150))
-            }
-            if(level>10f) block(x-13f,98f+(1f-level/100f)*16f,26f,(31f-(1f-level/100f)*16f).coerceAtLeast(4f),shadow,Color(0xFF163646),9f)
-            // Compact troops use no continuous animation on reduced-motion devices.
-            for(j in 0..2) {
-                val advance=visual.impact*(4f+j*2f)
-                val sx=x-27f+j*27f+(if(j<1)advance else -advance)
-                val sy=131f-visual.repair*3f
-                block(sx-3f,sy-9f,6f,10f,color,shadow,2f)
-                block(sx-4f,sy-13f,8f,5f,ivory,brass,2f)
-                block(sx+3f,sy-8f,3f,6f,brass,shadow,1f)
-            }
-            block(x-14f,y+20f,28f,7f,color,color.copy(.6f))
-            block(x-40f,145f,80f,4f,shadow,shadow)
-            if(level>0) block(x-40f,145f,.8f*level,4f,color,color)
-        } else {
+        run {
             val strike=cycle.value.coerceIn(0f,1f)
             val travel=11f*strike
             val woodLight=Color(0xFFAE7845)
