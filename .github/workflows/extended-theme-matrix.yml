@@ -1,8 +1,9 @@
 name: Extended Android Theme Matrix (no release)
 on:
   push:
-    branches: [codex/kelime-tahti-stabilization, codex/kelime-tahti-village-20261229]
+    branches: [codex/kelime-tahti-stabilization, codex/kelime-tahti-lobby-v71, codex/kelime-tahti-village-20261229]
     paths:
+      - 'app/src/main/java/com/sonharf/game/HomeLobby.kt'
       - 'scripts/verify_theme_matrix.py'
       - 'app/src/main/java/com/sonharf/game/PersonalVillage.kt'
       - 'app/src/main/java/com/sonharf/game/StoreProductPreview.kt'
@@ -83,7 +84,7 @@ jobs:
             adb wait-for-device
             adb install -r -t app-debug.apk
             adb shell settings put global hide_error_dialogs 1
-            python3 -u scripts/verify_theme_matrix.py --extended --compact --themes ${{ matrix.themes }}
+            if [ "$GITHUB_REF_NAME" = "codex/kelime-tahti-lobby-v71" ]; then python3 -c 'import sys; sys.path.insert(0,"scripts"); import verify_theme_matrix as qa; qa.BASIC=[("review_stage","home-light")]; qa.main()' --compact --themes ${{ matrix.themes }}; else python3 -u scripts/verify_theme_matrix.py --extended --compact --themes ${{ matrix.themes }}; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

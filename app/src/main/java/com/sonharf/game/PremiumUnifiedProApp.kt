@@ -275,8 +275,8 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                 if (!inGame) Column(Modifier.windowInsetsPadding(WindowInsets.statusBars)) {
                     ThroneChampionWatcher()
                     CrashReportUploader()
-                    TopNewsTicker()
-                    if (destination !in setOf(PremiumDestination.LAST_LETTER, PremiumDestination.SIEGE, PremiumDestination.WORD_WORKSHOP)) SonHarfTopAdBanner(isPremium = isPro)
+                    if (destination == PremiumDestination.EVENTS) TopNewsTicker()
+                    if (destination != PremiumDestination.HOME) SonHarfTopAdBanner(isPremium = isPro)
                 }
             },
             // Menu pages: the workshop countdown band, then the five-tab bar
@@ -284,9 +284,7 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
             bottomBar = {
                 val tab = lobbyTabs.indexOf(destination)
                 if (!inGame) Column {
-                    if (destination == PremiumDestination.HOME) {
-                        HomeEventPanel(onOpenEvents = { destination = PremiumDestination.EVENTS }, onPlay = { openGame(PremiumDestination.LAST_LETTER, lastLetterLanguage) })
-                    } else WorkshopPodiumTicker()
+                    if (destination == PremiumDestination.COMPETE) WorkshopPodiumTicker()
                     // The Arkadaşlar tab carries the count of new friend requests and invitations.
                     if (tab >= 0) LobbyBottomBar(selected = tab, badges = mapOf(3 to incomingSocialCount)) { index ->
                         clubEntry = false
