@@ -83,7 +83,7 @@ internal fun MainRetentionScreen(
         item {
             MainScreenHeader(
                 title = sh("Görevler ve İlerleme", "Missions & Progress"),
-                subtitle = sh("Oyna, ödül kazan ve sıradaki hedefi gör", "Play, earn rewards and see the next goal"),
+                subtitle = "",
                 onBack = onBack,
             )
         }

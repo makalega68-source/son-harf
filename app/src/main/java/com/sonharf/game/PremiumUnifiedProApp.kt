@@ -281,7 +281,7 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                     }
                 }
             },
-            // Menu pages: the workshop countdown band, then the five-tab bar
+            // Home opens clubs in the central slot. Other tabs use it to return to play.
             // (Mağaza · Taht · Oyna · Arkadaşlar · Profil) on the main pages.
             bottomBar = {
                 val tab = if (destination in setOf(PremiumDestination.CLUB,PremiumDestination.CLUB_TABLE,PremiumDestination.WEEKLY)) 1 else lobbyTabs.indexOf(destination)
@@ -335,7 +335,7 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                             siegeLanguage = it; lastLetterLanguage = it; workshopLanguage = it
                         },
                     )
-                    PremiumDestination.MY_GAMES -> MyGamesScreen(backend, onOpen = { kind, id -> openPlayerTarget(kind, id) }, initialTab = gamesTab)
+                    PremiumDestination.MY_GAMES -> MyGamesScreen(backend, onOpen = { kind, id -> openPlayerTarget(kind, id) }, initialTab = gamesTab, onBack = { destination = PremiumDestination.HOME })
                     PremiumDestination.GAMES -> PremiumGameCenter(
                         siegeLanguage = siegeLanguage,
                         lastLetterLanguage = lastLetterLanguage,
@@ -368,7 +368,7 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                         { settingsReturn = PremiumDestination.PROFILE; destination = PremiumDestination.SETTINGS },
                         { destination = PremiumDestination.SOCIAL },
                         onRivals = { destination = PremiumDestination.RIVALS },
-                        onCompete = { destination = PremiumDestination.COMPETE },
+                        onCompete = { destination = PremiumDestination.CLUB },
                     )
                     PremiumDestination.COLLECTION -> PlayerCollectionScreen(backend) { destination = PremiumDestination.PROFILE }
                     PremiumDestination.SHOP -> EconomyShopScreen(

@@ -60,7 +60,7 @@ internal fun matchListRows(games: List<WordSiegeGameDto>, rooms: List<GameRoomDt
 }
 
 @Composable
-internal fun MyGamesScreen(backend: OnlineGameBackend, onOpen: (String, String) -> Unit, initialTab: Int = 0) {
+internal fun MyGamesScreen(backend: OnlineGameBackend, onOpen: (String, String) -> Unit, initialTab: Int = 0, onBack:(()->Unit)?=null) {
     var tab by rememberSaveable(initialTab) { mutableIntStateOf(initialTab) }
     var games by remember { mutableStateOf<List<WordSiegeGameDto>>(emptyList()) }
     var rooms by remember { mutableStateOf<List<GameRoomDto>>(emptyList()) }
@@ -92,14 +92,10 @@ internal fun MyGamesScreen(backend: OnlineGameBackend, onOpen: (String, String) 
     val matches=matchListRows(games,rooms,me)
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.padding(horizontal=16.dp,vertical=10.dp)) {
-            MainScreenHeader(sh("Oyunlarım","My games"), "", actionIcon=Icons.Rounded.Refresh,
+            MainScreenHeader(sh("Oyunlarım","My games"), "",onBack=onBack, actionIcon=Icons.Rounded.Refresh,
                 actionDescription=sh("Yenile","Refresh"),onAction={retry++})
         }
-        TabRow(selectedTabIndex=tab,containerColor=if(SonHarfCosmetics.petrolMenus)Color.Transparent else LobbyPalette.Ground,contentColor=LobbyPalette.Accent) {
-            listOf(sh("Aktif","Active"),sh("Biten","Finished"),sh("Davet","Invites")).forEachIndexed { i,label ->
-                Tab(selected=tab==i,onClick={tab=i},text={Text(label,fontSize=16.sp,fontWeight=FontWeight.Bold)})
-            }
-        }
+        LobbyTabs(listOf(sh("Aktif","Active"),sh("Biten","Finished"),sh("Davet","Invites")),tab,{tab=it},Modifier.padding(horizontal=16.dp))
         if (tab==2) {
             GameInvitesScreen(backend,onOpen)
         } else {

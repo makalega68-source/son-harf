@@ -492,12 +492,18 @@ internal fun MainAudioSettingsGroup() {
 
 @Composable
 private fun MainSettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, color = LobbyPalette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = .6.sp, modifier = Modifier.padding(start = 4.dp))
-        Surface(shape = Hf.CardShape, color = LobbyPalette.Paper, contentColor = LobbyPalette.Ink, border = BorderStroke(1.dp, LobbyPalette.Line)) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                content()
+    val audio = title == sh("SES","AUDIO")
+    var expanded by androidx.compose.runtime.saveable.rememberSaveable(title) { mutableStateOf(audio) }
+    Surface(shape=Hf.CardShape,color=LobbyPalette.Paper,contentColor=LobbyPalette.Ink,border=BorderStroke(1.dp,LobbyPalette.Line)) {
+        Column {
+            Row(Modifier.fillMaxWidth().clickable(role=Role.Button){expanded=!expanded}
+                .heightIn(min=52.dp).padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically) {
+                Text(title,Modifier.weight(1f),color=LobbyPalette.Ink,fontSize=14.sp,fontWeight=FontWeight.Bold)
+                Icon(if(expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    if(expanded) sh("Daralt","Collapse") else sh("Genişlet","Expand"),tint=LobbyPalette.Gold)
             }
+            if(expanded) Column(Modifier.fillMaxWidth().padding(start=16.dp,end=16.dp,bottom=12.dp),
+                verticalArrangement=Arrangement.spacedBy(10.dp)) { content() }
         }
     }
 }

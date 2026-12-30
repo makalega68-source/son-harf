@@ -56,43 +56,31 @@ fun EconomyShopScreen(
     Column(Modifier.fillMaxSize().menuGround()) {
         StoreTitleBar(balance = balance, onBack = onBack)
         HorizontalDivider(color = LobbyPalette.Line.copy(alpha = .6f))
-        // Keep every category visible; related products share one group instead of a hidden strip.
-        val shown = if (tab in setOf(0, 2, 3, 4, 5, 6, 7, 8, 9)) tab else 0
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = onCollection) {
-                Icon(Icons.Rounded.Checkroom, null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(sh("Koleksiyonum", "My collection"), color = LobbyPalette.Ink, fontSize = 12.sp)
-            }
-            TextButton(onClick = { tab = 8 }) {
-                Icon(Icons.Rounded.Redeem, null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(sh("Ödüller", "Rewards"), color = LobbyPalette.Ink, fontSize = 12.sp)
-            }
-        }
-        val selectedGroup = when (shown) { 4 -> 5; 6 -> 2; else -> shown }
-        val categories = listOf(9 to sh("Altın", "Gold"), 0 to sh("Vitrin", "Featured"), 2 to sh("Stil", "Style"),
-            5 to "Obi", 7 to sh("Çerçeve", "Frames"), 3 to "PRO")
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            categories.forEach { (index, label) ->
-                Surface(onClick = { tab = index; kindFilter = null }, modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-                    shape = RoundedCornerShape(12.dp), color = if (selectedGroup == index) LobbyPalette.Green else LobbyPalette.Paper,
-                    border = BorderStroke(1.dp, if (selectedGroup == index) LobbyPalette.Green else LobbyPalette.Line)) {
-                    Box(Modifier.padding(horizontal = 4.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
-                        Text(label, color = if (selectedGroup == index) Hf.OnAccent else LobbyPalette.Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        val shown = if(tab in 2..9) tab else 0
+        val categories = listOf(
+            0 to sh("Vitrin","Featured"), 9 to sh("Altın","Gold"), 4 to sh("Maskotlar","Mascots"),
+            5 to sh("Aksesuar ve zafer","Hats and victory"), 2 to sh("Tahta, taş ve tema","Board, tiles and theme"),
+            6 to sh("Klavye ve isim","Keyboard and name"), 7 to sh("Çerçeveler","Frames"),
+            3 to "PRO", 8 to sh("Ödüller","Rewards"))
+        var expanded by remember { mutableStateOf(false) }
+        Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp),
+            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.weight(1f)) {
+                Surface(onClick={expanded=true},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),color=LobbyBrand.Band) {
+                    Row(Modifier.heightIn(min=48.dp).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Text(categories.first{it.first==shown}.second,Modifier.weight(1f),color=Color.White,fontWeight=FontWeight.Bold,fontSize=14.sp)
+                        Icon(Icons.Rounded.ExpandMore,sh("Kategoriler","Categories"),tint=LobbyBrand.Gold)
+                    }
+                }
+                DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}) {
+                    categories.forEach { (index,label) ->
+                        DropdownMenuItem(text={Text(label,fontWeight=if(index==shown) FontWeight.Black else FontWeight.Normal)},
+                            onClick={tab=index;kindFilter=null;expanded=false})
                     }
                 }
             }
-        }
-        if (shown in setOf(2, 6, 4, 5)) {
-            val choices = if (shown in setOf(2, 6)) listOf(2 to sh("Tahta, Taş & Tema", "Board, Tiles & Theme"), 6 to sh("Klavye & İsim", "Keys & Name"))
-                else listOf(5 to sh("Aksesuar & Zafer", "Hats & Victory"), 4 to sh("Maskotlar", "Mascots"))
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                choices.forEach { (index, label) -> FilterChip(selected = shown == index, onClick = { tab = index },
-                    colors = FilterChipDefaults.filterChipColors(containerColor = LobbyPalette.Paper, labelColor = LobbyPalette.Muted,
-                        selectedContainerColor = SonHarfTheme.PrimarySoft, selectedLabelColor = LobbyPalette.Ink),
-                    label = { Text(label, fontSize = 12.sp) }) }
-            }
+            IconButton(onClick=onCollection){Icon(Icons.Rounded.Checkroom,sh("Koleksiyonum","My collection"),tint=LobbyPalette.Ink)}
+            IconButton(onClick={tab=8}){Icon(Icons.Rounded.Redeem,sh("Ödüller","Rewards"),tint=LobbyPalette.Gold)}
         }
         Box(Modifier.weight(1f)) {
             // Mascot characters, each a permanent Google Play product.
@@ -123,7 +111,7 @@ fun EconomyShopScreen(
 private fun StoreTitleBar(balance: Int?, onBack: (() -> Unit)?) {
     // A row, not an overlay: a large balance can never cover the title.
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp),
+        Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
@@ -136,7 +124,7 @@ private fun StoreTitleBar(balance: Int?, onBack: (() -> Unit)?) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(sh("Mağaza", "Store"), color = LobbyPalette.Ink, fontSize = 27.sp,
                 fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(sh("Oyununa renk kat", "Make it yours"), color = LobbyPalette.Muted, fontSize = 12.sp)
+
         }
         HfPill(modifier = Modifier.padding(end = 6.dp), color = LobbyPalette.Paper, borderColor = LobbyPalette.Line) {
             HfCoin(20.dp)

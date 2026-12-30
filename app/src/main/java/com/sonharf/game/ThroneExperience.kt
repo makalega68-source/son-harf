@@ -119,7 +119,7 @@ internal fun throneMissionText(m:ThroneMission)=when(m.id){
  LazyColumn(Modifier.fillMaxSize().menuGround(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
   item { ThroneHero(onBack,tournamentTimeMillis(clubThrone?.resetsAt.orEmpty()),clubNow) }
   item { ClubThroneCard(clubThrone,clubError,clubNow,onArena) }
-  item { CircuitEntryCard(onArena) }
+
   item { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
    listOf(sh("Ligler","Leagues"),sh("Kupa","Cup"),sh("Rakipler","Rivals")).forEachIndexed { i,label ->
     Surface(onClick={onLegacy(i)},modifier=Modifier.weight(1f).premiumPanel(RoundedCornerShape(16.dp)),shape=RoundedCornerShape(16.dp),color=Color.Transparent) {

@@ -111,6 +111,8 @@ private fun circuitError(error: Throwable): String {
 }
 
 @Composable internal fun CompetitionCircuitScreen(onBack: () -> Unit, initialMode: String = "clubs", initialCode: String = "") {
+    var choosing by remember { mutableStateOf(false) }
+    var enterCode by remember(initialCode) { mutableStateOf(initialCode.isNotBlank()) }
     var practice by remember { mutableStateOf<CircuitMode?>(null) }
     val selectedPractice=practice
     if(selectedPractice!=null) {
@@ -241,67 +243,11 @@ private fun circuitError(error: Throwable): String {
         }
         return
     }
-    Column(Modifier.fillMaxSize().background(CircuitBackground).statusBarsPadding().navigationBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically) {
-            IconButton(onClick={back()}){Icon(Icons.Rounded.ArrowBack,sh("Geri","Back"),tint=CircuitHeading)}
-            Column(Modifier.weight(1f)) {
-                Text(if(clubs)sh("KULÜBÜM","MY CLUB")else sh("TAHT ARENASI","THRONE ARENA"),color=CircuitHeading,fontWeight=FontWeight.Black,fontSize=15.sp,letterSpacing=1.5.sp)
-                Text(sh("Kelimen gücün olsun.","Let your words be your strength."),color=CircuitText.copy(.7f),fontSize=11.sp)
-            }
-            Icon(Icons.Rounded.Shield,null,tint=CircuitPlayer,modifier=Modifier.padding(12.dp).size(23.dp))
-        }
-        if(clubs) {
-            Box(Modifier.weight(1f)){ClubCompetitionTab(onChat={chat=it})}
-        } else if(current==null) {
-            LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                if(BuildConfig.BUILD_TYPE=="releaseCheck" || BuildConfig.DEBUG) item {
-                    Button(onClick={practice=mode},enabled=!busy,modifier=Modifier.fillMaxWidth()) {
-                        Text("AI İLE TEST ET · 5 MOD")
-                    }
-                }
-                item { CircuitStudio(emotion="Excited",modifier=Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(24.dp))) }
-                if (initialCode.isNotBlank() && code.length == 8) item {
-                    Button(onClick={ request { CompetitionCircuit.join(code) } }, enabled=!busy,modifier=Modifier.fillMaxWidth()) {
-                        Text(sh("Davetle katıl","Accept invitation")+"  ·  "+code)
-                    }
-                }
-                item { Text(mode.title + "   ·   " + mode.detail,color=CircuitHeading,fontWeight=FontWeight.Bold,fontSize=13.sp) }
-                if(notice.isNotBlank())item { CircuitNotice(notice) }
-                if(mode==CircuitMode.CLUBS) {
-                    item { CircuitWarMapCard(map,region){region=it} }
-                    item { CircuitClubSeasonCard(season,seasonUnavailable || user==null) }
-                    item { OutlinedButton(onClick={clubs=true},modifier=Modifier.fillMaxWidth()) { Text(sh("Kulübümü yönet / Kulübe katıl","Manage / join a club"),color=CircuitPlayer) } }
-                }
-                if (mode == CircuitMode.MIND) item {
-                    OutlinedButton(onClick = { aiPractice = true }, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Rounded.SmartToy, null, tint = CircuitPlayer)
-                        Spacer(Modifier.width(8.dp))
-                        Text(sh("AI İLE OYNA · 60 SANİYE", "PLAY AI · 60 SECONDS"), color = CircuitHeading, fontWeight = FontWeight.Bold)
-                    }
-                }
-                item { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Button(onClick={request{CompetitionCircuit.open(mode.key,SonHarfUiState.language,true,region)}},enabled=!busy,
-                        colors=ButtonDefaults.buttonColors(containerColor=CircuitGold,contentColor=CircuitInk),modifier=Modifier.weight(1f)) {
-                        Text(if(busy)sh("BAĞLANIYOR","CONNECTING")else sh("RAKİP BUL","FIND RIVAL"),fontWeight=FontWeight.Black)
-                    }
-                    OutlinedButton(onClick={request{CompetitionCircuit.open(mode.key,SonHarfUiState.language,false,region)}},enabled=!busy,modifier=Modifier.weight(1f)) {
-                        Text(sh("ÖZEL ODA","PRIVATE ROOM"),color=CircuitHeading,fontWeight=FontWeight.Bold)
-                    }
-                } }
-                item { OutlinedTextField(value=code,onValueChange={code=it.filter(Char::isLetterOrDigit).take(8).uppercase(Locale.ROOT)},
-                    label={Text(sh("8 haneli oda kodu","8-character room code"))},singleLine=true,enabled=!busy,
-                    keyboardOptions=KeyboardOptions(capitalization=KeyboardCapitalization.Characters),
-                    colors=OutlinedTextFieldDefaults.colors(focusedTextColor=CircuitText,unfocusedTextColor=CircuitText,focusedLabelColor=CircuitHeading,unfocusedLabelColor=CircuitPlayer),
-                    trailingIcon={IconButton(onClick={request{CompetitionCircuit.join(code)}},enabled=!busy&&code.length==8){Icon(Icons.Rounded.Login,sh("Odaya katıl","Join room"),tint=CircuitHeading)}},modifier=Modifier.fillMaxWidth()) }
-                if (mode == CircuitMode.CLUBS) item {
-                    Text(sh("Kupa ve bölge için her takımdaki 5 oyuncunun da en az bir geçerli kelime göndermesi gerekir.",
-                        "For trophies and territory, each of the five members on both teams must submit a valid word."),
-                        color=CircuitMuted,fontSize=12.sp,lineHeight=17.sp)
-                }
-                item { Text(sh("Katılım ücretsiz. Herkes aynı kurallarla oynar. Klasik oyunlar ana menüde devam eder.","Free entry. The same rules for everyone. Classic games remain on the main menu."),color=CircuitMuted,fontSize=11.sp,lineHeight=17.sp) }
-                item { Text(sh("MÜCADELENİ SEÇ","CHOOSE YOUR CHALLENGE"),color=CircuitHeading,fontWeight=FontWeight.Black,fontSize=12.sp,letterSpacing=2.sp) }
+    if(choosing && current==null) AlertDialog(onDismissRequest={choosing=false},containerColor=CircuitBackground,
+        title={Text(sh("Mod seç","Choose mode"),color=CircuitHeading)},
+        text={LazyColumn(verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 items(CircuitMode.entries.sortedBy { if(it==CircuitMode.CLUBS) 0 else 1 }) { item ->
-                    Surface(onClick={mode=item;notice=""},shape=RoundedCornerShape(18.dp),color=if(mode==item)CircuitRaised else CircuitSurface,
+                    Surface(onClick={mode=item;notice="";choosing=false},shape=RoundedCornerShape(18.dp),color=if(mode==item)CircuitRaised else CircuitSurface,
                         border=BorderStroke(if(mode==item)2.dp else 1.dp,if(mode==item)CircuitGold else Color(0xFF284552))) {
                         Row(Modifier.padding(13.dp),verticalAlignment=Alignment.CenterVertically) {
                             Icon(item.icon,null,tint=if(mode==item)CircuitGold else CircuitBlue,modifier=Modifier.size(29.dp))
@@ -311,6 +257,79 @@ private fun circuitError(error: Throwable): String {
                             }
                         }
                     }
+                }
+        }},
+        confirmButton={TextButton(onClick={choosing=false}){Text(sh("Kapat","Close"),color=CircuitHeading)}})
+    Column(Modifier.fillMaxSize().background(CircuitBackground).statusBarsPadding().navigationBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically) {
+            IconButton(onClick={back()}){Icon(Icons.Rounded.ArrowBack,sh("Geri","Back"),tint=CircuitHeading)}
+            Column(Modifier.weight(1f)) {
+                Text(if(clubs)sh("KULÜBÜM","MY CLUB")else sh("TAHT ARENASI","THRONE ARENA"),color=CircuitHeading,fontWeight=FontWeight.Black,fontSize=15.sp,letterSpacing=1.5.sp)
+
+            }
+            Icon(Icons.Rounded.Shield,null,tint=CircuitPlayer,modifier=Modifier.padding(12.dp).size(23.dp))
+        }
+        if(clubs) {
+            Box(Modifier.weight(1f)){ClubCompetitionTab(onChat={chat=it})}
+        } else if(current==null) {
+            LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                item {
+                    Surface(onClick={choosing=true},enabled=!busy,shape=RoundedCornerShape(18.dp),color=CircuitRaised,
+                        border=BorderStroke(1.dp,CircuitGold)) {
+                        Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically) {
+                            Icon(mode.icon,null,tint=CircuitGold,modifier=Modifier.size(32.dp))
+                            Column(Modifier.weight(1f).padding(horizontal=10.dp)) {
+                                Text(mode.title,color=CircuitText,fontSize=18.sp,fontWeight=FontWeight.Black)
+                                Text(mode.detail,color=CircuitMuted,fontSize=12.sp,lineHeight=16.sp)
+                            }
+                            Text(sh("Mod seç ▾","Mode ▾"),color=CircuitGold,fontWeight=FontWeight.Bold,fontSize=13.sp)
+                        }
+                    }
+                }
+                if (initialCode.isNotBlank() && code.length == 8) item {
+                    Button(onClick={ request { CompetitionCircuit.join(code) } }, enabled=!busy,modifier=Modifier.fillMaxWidth()) {
+                        Text(sh("Davetle katıl","Accept invitation")+"  ·  "+code)
+                    }
+                }
+                if(notice.isNotBlank())item { CircuitNotice(notice) }
+                if(mode==CircuitMode.CLUBS) item { CircuitWarMapCard(map,region){region=it} }
+                else item { CircuitStudio(emotion="Excited",modifier=Modifier.fillMaxWidth().height(128.dp).clip(RoundedCornerShape(24.dp))) }
+                item { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Button(onClick={request{CompetitionCircuit.open(mode.key,SonHarfUiState.language,true,region)}},enabled=!busy,
+                        colors=ButtonDefaults.buttonColors(containerColor=CircuitGold,contentColor=CircuitInk),modifier=Modifier.weight(1f)) {
+                        Text(if(busy)sh("BAĞLANIYOR","CONNECTING")else sh("RAKİP BUL","FIND RIVAL"),fontWeight=FontWeight.Black)
+                    }
+                    OutlinedButton(onClick={request{CompetitionCircuit.open(mode.key,SonHarfUiState.language,false,region)}},enabled=!busy,modifier=Modifier.weight(1f)) {
+                        Text(sh("ÖZEL ODA","PRIVATE ROOM"),color=CircuitHeading,fontWeight=FontWeight.Bold)
+                    }
+                } }
+                if (mode == CircuitMode.MIND) item {
+                    OutlinedButton(onClick = { aiPractice = true }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Rounded.SmartToy, null, tint = CircuitPlayer)
+                        Spacer(Modifier.width(8.dp))
+                        Text(sh("AI İLE OYNA · 60 SANİYE", "PLAY AI · 60 SECONDS"), color = CircuitHeading, fontWeight = FontWeight.Bold)
+                    }
+                }
+                item {
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
+                        TextButton(onClick={enterCode=!enterCode},enabled=!busy){
+                            Text(if(enterCode)sh("Kodu gizle","Hide code") else sh("Kodla katıl","Join by code"),color=CircuitHeading)
+                        }
+                        if(BuildConfig.BUILD_TYPE=="releaseCheck" || BuildConfig.DEBUG)
+                            TextButton(onClick={practice=mode},enabled=!busy){ Text(sh("AI ile dene","Try vs AI"),color=CircuitPlayer) }
+                    }
+                }
+                if(enterCode) item { OutlinedTextField(value=code,onValueChange={code=it.filter(Char::isLetterOrDigit).take(8).uppercase(Locale.ROOT)},
+                    label={Text(sh("8 haneli oda kodu","8-character room code"))},singleLine=true,enabled=!busy,
+                    keyboardOptions=KeyboardOptions(capitalization=KeyboardCapitalization.Characters),
+                    colors=OutlinedTextFieldDefaults.colors(focusedTextColor=CircuitText,unfocusedTextColor=CircuitText,focusedLabelColor=CircuitHeading,unfocusedLabelColor=CircuitPlayer),
+                    trailingIcon={IconButton(onClick={request{CompetitionCircuit.join(code)}},enabled=!busy&&code.length==8){Icon(Icons.Rounded.Login,sh("Odaya katıl","Join room"),tint=CircuitHeading)}},modifier=Modifier.fillMaxWidth()) }
+                if (mode == CircuitMode.CLUBS) {
+                    item { Text(sh("Kupa ve bölge için her takımdaki 5 oyuncunun da en az bir geçerli kelime göndermesi gerekir.",
+                        "For trophies and territory, each of the five members on both teams must submit a valid word."),
+                        color=CircuitMuted,fontSize=12.sp,lineHeight=17.sp) }
+                    item { OutlinedButton(onClick={clubs=true},modifier=Modifier.fillMaxWidth()) { Text(sh("Kulüp Merkezi","Club Centre"),color=CircuitPlayer) } }
+                    item { CircuitClubSeasonCard(season,seasonUnavailable || user==null) }
                 }
             }
         } else if(current.status=="waiting") {

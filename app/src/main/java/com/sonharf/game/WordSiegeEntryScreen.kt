@@ -255,9 +255,9 @@ internal fun WordSiegeEntryScreen(
                         title = sh("HIZLI DÜELLO", "QUICK DUEL"),
                         subtitle = when {
                             entitlementError -> sh("Bağlantı kurulamadı. Tekrar dene.", "Couldn’t connect. Try again.")
-                            access == null -> sh("HIZLI DÜELLO • kontrol ediliyor", "QUICK DUEL • checking")
-                            seriesOwned -> sh("HIZLI DÜELLO • 3 / 5 / 10 dk", "QUICK DUEL • 3 / 5 / 10 min")
-                            else -> sh("HIZLI DÜELLO • 🎬 5 oyun ücretsiz", "QUICK DUEL • 🎬 5 free games")
+                            access == null -> sh("Kontrol ediliyor…","Checking…")
+                            seriesOwned -> sh("3 / 5 / 10 dk","3 / 5 / 10 min")
+                            else -> sh("Reklamla 5 oyun","5 games with an ad")
                         },
                         accent = SonHarfTheme.ActionOrange,
                         enabled = !starting && (access != null || entitlementError),

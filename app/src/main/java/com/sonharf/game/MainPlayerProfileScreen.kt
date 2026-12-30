@@ -138,10 +138,13 @@ internal fun MainPlayerProfileScreen(
             onRename = { renaming = true },
         )
 
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ProfileStatTile(Icons.Rounded.EmojiEvents, sh("Galibiyet", "Wins"), profileGrouped(wins), Modifier.weight(1f).fillMaxHeight())
-            ProfileStatTile(Icons.Rounded.SportsEsports, sh("Maç", "Matches"), profileGrouped(matches), Modifier.weight(1f).fillMaxHeight())
-            ProfileStatTile(Icons.Rounded.Star, sh("Puan", "Rating"), profileGrouped(rating), Modifier.weight(1f).fillMaxHeight())
+        Row(Modifier.fillMaxWidth().premiumPanel().padding(vertical=12.dp),horizontalArrangement=Arrangement.SpaceEvenly) {
+            listOf(sh("Galibiyet","Wins") to wins,sh("Maç","Matches") to matches,sh("Başarı","Win rate") to winRate).forEachIndexed { index,(label,value) ->
+                Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally) {
+                    Text(if(index==2) "$value%" else profileGrouped(value),color=LobbyBrand.Gold,fontSize=19.sp,fontWeight=FontWeight.Black)
+                    Text(label,color=Color.White,fontSize=12.sp)
+                }
+            }
         }
 
         ProfileClubIdentity(backend,onCompete)
@@ -181,7 +184,7 @@ internal fun ProfileHero(
     onRename: () -> Unit,
 ) {
     val displayNameColor = if (hasNameStyle) nameColor else Color.White
-    Column(Modifier.fillMaxWidth().premiumPanel(RoundedCornerShape(26.dp), glow = true).padding(bottom = 20.dp),
+    Column(Modifier.fillMaxWidth().premiumPanel(RoundedCornerShape(26.dp), glow = true).padding(bottom = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // Canva podium artwork; the player's photo sits inside its empty crowned gold ring. The ring
         // is the frame here; the bought frame shows on every other avatar.
@@ -217,7 +220,7 @@ internal fun ProfileHero(
             Spacer(Modifier.width(6.dp))
             AdminBadge(p?.id, 24.dp)
         }
-        PremiumRule(width = 160.dp)
+
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Surface(shape = RoundedCornerShape(50), color = LobbyBrand.NavBar.copy(alpha = .8f),
                 border = BorderStroke(1.dp, LobbyBrand.Gold.copy(alpha = .7f))) {
@@ -234,8 +237,7 @@ internal fun ProfileHero(
                 }
             }
         }
-        Text(sh("$rating RP · Başarı %$winRate", "$rating RP · Win rate $winRate%"), color = Color.White.copy(alpha = .8f),
-            fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text("$rating RP",color=LobbyBrand.Gold,fontWeight=FontWeight.Bold)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ProfileGoldOutlineButton(Icons.Rounded.Edit, sh("Profili düzenle", "Edit profile"), Modifier.weight(1f), onEdit)
             ProfileGoldOutlineButton(Icons.Rounded.Badge, sh("Adı değiştir", "Change name"), Modifier.weight(1f), onRename)

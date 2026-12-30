@@ -64,7 +64,11 @@ fun CompetitionHubScreen(onBack: () -> Unit, clubEntry: Boolean = false, startCl
         return
     }
     // Leagues, Cup and Rivals open from the Throne's top buttons, so back always returns there.
-    androidx.activity.compose.BackHandler { if(startWeekly && tab==0) onBack() else if(startWeekly) tab=0 else showThrone = true }
+    if(startWeekly) {
+        androidx.activity.compose.BackHandler { if(tab==0) onBack() else tab=0 }
+    } else {
+        androidx.activity.compose.BackHandler { showThrone = true }
+    }
     Column(Modifier.fillMaxSize().background(SonHarfBg)) {
         if (tab == 0) {
             CompetitionRankingView(back=if(startWeekly) onBack else null,onCup = { tab = 1 }, onRivals = { tab = 2 })

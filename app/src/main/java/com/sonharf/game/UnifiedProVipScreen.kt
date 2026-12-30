@@ -82,7 +82,7 @@ internal fun UnifiedProVipScreen(
     ) {
         item {
             MainScreenHeader(
-                title = sh("Üyelik","Membership"), subtitle = "",
+                title = "KELİME TAHTI PRO", subtitle = "",
                 onBack = onBack,
             )
         }
@@ -95,13 +95,23 @@ internal fun UnifiedProVipScreen(
                     .padding(12.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)) {
                     Icon(Icons.Rounded.WorkspacePremium,null,tint=Color(0xFFE7C984),modifier=Modifier.size(52.dp))
 
-                    Text("PRO",color=Color(0xFFE7C984),fontSize=36.sp,letterSpacing=5.sp,fontWeight=FontWeight.Bold)
+                    PremiumRule(width=100.dp)
 
                     Surface(shape=RoundedCornerShape(50),color=Color.White.copy(alpha=.1f)) {
                         Text(if(active) sh("Üyeliğin aktif","Membership active") else sh("PRO ayrıcalıkları","Upgrade your experience"),
                             Modifier.padding(horizontal=16.dp,vertical=7.dp),color=Color(0xFFE7C984),fontSize=12.sp,fontWeight=FontWeight.Bold)
                     }
                 }
+            }
+        }
+        item {
+            if (!active && !loading) {
+                Button(
+                    onClick = { showPurchase = true },
+                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = LobbyBrand.Gold, contentColor = Color(0xFF321C05)),
+                ) { Text(sh("PRO PLANLARINI GÖR", "VIEW PRO PLANS"), fontWeight = FontWeight.Black) }
             }
         }
         item {
@@ -175,16 +185,7 @@ internal fun UnifiedProVipScreen(
             }
         }
 
-        item {
-            if (!active) {
-                Button(
-                    onClick = { showPurchase = true },
-                    modifier = Modifier.fillMaxWidth().height(56.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = UProBlue, contentColor = Color.White),
-                ) { Text(sh("PRO PLANLARINI GÖR", "VIEW PRO PLANS"), fontWeight = FontWeight.Black) }
-            }
-        }
+
 
         notice?.let { message ->
             item {

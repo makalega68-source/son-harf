@@ -114,7 +114,7 @@ internal fun MainSocialScreen(
 
         item {
             LobbyTabs(
-                labels = listOf(sh("Arkadaşlar", "Friends"),
+                labels = listOf(sh("Listem", "My list"),
                     sh("İstekler", "Requests") + if (incomingCount > 0) " ($incomingCount)" else "",
                     sh("Rakipler", "Rivals")),
                 selected = tab, onSelect = { tab = it },

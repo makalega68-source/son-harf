@@ -154,6 +154,7 @@ internal fun HomeLobbyScreen(
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
 
+                        LobbyMenuItem(Icons.Rounded.Groups, sh("Arkadaşlar", "Friends") + if (isPro) "" else " · PRO") { menuOpen = false; onFriends() }
                         LobbyMenuItem(Icons.Rounded.Groups, sh("Kulüp Merkezi", "Club Centre")) { menuOpen = false; onClubs() }
                         LobbyMenuItem(Icons.Rounded.EmojiEvents, sh("Görevler", "Quests")) { menuOpen = false; onProgress() }
                         LobbyMenuItem(Icons.Rounded.WorkspacePremium, sh("Ligim", "My league")) { menuOpen = false; leagueInfo = true }
@@ -236,10 +237,10 @@ internal fun LobbyHall(balance:Int?,isPro:Boolean,waitingForMe:Int,
     menu:@Composable ()->Unit,companion:@Composable BoxScope.()->Unit,podium:@Composable ()->Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().background(LobbyBrand.NavBar)) {
         val compact = maxHeight < 640.dp
-        val stageHeight = (maxHeight - (if(compact) 312.dp else 350.dp)).coerceIn(166.dp, 410.dp)
+        val stageHeight = (maxHeight - (if(compact) 312.dp else 330.dp)).coerceIn(166.dp, 410.dp)
         val floor = LobbyBrand.NavBar
-        Image(painterResource(R.drawable.throne_library), null, contentScale=ContentScale.FillBounds,
-            alignment=Alignment.TopCenter, modifier=Modifier.fillMaxWidth().height(stageHeight*1.65f))
+        Image(painterResource(R.drawable.throne_library), null, contentScale=ContentScale.Crop,
+            alignment=Alignment.Center, modifier=Modifier.align(Alignment.TopCenter).widthIn(max=560.dp).fillMaxWidth().height(stageHeight*1.65f))
         Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
             0f to Color.Black.copy(alpha=.40f), .17f to Color.Transparent, .32f to Color.Transparent,
             .49f to floor.copy(alpha=.84f), .64f to floor)))
@@ -411,12 +412,12 @@ internal fun LobbyBottomBar(selected: Int, badges: Map<Int, Int> = emptyMap(), o
         verticalAlignment = Alignment.CenterVertically) {
         items.forEachIndexed { index, (icon, label) ->
 
-            val active = selected == index
+            val active = selected == index && selected != 2
             Column(Modifier.weight(1f).fillMaxHeight().clickable(onClickLabel = label) { onSelect(index) },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 // The badge sits outside the clipped icon plate, so it is never cut off.
                 Box {
-                    Box(Modifier.size(width = if (index == 2) 46.dp else 52.dp, height = if (index == 2) 40.dp else 30.dp)
+                    Box(Modifier.size(width = if (index == 2) 46.dp else 52.dp, height = if (index == 2) 36.dp else 30.dp)
                         .clip(RoundedCornerShape(if (index == 2) 12.dp else 15.dp))
                         .background(when {
                             index == 2 && selected==2 -> LobbyBrand.Gold
@@ -429,7 +430,7 @@ internal fun LobbyBottomBar(selected: Int, badges: Map<Int, Int> = emptyMap(), o
                     }
                     CornerNotificationBadge(badges[index] ?: 0, small = true)
                 }
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(2.dp))
                 Text(label, color = if (active) LobbyBrand.Gold else Color.White.copy(alpha = .85f), fontSize = 11.sp,
                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
             }
