@@ -8,7 +8,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 
-/** Playback of the bundled v68 wooden feedback palette (18 short PCM cues).
+/** Playback of the bundled v70 action-specific feedback palette (18 short PCM cues).
  * The older 44.1 kHz generation scripts are not the source of the current 24 kHz files.
  * scripts/verify_game_audio.py checks the shipped bytes; it does not replace listening QA.
  */
@@ -19,6 +19,7 @@ object SonHarfSoundFx {
     private val sounds = java.util.concurrent.ConcurrentHashMap<Int, Int>()
     private val ready = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
     private var lastKeyAt = 0L
+    private val lastCue = mutableMapOf<Int, Long>()
     private var appContext: Context? = null
 
     @Synchronized fun init(context: Context) {
@@ -67,6 +68,7 @@ object SonHarfSoundFx {
         ready.clear()
         lastKeyAt = 0L
         streams.clear()
+        lastCue.clear()
     }
 
     @Synchronized fun setEnabled(value: Boolean) {
@@ -87,8 +89,8 @@ object SonHarfSoundFx {
 
     fun tap() = play(R.raw.sfx_ui_tap, .18f)
     fun tileLand() = play(R.raw.sfx_tile_land, .32f)
-    fun pressStrike() { buzz(23L, 90); play(R.raw.sfx_forge, .46f) }
-    fun castleCapture() { buzz(32L, 115); play(R.raw.sfx_capture, .45f) }
+    fun pressStrike() { buzz(23L, 90); play(R.raw.sfx_forge, .39f) }
+    fun castleCapture() { buzz(32L, 115); play(R.raw.sfx_capture, .38f) }
     private var alternateKey = false
     fun typingClick() {
         val now = android.os.SystemClock.elapsedRealtime()
@@ -105,8 +107,8 @@ object SonHarfSoundFx {
     fun wordAccepted() { buzz(28L, 110); play(R.raw.sfx_word_accepted, .30f) }
     fun warning() { buzz(45L, 140); play(R.raw.sfx_warning, .20f) }
     fun bonus() { buzz(30L, 120); play(R.raw.sfx_bonus, .32f) }
-    fun victory() { buzz(90L, 180); play(R.raw.sfx_victory, .42f) }
-    fun defeat() { buzz(120L, 120); play(R.raw.sfx_defeat, .34f) }
+    fun victory() { buzz(90L, 180); play(R.raw.sfx_victory, .33f) }
+    fun defeat() { buzz(120L, 120); play(R.raw.sfx_defeat, .27f) }
     fun countdown() { /* countdown uses heartbeat/haptic only; no beep */ }
 
     /** Son Harf duel cues. */
@@ -153,6 +155,16 @@ object SonHarfSoundFx {
         val soundId = sounds[resId] ?: return
         if (soundId !in ready) return
         runCatching {
+            val now = android.os.SystemClock.elapsedRealtime()
+            // Do not stack identical UI callbacks from one action. Rapid typing uses its own gate.
+            val gap = when (resId) {
+                R.raw.sfx_key_click -> 0L
+                R.raw.sfx_tile_land, R.raw.sfx_ui_tap -> 36L
+                R.raw.sfx_victory, R.raw.sfx_defeat -> 670L
+                R.raw.sfx_capture, R.raw.sfx_forge -> 150L
+                else -> 82L
+            }
+            if (now - (lastCue[resId] ?: -1000L) < gap) return
             val stream = soundPool.play(
                 soundId,
                 volume.coerceIn(0f, 1f),
@@ -161,9 +173,9 @@ object SonHarfSoundFx {
                 0,
                 rate.coerceIn(.5f, 2f),
             )
-            // Every shipped cue is under half a second. Keep potential live streams
+            if (stream != 0) lastCue[resId] = now
+            // Every shipped cue is shorter than one second. Keep potential live streams
             // for two seconds so mute/background stops even overlapping feedback.
-            val now = android.os.SystemClock.elapsedRealtime()
             while (streams.firstOrNull()?.first?.let { now - it > 2_000L } == true) streams.removeFirst()
             if (stream != 0) streams.addLast(now to stream)
         }
