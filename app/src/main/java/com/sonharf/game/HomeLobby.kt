@@ -154,6 +154,7 @@ internal fun HomeLobbyScreen(
                         Icon(Icons.Rounded.Menu, sh("Menü", "Menu"), tint = Color.White, modifier = Modifier.size(30.dp))
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        LobbyMenuItem(Icons.Rounded.Groups, sh("Arkadaşlar", "Friends") + if (isPro) "" else " · PRO") { menuOpen = false; onFriends() }
                         LobbyMenuItem(Icons.Rounded.Groups, sh("Kulüp Merkezi", "Club Centre")) { menuOpen = false; onClubs() }
                         LobbyMenuItem(Icons.Rounded.EmojiEvents, sh("Görevler", "Quests")) { menuOpen = false; onProgress() }
                         LobbyMenuItem(Icons.Rounded.WorkspacePremium, sh("Ligim", "My league")) { menuOpen = false; leagueInfo = true }
@@ -210,17 +211,17 @@ internal fun HomeLobbyScreen(
             }
             Column(Modifier.widthIn(max=480.dp).fillMaxWidth().align(Alignment.CenterHorizontally)
                 .padding(horizontal=16.dp), verticalArrangement=Arrangement.spacedBy(if(compact) 8.dp else 12.dp)) {
-                RoyalGameButton(sh("Son Harf","Last Letter"), Icons.Rounded.PlayArrow,
-                    Color(0xFF208859),Color(0xFF094934),Modifier.fillMaxWidth(),true,true,onLastLetter)
+                RoyalGameButton(sh("Son Harf", "Last Letter"), Icons.Rounded.PlayArrow,
+                    Color(0xFF208859),Color(0xFF094934),Modifier.fillMaxWidth(),true, onLastLetter, enabled = true)
                 Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     RoyalGameButton(sh("Kuşatma","Siege"),Icons.Rounded.Shield,
-                        Color(0xFF366BA8),Color(0xFF192F60),Modifier.weight(1f),false,GameAvailability.wordSiege,onNewGame)
+                        Color(0xFF366BA8),Color(0xFF192F60),Modifier.weight(1f),false, onNewGame, enabled = GameAvailability.wordSiege)
                     RoyalGameButton(sh("Atölye","Workshop"),Icons.Rounded.Build,
-                        Color(0xFF9B5433),Color(0xFF582B23),Modifier.weight(1f),false,GameAvailability.wordWorkshop,onWorkshop)
+                        Color(0xFF9B5433),Color(0xFF582B23),Modifier.weight(1f),false, onWorkshop, enabled = GameAvailability.wordWorkshop)
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.weight(1f)) {
-                        LobbyShortcut(Icons.Rounded.GridView,sh("Oyunlarım","My Games")) {
+                        LobbyShortcut(Icons.Rounded.GridView,sh("Oyunlarım", "My Games")) {
                             me?.let { SeenBadges.markSeen(myGamesBadgeKey(it)) }
                             waitingForMe=0
                             onMyGames()
@@ -318,13 +319,13 @@ private fun HomeSecureAccountBanner(userId: String?) {
 
 @Composable
 private fun RoyalGameButton(label:String, icon:ImageVector, top:Color, bottom:Color, modifier:Modifier,
-    primary:Boolean, enabled:Boolean, action:()->Unit) {
+    primary:Boolean, action:()->Unit, enabled:Boolean) {
     val shell=RoundedCornerShape(if(primary) 25.dp else 19.dp)
     val rim=if(primary) Color(0xFFFFD87E) else Color(0xFFE9C997)
     val face=if(enabled) top else LobbyBrand.Chip
     val base=if(enabled) bottom else LobbyBrand.Band
     Box(modifier.clip(shell).background(base).border(if(primary) 2.dp else 1.dp,rim,shell)
-        .clickable(enabled=enabled,role=androidx.compose.ui.semantics.Role.Button,onClick=action)
+        .clickable(enabled=enabled, onClickLabel = sh("Yeni Oyun", "New Game"), role=androidx.compose.ui.semantics.Role.Button,onClick=action)
         .padding(start=2.dp,end=2.dp,top=2.dp,bottom=6.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min=if(primary) 62.dp else 50.dp).clip(shell)
             .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(face,base)))
