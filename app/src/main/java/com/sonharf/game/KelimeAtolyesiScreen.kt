@@ -104,9 +104,10 @@ private object AtelierUi {
     val TileUsed: Color get() = if (dark) Color(0xFF2A313B) else if (petrol) Color(0xFF0E3E4A) else Color(0xFFE9DCC3)
     val Ink: Color get() = if (dark) Color(0xFFEEF2F6) else if (petrol) Color(0xFFF2F8F9) else Color(0xFF2B2720)
     val InkMuted: Color get() = if (dark) Color(0xFFA3AFBD) else if (petrol) Color(0xFFA8C8CF) else Color(0xFF6E665A)
+    val Success: Color get() = if (dark || petrol) Color(0xFF93F6C7) else Color(0xFF105432)
     val Green: Color get() = if (dark) Color(0xFF3E9F6A) else if (petrol) Color(0xFF2E8B45) else Color(0xFF2E7A53)
     val GreenSoft: Color get() = if (dark) Color(0xFF1E3A2B) else if (petrol) Color(0xFF1D5E45) else Color(0xFFDDEDE1)
-    val Gold: Color get() = if (dark) Color(0xFFE0B45C) else if (petrol) Color(0xFFF2C14E) else Color(0xFFB08D45)
+    val Gold: Color get() = if (dark) Color(0xFFFFD582) else if (petrol) Color(0xFFFFD582) else Color(0xFF795020)
     val GoldSoft: Color get() = if (dark) Color(0xFF3A3222) else if (petrol) Color(0xFF3B4A3A) else Color(0xFFF1E4C3)
     val Danger: Color get() = if (dark) Color(0xFFE57A73) else if (petrol) Color(0xFFFF9A8F) else Color(0xFFA9453D)
 }
@@ -602,6 +603,13 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
             .fillMaxSize().then(flight.anchor())
             .background(Brush.verticalGradient(if (mode == AtelierMode.LOBBY) listOf(LobbyPalette.Ground, LobbyPalette.Ground) else listOf(AtelierUi.WoodTop, AtelierUi.WoodBottom))),
     ) {
+        if (mode != AtelierMode.LOBBY && state?.over == false) {
+            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.royal_press),
+                null, contentScale=androidx.compose.ui.layout.ContentScale.Crop,modifier=Modifier.matchParentSize())
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(
+                AtelierUi.WoodTop.copy(alpha=.90f),AtelierUi.WoodTop.copy(alpha=.24f),
+                AtelierUi.WoodBottom.copy(alpha=.46f),AtelierUi.WoodBottom.copy(alpha=.76f)))))
+        }
         // The clock and score stay pinned on top while playing; only the content below scrolls.
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             val current = state
@@ -736,7 +744,7 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
                         SonHarfSoundFx.puzzleKey()
                         if (!busy && !hintLoading) { val current = state ?: return@AtelierSlot; flight.cancel(); state = current.unpickAt(index) }
                     }
-                    AtelierFeedbackLine(feedback)
+                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if(feedback==null)Color.Transparent else Color(0xDD151E28)),contentAlignment=Alignment.Center) { AtelierFeedbackLine(feedback) }
                     AtelierPool(current, language, flight) { tileId ->
                         SonHarfSoundFx.puzzleTap()
                         if (!busy && !hintLoading) {
@@ -853,7 +861,7 @@ private fun AtelierTopBar(seconds: Int, score: Int, onBack: () -> Unit) {
             pulse = seconds in 1..10,
         )
         Spacer(Modifier.width(8.dp))
-        AtelierChip(label = sh("Puan", "Score"), value = score.toString(), accent = AtelierUi.Green)
+        AtelierChip(label = sh("Puan", "Score"), value = score.toString(), accent = AtelierUi.Success)
     }
 }
 
@@ -893,7 +901,7 @@ private fun AtelierMascotRow(
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         // Visual companion only: no speech bubble, no pop-ups.
         if (eveOwned) EveMascotBody(
-            modifier = Modifier.size(width = 116.dp, height = 98.8.dp),
+            modifier = Modifier.size(width = 116.dp, height = 80.dp),
             action = action,
             actionKey = actionKey,
             emotion = mood,
@@ -903,13 +911,13 @@ private fun AtelierMascotRow(
             pendingCells = emptyList(),
             playerTurn = true,
             requestedEmotion = mood,
-            modifier = Modifier.size(98.8.dp),
+            modifier = Modifier.size(80.dp),
             actionKey = actionKey,
             action = action,
             skin = skin,
         )
         Spacer(Modifier.width(10.dp))
-        Text(hint, color = AtelierUi.InkMuted, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text(hint, color = AtelierUi.Ink, fontSize = 13.sp, modifier = Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).background(AtelierUi.Cream.copy(alpha=.94f)).padding(8.dp))
         if (hintsLeft > 0 || canBuyHint) {
             Spacer(Modifier.width(8.dp))
             OutlinedButton(
@@ -983,7 +991,7 @@ private fun AtelierPoolTile(letter: String, tileId: Long, position: Modifier, si
 
 @Composable
 private fun AtelierTasks(state: AtelierState, language: String) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(AtelierUi.WoodBottom.copy(alpha=.86f)).padding(7.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             if (state.everySetDone) sh("Tüm görevler tamam! Süre bitene kadar kelime kurmaya devam.", "All tasks done! Keep building words until time runs out.")
             else sh("Görev seti ${state.taskSet}/${state.taskSets} · ${state.completedTasks}/${state.totalTasks} görev", "Task set ${state.taskSet}/${state.taskSets} · ${state.completedTasks}/${state.totalTasks} tasks"),
@@ -992,7 +1000,7 @@ private fun AtelierTasks(state: AtelierState, language: String) {
             fontWeight = FontWeight.Black,
         )
         state.tasks.forEachIndexed { index, task -> AtelierTaskCard(index, task, language) }
-        Text(
+        if(state.rankedPlan.isNotEmpty()) Text(
             if (state.rankedPlan.isNotEmpty()) sh("Yedi harf görev seti boyunca kalır. Üç görev tamamlanınca yeni harfler gelir.", "The seven letters stay for the set. Complete all three tasks to receive new letters.")
             else sh("Bir kelime, uyduğu tüm görevleri aynı anda tamamlar.", "One word completes every task it fits at once."),
             color = AtelierUi.InkMuted,
@@ -1003,7 +1011,7 @@ private fun AtelierTasks(state: AtelierState, language: String) {
 
 @Composable
 private fun AtelierTaskCard(index: Int, task: AtelierTask, language: String) {
-    val background by animateColorAsState(if (task.done) AtelierUi.GreenSoft else AtelierUi.Cream, tween(300), label = "task-bg")
+    val background by animateColorAsState(if (task.done) AtelierUi.GreenSoft else AtelierUi.Cream.copy(alpha=.93f), tween(300), label = "task-bg")
     val pulse = remember { Animatable(1f) }
     LaunchedEffect(task.done) {
         if (task.done) {
@@ -1014,7 +1022,7 @@ private fun AtelierTaskCard(index: Int, task: AtelierTask, language: String) {
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 40.dp)
+            .heightIn(min = 35.dp)
             .graphicsLayer { scaleX = pulse.value; scaleY = pulse.value }
             .clip(RoundedCornerShape(14.dp))
             .background(background)
@@ -1036,7 +1044,7 @@ private fun AtelierTaskCard(index: Int, task: AtelierTask, language: String) {
         Text(
             atelierTaskText(task, language),
             modifier = Modifier.weight(1f),
-            color = if (task.done) AtelierUi.Green else AtelierUi.Ink,
+            color = if (task.done) AtelierUi.Success else AtelierUi.Ink,
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
         )
@@ -1115,7 +1123,7 @@ private fun AtelierFeedbackLine(feedback: AtelierFeedback?) {
         if (feedback != null) {
             Text(
                 feedback.text,
-                color = if (feedback.positive) AtelierUi.Green else AtelierUi.Danger,
+                color = if (feedback.positive) Color(0xFF96FFD2) else Color(0xFFFFBCA6),
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -1215,7 +1223,7 @@ private fun AtelierResult(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     if (task.done) "✓" else "–",
-                    color = if (task.done) AtelierUi.Green else AtelierUi.InkMuted,
+                    color = if (task.done) AtelierUi.Success else AtelierUi.InkMuted,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.width(24.dp),
@@ -1301,7 +1309,7 @@ private fun AtelierMatchProgressCard(seconds: Int, remaining: Int, state: Atelie
     val objective = if (best > state.score) sh("Rekor için ${best - state.score + 1} puan", "${best - state.score + 1} points to beat your best")
         else sh("Çıtayı yükselt: uzun kelime + görev + seri", "Raise the bar: long words + tasks + streaks")
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(AtelierUi.Cream)
-        .border(.8.dp, AtelierUi.Gold.copy(alpha = .4f), RoundedCornerShape(14.dp)).padding(10.dp),
+        .border(.8.dp, AtelierUi.Gold.copy(alpha = .5f), RoundedCornerShape(14.dp)).padding(7.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(title, color = AtelierUi.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -1315,7 +1323,7 @@ private fun AtelierMatchProgressCard(seconds: Int, remaining: Int, state: Atelie
             color = if (phase == AtelierMatchPhase.FINAL) AtelierUi.Gold else AtelierUi.Green,
             trackColor = AtelierUi.TileUsed,
         )
-        Text(objective, color = AtelierUi.Ink, fontSize = 12.sp, maxLines = 2)
+        if (best>state.score && best-state.score<200) Text(objective, color = AtelierUi.Ink, fontSize = 12.sp, maxLines = 2)
     }
 }
 

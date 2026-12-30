@@ -41,7 +41,7 @@ import java.time.Instant
             IconButton(onClick={if(selected==null) exit() else mode=null}) {
                 Icon(Icons.Rounded.ArrowBack,"Geri",tint=CircuitHeading)
             }
-            Text("AI TEST · "+(selected?.title ?: "Taht Arenası"),color=CircuitHeading,fontWeight=FontWeight.Bold)
+            Text((if(selected==null) "Antrenman" else if(selected==CircuitMode.CLUBS) "Kulüp Savaşı · 5×5" else selected.title),color=CircuitHeading,fontWeight=FontWeight.Bold)
         }
         if(selected==null) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -100,7 +100,7 @@ import java.time.Instant
         }
     }
     if(room.status=="finished") {
-        CircuitResult(room,"cpu0",false,"Yerel test · Ödülsüz",retry,exit,"Testlere dön","Tekrar oyna")
+        CircuitResult(room,"cpu0",false,"Antrenman · Ödülsüz",retry,exit,"Antrenmana dön","Tekrar oyna")
         return
     }
     key(room.phaseNo) {

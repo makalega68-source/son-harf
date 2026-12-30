@@ -70,9 +70,19 @@ internal fun CircuitStudio(
             else -> sh("Orijinal Obi", "Original Obi")
         } }) {
         if (!foreground) return@Box
+        if (asset=="castles" || asset=="obi") {
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(if(asset=="castles") R.drawable.citadel_valley else R.drawable.throne_library),
+                null, contentScale=androidx.compose.ui.layout.ContentScale.Crop,modifier=Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,
+                CircuitInk.copy(alpha=if(asset=="obi") .67f else .18f)))))
+        }
         if (asset == "obi") OriginalObi(emotion, event, Modifier.fillMaxSize())
         else if (lowRam || lite) CircuitCompatibleStage(asset, castles, event, lite)
         else CircuitLiveModel(asset, emotion, event, castles, aspect.coerceAtLeast(.2f))
+        if(asset=="castles" && !lite) castles.forEach { fort ->
+            key(fort.slot) { BattlementDust(fort) }
+        }
     }
 }
 
@@ -104,7 +114,7 @@ internal fun CircuitStudio(
         val extraTop=.15f
         // Filament's 28 mm lens uses a 24 mm vertical sensor. Include depth so even
         // the nearest corner fits; the coronation has its own authored motion envelope.
-        val distance=(maxOf(half[1]+extraTop*.5f,half[0]/aspect)*(28f/12f)+half[2])*1.18f
+        val distance=(maxOf(half[1]+extraTop*.5f,half[0]/aspect)*(28f/12f)+half[2])*(if(asset=="castles") 1.01f else 1.18f)
         floatArrayOf(center[0],center[1]+extraTop*.5f,center[2],distance.coerceAtLeast(1f))
     }
     LaunchedEffect(model, aspect) {
@@ -138,7 +148,7 @@ internal fun CircuitStudio(
             }
             if (asset == "castles") rig.apply(forts, frame)
             camera.position=Position(framing[0]+sin(elapsed*.45f)*framing[3]*.012f,
-                framing[1],framing[2]+framing[3])
+                framing[1]+(if(asset=="castles") .86f else 0f),framing[2]+framing[3])
             camera.lookAt(Position(framing[0],framing[1],framing[2]))
         },
     )
@@ -147,7 +157,7 @@ internal fun CircuitStudio(
 private class CircuitCastleRig(engine: Engine, asset: FilamentAsset) {
     private val tm = engine.transformManager
     private val soldierNames=(-1..1).filter{it!=0}.flatMap{side->(0..3).map{"Soldier${side}_$it"}}
-    private val names = (0..2).flatMap { slot -> listOf("Wall$slot") + (-1..1).map { "Flag${slot}_$it" } } + soldierNames
+    private val names = (0..2).flatMap { slot -> listOf("Wall$slot") + (-1..1).map { "Flag${slot}_$it" } } + soldierNames + soldierNames.flatMap { n -> listOf(n.replace("Soldier","Spear"),n.replace("Soldier","Leg")+"_1",n.replace("Soldier","Leg")+"_-1") }
     private val instances = names.mapNotNull { name ->
         val entity = asset.getFirstEntityByName(name)
         if (entity == 0) null else name to entity
@@ -187,18 +197,37 @@ private class CircuitCastleRig(engine: Engine, asset: FilamentAsset) {
             instances[name]?.let { entity ->
                 val id=tm.getInstance(entity)
                 rest.getValue(name).copyInto(matrix)
-                matrix[13] -= (1f - visual.wallHealth / 100f) * .53f
+                matrix[5] *= .25f + .75f * visual.wallHealth / 100f
+                matrix[12] += visual.impact * .041f * sin((frame % 1_000_000_000L)*.00000007f)
                 tm.setTransform(id, matrix)
             }
         }
-        if(strike>0f) soldierNames.forEach { name ->
+        soldierNames.forEach { name ->
             val entity=instances[name] ?: return@forEach
             val id=tm.getInstance(entity)
-            // The GLB animator restored this frame's base march before this event offset.
-            tm.getTransform(id,matrix)
-            matrix[12]+=(targetX-matrix[12]).coerceIn(-1.2f,1.2f)*.18f*strike
-            matrix[13]+=.045f*strike
+            val base=rest.getValue(name)
+            base.copyInto(matrix)
+            val phase=(frame%4_000_000_000L)/1_000_000_000f * 6.283185f + base[12]*2.8f
+            val step=sin(phase)
+            val advance=sin(strike*3.141593f)
+            matrix[12]+=(targetX-base[12]).coerceIn(-1.2f,1.2f)*.31f*advance
+            matrix[13]+=.013f*kotlin.math.abs(step)+.022f*advance
+            matrix[14]+=.046f*step
+            val turn=if(base[12]<0f) .44f else -.44f
+            matrix[0]=kotlin.math.cos(turn);matrix[2]=-sin(turn)
+            matrix[8]=sin(turn);matrix[10]=matrix[0]
             tm.setTransform(id,matrix)
+            fun rotateChild(key:String,angle:Float) {
+                val child=instances[key] ?: return
+                rest.getValue(key).copyInto(matrix)
+                matrix[5]=kotlin.math.cos(angle);matrix[6]=sin(angle)
+                matrix[9]=-matrix[6];matrix[10]=matrix[5]
+                tm.setTransform(tm.getInstance(child),matrix)
+            }
+            val leg=name.replace("Soldier","Leg")
+            rotateChild(leg+"_1",step*.33f)
+            rotateChild(leg+"_-1",-step*.33f)
+            rotateChild(name.replace("Soldier","Spear"),.16f+.09f*step+.97f*advance)
         }
     }
 }
@@ -341,6 +370,39 @@ private class CircuitCastleRig(engine: Engine, asset: FilamentAsset) {
                 block(x+3f,99f,14f,2f,Color.White,ivory,1f)
                 drawLine(brass.copy(.52f),point(x+3f,115f),point(x+17f,115f),1.1f*u)
             }
+        }
+    }
+}
+
+@Composable private fun BattlementDust(fort:CircuitCastle) {
+    var old by remember { mutableStateOf(fort) }
+    val pulse=remember { androidx.compose.animation.core.Animatable(1f) }
+    var repair by remember { mutableStateOf(false) }
+    LaunchedEffect(fort.owner,fort.health,fort.captures) {
+        if(old==fort) return@LaunchedEffect
+        val captured=old.owner!=fort.owner || old.captures!=fort.captures
+        repair=!captured && old.health<fort.health
+        old=fort
+        pulse.snapTo(0f)
+        pulse.animateTo(1f,androidx.compose.animation.core.tween(if(captured) 885 else 540,
+            easing=androidx.compose.animation.core.LinearEasing))
+    }
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        val t=pulse.value
+        if(t>=1f)return@Canvas
+        val u=minOf(size.width/6.25f,size.height/2.25f)
+        val cx=center.x+(fort.slot-1)*1.90f*u
+        val cy=center.y+.33f*u
+        val tint=if(repair) Color(0xFF84FFDC) else Color(0xFFFFAB47)
+        val radius=u*(.18f+.54f*t)
+        val p=Offset(cx,cy)
+        drawCircle(Brush.radialGradient(listOf(tint.copy(alpha=.83f*(1-t)),Color.Transparent),p,radius),radius,p)
+        for(i in 0..24) {
+            val speed=.55f+(i%7)*.18f
+            val x=cx+u*sin(i*2.4f)*(.09f+t*.67f)
+            val y=cy+u*(if(repair) -speed*t else t*(1.86f*t-speed))
+            if(y<cy+u*.28f) drawCircle((if(i%3==0 && !repair) Color(0xFF5A3927) else tint).copy(alpha=1-t),
+                u*(.013f+.005f*(i%4)),Offset(x,y))
         }
     }
 }

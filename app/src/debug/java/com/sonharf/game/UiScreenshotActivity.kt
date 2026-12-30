@@ -164,6 +164,23 @@ private fun WalnutIvoryScreenshotFixture() {
  val players=listOf(ThroneRow(1,"preview-1","Ümit",1189,gender="erkek"),ThroneRow(2,"preview-2","Selin",357,gender="kadın"),ThroneRow(3,"preview-3","Arda",120,gender="erkek"))
  val me=ProfileDto("preview-1","Ümit",gender="erkek",rating=617)
  when(stage) {
+  "fort-playable" -> {
+    val game=remember { PracticeWar("clubs","tr",setOf("kal","kale"),listOf("kaleauu")).also { it.begin(0) } }
+    var typed by remember { mutableStateOf("") }
+    var state by remember { mutableStateOf(game.view()) }
+    var note by remember { mutableStateOf("") }
+    var slot by remember { mutableIntStateOf(1) }
+    var repair by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize().background(CircuitBackground).statusBarsPadding().navigationBarsPadding()) {
+        CircuitMatch(state,"cpu0",3500L,typed,slot,repair,false,note,
+          onWord={ typed=it }, onTarget={slot=it}, onDefense={repair=it},onSubmit={
+            val problem=game.submit(typed,slot,repair,3500L)
+            note=problem?:"Kaydedildi"
+            if(problem==null) typed=""
+            state=game.view()
+          })
+    }
+  }
   "circuit-castle-motion" -> CircuitCastleMotionReview()
   "circuit-mind", "circuit-castles", "circuit-final", "circuit-result", "circuit-obi" -> CircuitReview(stage)
   "workshop-ai" -> WorkshopAiScreen(onBack = {})

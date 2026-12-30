@@ -645,6 +645,30 @@ class PremierFinalDeviceTest {
         } finally { close(activity) }
     }
 
+    @Test fun castleTileInputWithoutKeyboard() = compactDisplay {
+        val activity=launchStage("petrol","fort-playable","game_stage")
+        try {
+            await("Raftaki K")
+            SystemClock.sleep(1400)
+            capture("rack","Game-fort")
+            assertFalse(nodes().any { matches(it,"Harf Q") || matches(it,"GÖNDER") })
+            touch("Raftaki K");await("Çıkar K")
+            touch("Raftaki A");await("Çıkar A")
+            touch("Raftaki L");await("Çıkar L")
+            touch("Çıkar A");await("Raftaki A")
+            touch("Temizle")
+            SystemClock.sleep(300)
+            touch("Raftaki K");await("Çıkar K")
+            touch("Raftaki A");await("Çıkar A")
+            touch("Raftaki L");await("Çıkar L")
+            touch("Raftaki E");await("Çıkar E")
+            capture("word","Game-fort")
+            touch("Saldır")
+            await("36 / 100")
+            capture("hit","Game-fort")
+        } finally {close(activity)}
+    }
+
     @Test fun castleMotionRendersDamageRepairAndOwnershipTransitions() {
         val activity=launchStage("classic","circuit-castle-motion","game_stage")
         try {
