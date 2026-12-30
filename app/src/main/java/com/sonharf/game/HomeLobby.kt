@@ -17,6 +17,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -536,7 +538,8 @@ internal fun WeeklyHallPanel(people:List<HallScore>?,teams:List<HallScore>?,poin
 
 @Composable
 private fun RowScope.HallColumn(title:String,rows:List<HallScore>?,loading:Boolean,open:()->Unit) {
-    Column(Modifier.weight(1f).heightIn(min=78.dp).clickable(role=androidx.compose.ui.semantics.Role.Button,onClick=open)
+    val destinationLabel=if(title==sh("Oyuncular","Players")) sh("Oyuncu sıralaması","Player ranking") else sh("Kulüp sıralaması","Club ranking")
+    Column(Modifier.weight(1f).heightIn(min=78.dp).semantics { contentDescription=destinationLabel }.clickable(role=androidx.compose.ui.semantics.Role.Button,onClick=open)
         .padding(horizontal=8.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically) {
             Text(title,Modifier.weight(1f),fontWeight=FontWeight.Black,color=Color.White,fontSize=14.sp,lineHeight=20.sp)

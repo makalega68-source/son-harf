@@ -654,8 +654,8 @@ class PremierFinalDeviceTest {
             touch("PRO"); await("vip")
             touch("Maskot al"); await("shop")
             touch("Kulüp"); await("nav2")
-            touch("Oyuncular"); await("solo")
-            touch("Kulüpler"); await("team")
+            touch("Oyuncu sıralaması"); await("solo")
+            touch("Kulüp sıralaması"); await("team")
         } finally { close(activity) }
     }
 

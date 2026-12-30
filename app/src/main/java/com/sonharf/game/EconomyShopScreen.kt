@@ -80,7 +80,7 @@ fun EconomyShopScreen(
                 }
             }
             IconButton(onClick=onCollection){Icon(Icons.Rounded.Checkroom,sh("Koleksiyonum","My collection"),tint=LobbyPalette.Ink)}
-            IconButton(onClick={tab=8}){Icon(Icons.Rounded.Redeem,sh("Ödüller","Rewards"),tint=LobbyPalette.Gold)}
+            IconButton(onClick = { tab = 8 }){Icon(Icons.Rounded.Redeem,sh("Ödüller","Rewards"),tint=LobbyPalette.Gold)}
         }
         Box(Modifier.weight(1f)) {
             // Mascot characters, each a permanent Google Play product.
