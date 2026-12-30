@@ -39,11 +39,8 @@ internal fun EntryActions(
     val gold = Color(0xFFFFD77F)
     val muted = Color(0xFFB2D2DB)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(sh("Hoş geldin", "Welcome"), fontWeight = FontWeight.Black, color = ivory, fontSize = 27.sp,
-            lineHeight = 32.sp, textAlign = TextAlign.Center)
-        Text(sh("İlerlemeni her cihazda sürdürmek için giriş yap.", "Sign in to keep your progress across devices."),
-            color = muted, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
+        verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        PremiumRule(width=112.dp)
         if (PlayerAccount.googleAvailable) {
             Surface(
                 onClick = { onGoogle(browser) }, enabled = !busy,
@@ -84,11 +81,7 @@ internal fun EntryActions(
             Text(sh("E-posta ile giriş yap", "Sign in with email"), fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            HorizontalDivider(Modifier.weight(1f), color=muted.copy(.23f))
-            Text(sh("veya", "or"), color = muted, fontSize = 13.sp)
-            HorizontalDivider(Modifier.weight(1f), color=muted.copy(.23f))
-        }
+
         DuelAction(onGuest, color = Color(0xFF136452), edge = Color(0xFF04372E),
             modifier = Modifier.fillMaxWidth().height(59.dp), enabled = !busy) {
             Row(verticalAlignment = Alignment.CenterVertically) {

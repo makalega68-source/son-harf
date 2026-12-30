@@ -27,7 +27,7 @@ import com.sonharf.game.data.*
 import kotlinx.coroutines.launch
 
 @Composable
-fun CompetitionHubScreen(onBack: () -> Unit, clubEntry: Boolean = false) {
+fun CompetitionHubScreen(onBack: () -> Unit, clubEntry: Boolean = false, startClubTable:Boolean=false, startWeekly:Boolean=false) {
     var clubWar by remember { mutableStateOf(false) }
     if (clubWar) {
         CompetitionCircuitScreen(onBack = { clubWar = false }, initialMode = "clubs")
@@ -42,15 +42,17 @@ fun CompetitionHubScreen(onBack: () -> Unit, clubEntry: Boolean = false) {
         }
         androidx.activity.compose.BackHandler(onBack = onBack)
         Column(Modifier.fillMaxSize().background(SonHarfBg)) {
-            MainScreenHeader(title = sh("Kulüp Merkezi", "Club Centre"), subtitle = sh("Üyeler · Sohbet · Haftalık görevler", "Members · Chat · Weekly missions"), onBack = onBack)
-            OutlinedButton(onClick = { clubWar = true }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                Text(sh("KULÜP SAVAŞLARI · 5'E 5", "CLUB WARS · 5 VS 5"), color = SonHarfGold)
+            Row(Modifier.fillMaxWidth().padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { MainScreenHeader(title=sh("Kulüp","Club"),subtitle="",onBack=onBack) }
+                Button(onClick={clubWar=true},colors=ButtonDefaults.buttonColors(containerColor=LobbyBrand.Gold,contentColor=Color(0xFF271B08))) {
+                    Text(sh("Savaş · 5’e 5","War · 5v5"),fontWeight=FontWeight.Black)
+                }
             }
-            Box(Modifier.weight(1f)) { ClubCompetitionTab(onChat={room=it}) }
+            Box(Modifier.weight(1f)) { ClubCompetitionTab(initialTable=startClubTable,onChat={room=it}) }
         }
         return
     }
-    var showThrone by remember { mutableStateOf(true) }
+    var showThrone by remember { mutableStateOf(!startWeekly) }
     var tab by remember { mutableIntStateOf(0) }
     var arena by remember { mutableStateOf(false) }
     if (arena) {
@@ -62,16 +64,16 @@ fun CompetitionHubScreen(onBack: () -> Unit, clubEntry: Boolean = false) {
         return
     }
     // Leagues, Cup and Rivals open from the Throne's top buttons, so back always returns there.
-    androidx.activity.compose.BackHandler { showThrone = true }
+    androidx.activity.compose.BackHandler { if(startWeekly && tab==0) onBack() else if(startWeekly) tab=0 else showThrone = true }
     Column(Modifier.fillMaxSize().background(SonHarfBg)) {
         if (tab == 0) {
-            CompetitionRankingView(onCup = { tab = 1 }, onRivals = { tab = 2 })
+            CompetitionRankingView(back=if(startWeekly) onBack else null,onCup = { tab = 1 }, onRivals = { tab = 2 })
         } else {
             Box(Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
                 MainScreenHeader(
                     title = if (tab == 1) sh("Haftalık Kupa", "Weekly Cup") else sh("Rakipler", "Rivals"),
                     subtitle = "",
-                    onBack = { showThrone = true },
+                    onBack = { if(startWeekly) tab=0 else showThrone = true },
                 )
             }
             Box(Modifier.weight(1f)) {
@@ -85,7 +87,7 @@ fun CompetitionHubScreen(onBack: () -> Unit, clubEntry: Boolean = false) {
 }
 
 @Composable
-internal fun ClubCompetitionTab(onChat:(ConversationRoom)->Unit) {
+internal fun ClubCompetitionTab(initialTable:Boolean=false,onChat:(ConversationRoom)->Unit) {
     val backend = remember { if (SupabaseProvider.configured) OnlineGameBackend() else null }
     val scope = rememberCoroutineScope()
     var myClub by remember { mutableStateOf<MyClubDto?>(null) }
@@ -106,7 +108,7 @@ internal fun ClubCompetitionTab(onChat:(ConversationRoom)->Unit) {
     var createOpen by remember { mutableStateOf(false) }
     var leaveConfirm by remember { mutableStateOf(false) }
     var challengePickerOpen by remember { mutableStateOf(false) }
-    var clubSection by remember { mutableIntStateOf(0) }
+    var clubSection by remember { mutableIntStateOf(if(initialTable) 4 else 0) }
 
     suspend fun reload() {
         val b = backend ?: return

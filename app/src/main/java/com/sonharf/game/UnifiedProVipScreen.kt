@@ -82,8 +82,7 @@ internal fun UnifiedProVipScreen(
     ) {
         item {
             MainScreenHeader(
-                title = "KELİME TAHTI PRO",
-                subtitle = sh("Oyun keyfine daha fazlasını ekle", "More ways to enjoy your game"),
+                title = sh("Üyelik","Membership"), subtitle = "",
                 onBack = onBack,
             )
         }
@@ -93,14 +92,13 @@ internal fun UnifiedProVipScreen(
         item {
             Surface(shape=RoundedCornerShape(28.dp),color=LobbyBrand.Band,border=BorderStroke(1.dp,Color(0xFFD8BA76))) {
                 Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(LobbyBrand.Sky,LobbyBrand.Band)))
-                    .padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                    .padding(12.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)) {
                     Icon(Icons.Rounded.WorkspacePremium,null,tint=Color(0xFFE7C984),modifier=Modifier.size(52.dp))
-                    Text("KELİME TAHTI",color=Color.White,fontSize=15.sp,letterSpacing=2.sp,fontWeight=FontWeight.Medium)
+
                     Text("PRO",color=Color(0xFFE7C984),fontSize=36.sp,letterSpacing=5.sp,fontWeight=FontWeight.Bold)
-                    HorizontalDivider(Modifier.width(56.dp),color=Color(0xFFE7C984).copy(alpha=.5f))
-                    Text(sh("Oyuna odaklan. Tarzını göster.","Focus on play. Show your style."),color=Color.White,fontSize=15.sp,textAlign=TextAlign.Center)
+
                     Surface(shape=RoundedCornerShape(50),color=Color.White.copy(alpha=.1f)) {
-                        Text(if(active) sh("Üyeliğin aktif","Membership active") else sh("Deneyimini yükselt","Upgrade your experience"),
+                        Text(if(active) sh("Üyeliğin aktif","Membership active") else sh("PRO ayrıcalıkları","Upgrade your experience"),
                             Modifier.padding(horizontal=16.dp,vertical=7.dp),color=Color(0xFFE7C984),fontSize=12.sp,fontWeight=FontWeight.Bold)
                     }
                 }

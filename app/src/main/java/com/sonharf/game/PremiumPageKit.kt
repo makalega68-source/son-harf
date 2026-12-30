@@ -36,18 +36,14 @@ internal object PremiumKit {
     val goldText: Brush get() = Brush.verticalGradient(listOf(GoldLight, Rim, GoldDeep))
 }
 
-/** Petrol gradient with the faint board grid and a soft gold light at the top. */
 @Composable
 internal fun PremiumMenuBackdrop(modifier: Modifier = Modifier) {
-    Canvas(modifier.background(Brush.verticalGradient(listOf(LobbyBrand.Sky, LobbyBrand.Band, LobbyBrand.NavBar)))) {
-        val cell = 44.dp.toPx()
-        val line = LobbyBrand.Grid.copy(alpha = .28f)
-        var x = 0f
-        while (x < size.width) { drawLine(line, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx()); x += cell }
-        var y = 0f
-        while (y < size.height) { drawLine(line, Offset(0f, y), Offset(size.width, y), 1.dp.toPx()); y += cell }
-        drawRect(Brush.radialGradient(listOf(LobbyBrand.Gold.copy(alpha = .13f), Color.Transparent),
-            center = Offset(size.width * .5f, 0f), radius = size.width * .9f))
+    Box(modifier.background(LobbyBrand.NavBar)) {
+        androidx.compose.foundation.Image(rememberArtPainter(R.drawable.throne_library), null,
+            modifier=Modifier.matchParentSize(),contentScale=androidx.compose.ui.layout.ContentScale.Crop,
+            alignment=Alignment.TopCenter,alpha=.28f)
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(
+            LobbyBrand.Band.copy(.25f),LobbyBrand.NavBar.copy(.72f),LobbyBrand.NavBar))))
     }
 }
 

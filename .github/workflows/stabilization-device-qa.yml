@@ -1,7 +1,7 @@
 name: Stabilization Android Device QA
 on:
   push:
-    branches: [codex/kelime-tahti-battle-v72, codex/sonharf-final-polish-20261230, codex/kelime-tahti-stabilization, codex/kelime-tahti-village-20261229]
+    branches: [codex/kelime-tahti-lobby-v73, codex/sonharf-final-polish-20261230, codex/kelime-tahti-stabilization, codex/kelime-tahti-village-20261229]
     paths:
       - 'app/src/main/java/com/sonharf/game/PremierWordDuelScreen.kt'
       - 'app/src/main/java/com/sonharf/game/MainSettingsVipScreen.kt'

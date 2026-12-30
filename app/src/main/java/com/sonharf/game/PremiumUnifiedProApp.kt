@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
 private enum class PremiumDestination {
-    HOME, PROGRESS, MY_GAMES, GAMES, COMPETE, PROFILE, COLLECTION,
+    HOME, CLUB, CLUB_TABLE, WEEKLY, PROGRESS, MY_GAMES, GAMES, COMPETE, PROFILE, COLLECTION,
     LAST_LETTER, SIEGE, WORD_WORKSHOP, CIRCUIT,
     ACTIVITY, EVENTS, RIVALS, SOCIAL, SETTINGS, ACCOUNT, PROFILE_DETAILS, SHOP, PRO, PRIVATE_ROOM, MASCOT_CHAT
 }
@@ -42,7 +42,7 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
     val backend = remember { OnlineGameBackend() }
     var destination by remember { mutableStateOf(PremiumDestination.HOME) }
     var arenaInvitation by rememberSaveable { mutableStateOf("") }
-    var clubEntry by remember { mutableStateOf(false) }
+
     var gameReturn by remember { mutableStateOf(PremiumDestination.HOME) }
     var gamesTab by remember { mutableIntStateOf(0) }
     var shopInitialTab by rememberSaveable { mutableIntStateOf(0) }
@@ -284,12 +284,15 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
             // Menu pages: the workshop countdown band, then the five-tab bar
             // (Mağaza · Taht · Oyna · Arkadaşlar · Profil) on the main pages.
             bottomBar = {
-                val tab = lobbyTabs.indexOf(destination)
+                val tab = if (destination in setOf(PremiumDestination.CLUB,PremiumDestination.CLUB_TABLE,PremiumDestination.WEEKLY)) 1 else lobbyTabs.indexOf(destination)
                 if (!inGame) Column {
-                    if (destination == PremiumDestination.COMPETE) WorkshopPodiumTicker()
+
                     // The Arkadaşlar tab carries the count of new friend requests and invitations.
                     if (tab >= 0) LobbyBottomBar(selected = tab, badges = mapOf(3 to incomingSocialCount)) { index ->
-                        clubEntry = false
+                        if (index == 2 && destination == PremiumDestination.HOME) {
+                            destination = PremiumDestination.CLUB
+                            return@LobbyBottomBar
+                        }
                         if (index == 0) shopInitialTab = 0
                         destination = lobbyTabs[index]
                     } else Spacer(Modifier.navigationBarsPadding())
@@ -300,7 +303,7 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
             // add statusBarsPadding() themselves (the game arenas) no longer get a second, empty band on top.
             Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
                 // Menu pages sit on the premium petrol board; the arenas draw their own ground.
-                if (!inGame && SonHarfCosmetics.petrolMenus) PremiumMenuBackdrop(Modifier.matchParentSize())
+                if (!inGame && destination != PremiumDestination.HOME && SonHarfCosmetics.petrolMenus) PremiumMenuBackdrop(Modifier.matchParentSize())
                 // Clean paper menus; the game arenas retain their own surfaces.
                 key(destination, gameLaunchRevision) {
                 when (destination) {
@@ -320,7 +323,10 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                         onLastLetter = { openGame(PremiumDestination.LAST_LETTER, lastLetterLanguage) },
                         onProgress = { destination = PremiumDestination.PROGRESS },
                         onArena = { destination = PremiumDestination.CIRCUIT },
-                        onClubs = { clubEntry = true; destination = PremiumDestination.COMPETE },
+                        onClubs = { destination = PremiumDestination.CLUB },
+                        onMascots = { shopInitialTab = 4; destination = PremiumDestination.SHOP },
+                        onClubTable = { destination = PremiumDestination.CLUB_TABLE },
+                        onWeekly = { destination = PremiumDestination.WEEKLY },
                         onCosmetics = { shopInitialTab = 0; destination = PremiumDestination.SHOP },
                         gameLanguage = SonHarfUiState.language,
                         // One switch for the whole app: menus and the word language of every game.
@@ -341,10 +347,13 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                         onLastLetter = { openGame(PremiumDestination.LAST_LETTER, lastLetterLanguage) },
                         onWorkshop = { openGame(PremiumDestination.WORD_WORKSHOP, workshopLanguage) },
                     )
-                    PremiumDestination.COMPETE -> CompetitionHubScreen(
-                        clubEntry = clubEntry,
-                        onBack = { clubEntry = false; destination = PremiumDestination.HOME },
-                    )
+                    PremiumDestination.COMPETE, PremiumDestination.CLUB, PremiumDestination.CLUB_TABLE, PremiumDestination.WEEKLY ->
+                        CompetitionHubScreen(
+                            clubEntry = destination == PremiumDestination.CLUB || destination == PremiumDestination.CLUB_TABLE,
+                            startClubTable = destination == PremiumDestination.CLUB_TABLE,
+                            startWeekly = destination == PremiumDestination.WEEKLY,
+                            onBack = { destination = PremiumDestination.HOME },
+                        )
                     PremiumDestination.PROGRESS -> PlayerJourney(backend,
                         onBack = { destination = PremiumDestination.HOME },
                         onPlay = { openGame(PremiumDestination.LAST_LETTER,lastLetterLanguage) },

@@ -301,6 +301,20 @@ private fun WalnutIvoryScreenshotFixture() {
   }
   "sculpted-board" -> SculptedSiegeReview()
   "fallback"->FallbackRuntimeFixture()
+  "hall" -> {
+      var pressed by remember { mutableStateOf("") }
+      Column(Modifier.fillMaxSize().background(LobbyBrand.NavBar).statusBarsPadding()) {
+          Box(Modifier.weight(1f)) {
+              LobbyHall(1240,false,0,{},{pressed="vip"},{pressed="shop"},{},{},{},{},{},
+                  menu={Text("☰",color=Color.White,modifier=Modifier.padding(12.dp),fontSize=24.sp)},companion={},
+                  podium={ WeeklyHallPanel(listOf(HallScore("Deniz",920),HallScore("Ece",785),HallScore("Bora",680)),
+                      listOf(HallScore("Kuzey",4300),HallScore("Anka",3270),HallScore("Efeler",2980)),650L,false,
+                      {pressed="solo"},{pressed="team"}) })
+              if(pressed.isNotEmpty()) Text(pressed,color=Color.White)
+          }
+          LobbyBottomBar(2) { pressed="nav$it" }
+      }
+  }
   "entry" -> EntryReview()
   "google-return" -> GoogleReturnReview()
   "third-round" -> DuelReview(expert = false, clock = true)

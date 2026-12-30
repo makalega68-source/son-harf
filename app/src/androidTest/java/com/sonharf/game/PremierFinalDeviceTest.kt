@@ -645,6 +645,18 @@ class PremierFinalDeviceTest {
         } finally { close(activity) }
     }
 
+    @Test fun weeklyHallTargets() {
+        val activity=launchStage("petrol","hall","game_stage")
+        try {
+            await("PRO")
+            SystemClock.sleep(1500)
+            capture("hall","Game-weekly")
+            touch("PRO"); await("vip")
+            touch("Maskot al"); await("shop")
+            touch("Kulüp"); await("nav2")
+        } finally { close(activity) }
+    }
+
     @Test fun castleTileInputWithoutKeyboard() = compactDisplay {
         val activity=launchStage("petrol","fort-playable","game_stage")
         try {

@@ -107,7 +107,7 @@ internal fun MainScreenHeader(
     onAction: (() -> Unit)? = null,
 ) {
     val premium = SonHarfCosmetics.petrolMenus
-    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = 4.dp),
+    Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (onBack != null) {
@@ -121,12 +121,12 @@ internal fun MainScreenHeader(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (premium) {
                 // Gold engraved title with a small ornament rule, the lobby's premium heading.
-                Text(title, fontSize = 27.sp, lineHeight = 31.sp, fontWeight = FontWeight.Black,
+                Text(title, fontSize = 23.sp, lineHeight = 27.sp, fontWeight = FontWeight.Black,
                     style = androidx.compose.ui.text.TextStyle(brush = PremiumKit.goldText,
                         shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = .45f), androidx.compose.ui.geometry.Offset(0f, 3f), 6f)))
-                PremiumRule(width = 120.dp)
+
             } else {
-                Text(title, color = LobbyPalette.Ink, fontSize = 27.sp, lineHeight = 31.sp,
+                Text(title, color = LobbyPalette.Ink, fontSize = 23.sp, lineHeight = 27.sp,
                     fontWeight = FontWeight.Black)
             }
             if (subtitle.isNotBlank()) {

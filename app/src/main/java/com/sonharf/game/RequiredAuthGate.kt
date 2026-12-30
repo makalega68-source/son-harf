@@ -512,7 +512,7 @@ fun RequiredAuthGate(onAuthenticated: () -> Unit) {
             contentAlignment = Alignment.TopCenter,
         ) {
             // Keep email and guest play within reach after an unsuccessful account hand-off.
-            val controls = 444.dp + (if (showAlternative) 54.dp else 0.dp) + (if (notice.isNotBlank()) 86.dp else 0.dp)
+            val controls = 327.dp + (if (showAlternative) 54.dp else 0.dp) + (if (notice.isNotBlank()) 86.dp else 0.dp)
             val artHeight = (maxHeight - controls).coerceIn(if (showAlternative) 188.dp else 235.dp,
                 (maxWidth * .94f).coerceIn(235.dp, 390.dp))
             Column(
@@ -800,8 +800,8 @@ private fun QuickPlayCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
     ) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(sh("Adını yaz, hemen oyna!", "Pick a name and play now!"), color = AuthUi.Text, fontSize = 18.sp, fontWeight = FontWeight.Black)
-            Text(sh("İlerlemeni başka bir cihaza taşımak için daha sonra Google hesabını bağlayabilirsin.", "You can link Google later to take your progress to another device."), color = AuthUi.Muted, fontSize = 13.sp)
+            Text(sh("Oyuncunu oluştur", "Pick a name and play now!"), color = AuthUi.Text, fontSize = 18.sp, fontWeight = FontWeight.Black)
+            Text(sh("İlerlemeni taşımak için daha sonra Google’ı bağlayabilirsin.", "You can link Google later to take your progress to another device."), color = AuthUi.Muted, fontSize = 13.sp)
             OutlinedTextField(
                 displayName,
                 onNameChange,
@@ -868,16 +868,10 @@ private fun AuthBrandHeader() {
         androidx.compose.foundation.Image(
             painter = rememberArtPainter(R.drawable.kelime_tahti_brand_logo),
             contentDescription = "KELİME TAHTI",
-            modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth().height(100.dp),
+            modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth().height(76.dp),
             contentScale = androidx.compose.ui.layout.ContentScale.Fit,
         )
-        Text(
-            sh("Kelimeni kur, tahtı fethet.", "Build your words, claim the throne."),
-            color = AuthUi.Lavender,
-            fontWeight = FontWeight.Bold,
-            fontSize = 15.sp,
-            textAlign = TextAlign.Center,
-        )
+
     }
 }
 

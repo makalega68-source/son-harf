@@ -37,7 +37,7 @@ private val RankBronze = Color(0xFFB0835A)
 
 /** Rekabet ana görünümü (08): lig kartı, haftalık kürsü, Haftalık/Genel sıralama ve oyuncunun satırı. */
 @Composable
-internal fun CompetitionRankingView(onCup: () -> Unit, onRivals: () -> Unit) {
+internal fun CompetitionRankingView(back:(()->Unit)?=null,onCup: () -> Unit, onRivals: () -> Unit) {
     val backend = remember { if (SupabaseProvider.configured) OnlineGameBackend() else null }
     var period by rememberSaveable { mutableIntStateOf(0) }
     var profile by remember { mutableStateOf<ProfileDto?>(OwnProfile.snapshot()) }
@@ -75,7 +75,7 @@ internal fun CompetitionRankingView(onCup: () -> Unit, onRivals: () -> Unit) {
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item { HfTitleRule(sh("Taht", "Throne"), fontSize = 34.sp) }
+        item { if(back!=null) MainScreenHeader(sh("Oyuncular","Players"),"",onBack=back) else HfTitleRule(sh("Taht", "Throne"), fontSize = 34.sp) }
         item { RankingLeagueCard(profile) }
         // Gold and ivory podium art; its banner already reads "Haftalık Sıralama".
         item { RankingPodium(weekly.take(3), loading) }
