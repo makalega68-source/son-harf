@@ -180,9 +180,9 @@ internal fun HomeLobbyScreen(
             }
 
             // Brand stage.
-            Box(Modifier.fillMaxWidth().height(103.dp).padding(horizontal = 32.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
-                Image(rememberArtPainter(R.drawable.kelime_tahti_brand_logo), sh("Kelime Tahtı", "Word Throne"),
-                    contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().duelEntrance())
+            Box(Modifier.fillMaxWidth().height(103.dp).padding(horizontal = 16.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
+                Image(rememberArtPainter(R.drawable.kt_crown_wordmark), sh("Kelime Tahtı", "Word Throne"),
+                    contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
             }
 
             // Player card: photo, name with win rate and rating, and the league badge with its "?".
