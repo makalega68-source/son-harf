@@ -1,7 +1,7 @@
 name: Kelime Tahti signed phone test
 on:
   push:
-    branches: ['codex/kelime-tahti-lobby-v73']
+    branches: ['codex/kelime-tahti-arena-v74']
     paths:
       - 'app/**'
       - '.github/workflows/phone-v69.yml'
@@ -48,18 +48,18 @@ jobs:
           APKSIGNER="${ANDROID_HOME}/build-tools/36.0.0/apksigner"
           "$APKSIGNER" sign --ks "$RUNNER_TEMP/upload.jks" --ks-key-alias "$SIGN_KEY_ALIAS" \
             --ks-pass env:SIGN_STORE_PASSWORD --key-pass env:SIGN_KEY_PASSWORD \
-            --out Kelime-Tahti-v73.apk app/build/outputs/apk/releaseCheck/app-releaseCheck.apk
-          "$APKSIGNER" verify --print-certs Kelime-Tahti-v73.apk | grep -i "SHA-256"
+            --out Kelime-Tahti-v74.apk app/build/outputs/apk/releaseCheck/app-releaseCheck.apk
+          "$APKSIGNER" verify --print-certs Kelime-Tahti-v74.apk | grep -i "SHA-256"
           rm -f "$RUNNER_TEMP/upload.jks"
 
-          "$APKSIGNER" verify --verbose Kelime-Tahti-v73.apk
-          "${ANDROID_HOME}/build-tools/36.0.0/aapt" dump badging Kelime-Tahti-v73.apk | grep "^package: name='com.sonharf.game' versionCode='73'"
-          sha256sum Kelime-Tahti-v73.apk | tee SHA256.txt
+          "$APKSIGNER" verify --verbose Kelime-Tahti-v74.apk
+          "${ANDROID_HOME}/build-tools/36.0.0/aapt" dump badging Kelime-Tahti-v74.apk | grep "^package: name='com.sonharf.game' versionCode='74'"
+          sha256sum Kelime-Tahti-v74.apk | tee SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Phone-v73
+          name: Phone-v74
           path: |
-            Kelime-Tahti-v73.apk
+            Kelime-Tahti-v74.apk
             SHA256.txt
           retention-days: 1
           if-no-files-found: error
@@ -78,13 +78,13 @@ jobs:
           emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
           script: |
             adb wait-for-device
-            adb install -r Kelime-Tahti-v73.apk
+            adb install -r Kelime-Tahti-v74.apk
             adb logcat -c
             adb shell monkey -p com.sonharf.game -c android.intent.category.LAUNCHER 1
             sleep 18
             adb shell pidof com.sonharf.game
             adb shell dumpsys activity activities | grep -iE 'ResumedActivity.*com.sonharf.game|topResumedActivity.*com.sonharf.game'
-            adb exec-out screencap -p > Phone-v73.png
+            adb exec-out screencap -p > Phone-v74.png
             adb logcat -b crash -d > crash.txt
             test ! -s crash.txt
       - uses: actions/upload-artifact@v4
@@ -92,7 +92,7 @@ jobs:
         with:
           name: Phone-smoke
           path: |
-            Phone-v73.png
+            Phone-v74.png
             crash.txt
             app/build/test-results/testDebugUnitTest/*.xml
           retention-days: 3

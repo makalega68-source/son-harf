@@ -45,10 +45,13 @@ import java.time.Instant
         }
         if(selected==null) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                Text("Oyuncu beklemeden dene. Puan, ödül ve kale ilerlemesi kaydedilmez.",color=CircuitText)
+                Text(sh("Ödülsüz antrenman","Unranked practice"),color=CircuitHeading,fontWeight=FontWeight.Bold)
                 for(m in CircuitMode.entries.sortedBy { if(it==initial)0 else 1 }) {
-                    Button(onClick={mode=m},modifier=Modifier.fillMaxWidth()) { Text(m.title) }
-                    Text(if(m==CircuitMode.CLUBS)"Sen ve 4 bot, 5 bota karşı · 120 sn" else m.detail,color=CircuitText,fontSize=13.sp)
+                    val rush=m==CircuitMode.CLUBS || m==CircuitMode.CASTLES
+                    val desc=if(rush) (if(m==CircuitMode.CLUBS)"5 × 5 · 120 sn" else "1 × 1 · 90 sn")+
+                        sh(" · Son 20 saniye saldırı ve onarım ×2"," · Double damage and repair in the last 20 seconds")
+                        else m.detail
+                    ArenaBanner(m,desc,sh("Oyna  ›","Play  ›")){mode=m}
                 }
             }
             return@Column
@@ -75,7 +78,7 @@ import java.time.Instant
                 val racks=List(if(mode==CircuitMode.THRONE)2 else 1) {
                     CircuitRules.normalize(source.newRound(60).pool.joinToString("") { it.letter.toString() },lang)
                 }
-                PracticeWar(mode.key,lang,words,racks)
+                PracticeWar(mode.key,lang,words,racks,rush=mode==CircuitMode.CLUBS || mode==CircuitMode.CASTLES)
             }
             now=clock()
             game.begin(now)
@@ -110,7 +113,7 @@ import java.time.Instant
         var notice by remember { mutableStateOf("") }
         var accepted by remember { mutableStateOf("") }
         var burst by remember { mutableLongStateOf(0L) }
-        CircuitMatch(room,"cpu0",now,word,target,defense,!foreground,notice,accepted,burst,
+        CircuitMatch(room,"cpu0",now,word,target,defense,!foreground,notice,accepted,burst,assault=game.rush,
             onWord={word=it;notice=""},onTarget={target=it;notice=""},onDefense={defense=it;notice=""},onSubmit={
                 if(game.room.phaseNo==room.phaseNo && foreground) {
                     val reason=game.submit(word,target,defense,clock())

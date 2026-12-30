@@ -659,6 +659,17 @@ class PremierFinalDeviceTest {
         } finally { close(activity) }
     }
 
+    @Test fun arenaGalleryAndShowdown() {
+        for((stage,label) in listOf("practice-gallery" to "Antrenman","circuit-final" to "SON 10 SANİYE")) {
+            val activity=launchStage("petrol",stage,"game_stage")
+            try {
+                await(label)
+                SystemClock.sleep(1350)
+                capture(stage,"Game-royal")
+            } finally { close(activity) }
+        }
+    }
+
     @Test fun castleTileInputWithoutKeyboard() = compactDisplay {
         val activity=launchStage("petrol","fort-playable","game_stage")
         try {

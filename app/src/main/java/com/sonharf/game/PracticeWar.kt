@@ -10,7 +10,7 @@ import kotlin.random.Random
 
 /** Entirely local. No room IDs, scores or votes are sent to the backend. */
 internal class PracticeWar(private val format:String, private val lang:String,
-    private val dictionary:Set<String>, private val racks:List<String>, private val random:Random=Random.Default) {
+    private val dictionary:Set<String>, private val racks:List<String>, private val random:Random=Random.Default, val rush:Boolean=false) {
     private val team = if(format=="clubs") 5 else 1
     private val roster = List(team*2) { CircuitPlayer("cpu$it", if(it==0) "Sen" else "AI $it", it/team) }
     private val byLetter = dictionary.asSequence().filter { it.length in 3..8 }.groupBy { it.first() }
@@ -67,12 +67,13 @@ internal class PracticeWar(private val format:String, private val lang:String,
         val side=roster[i].side
         val death=r.phase=="deathmatch"
         val critical=death && w.length>=8
+        val strength=if(rush && r.phase=="castles" && end-now in 1L..20_000L) 2 else 1
         var captured=false
         val fort=r.castles.map { c->
             if(r.phase!="castles" || c.slot!=slot) c
-            else if(repair) c.copy(health=minOf(100,c.health+CircuitRules.defenseRepair(w.length)))
+            else if(repair) c.copy(health=minOf(100,c.health+strength*CircuitRules.defenseRepair(w.length)))
             else {
-                val hp=c.health-CircuitRules.attackDamage(w.length)
+                val hp=c.health-strength*CircuitRules.attackDamage(w.length)
                 captured=hp<=0
                 if(captured) c.copy(owner=side,health=65,captures=c.captures+1) else c.copy(health=hp)
             }

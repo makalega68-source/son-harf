@@ -1065,7 +1065,10 @@ private fun AtelierSlot(state: AtelierState, language: String, flight: WorkshopF
         if (shakeNonce > 0) for (x in listOf(7f, -6f, 4f, -2f, 0f)) shake.animateTo(x, tween(45))
     }
     Column(Modifier.fillMaxWidth().graphicsLayer { translationX = shake.value }, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        AtelierPressRail(gainNonce)
+        Box(Modifier.fillMaxWidth()) {
+            AtelierPressRail(gainNonce)
+            if(!arenaLightEffects()) DuelSparks(if(gainNonce>0)gainNonce.toLong() else null,Color(0xFFFFBE52),Modifier.matchParentSize(),landing=true)
+        }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val gap = 6.dp
             val cell = min(46.dp, (maxWidth - gap * 6) / 7)

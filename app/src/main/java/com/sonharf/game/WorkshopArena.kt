@@ -184,6 +184,7 @@ internal fun workshopPaceShare(mine: Int, rival: Int?): Float {
     }
     Box(modifier.clip(RoundedCornerShape(20.dp)).border(1.dp, CircuitBorder,RoundedCornerShape(20.dp))) {
         CircuitStudio("press", if (event > 0) "Press" else "Idle", event, modifier = Modifier.fillMaxSize())
+        if(!light) ArenaEmbers(Modifier.matchParentSize(),combo>=3)
         Canvas(Modifier.fillMaxSize()) {
             val p = progress.value
             val cx = center.x

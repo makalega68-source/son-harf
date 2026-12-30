@@ -14,6 +14,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.graphicsLayer
@@ -121,6 +125,7 @@ internal fun WordSiegeCaptureFlightOverlay(effect: WordSiegeCaptureEffect,
         textAlign = android.graphics.Paint.Align.CENTER
         typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
     } }
+    val knight = if(light) null else ImageBitmap.imageResource(R.drawable.royal_guard)
     Canvas(Modifier.fillMaxSize()) {
             val t = time.value
             groups.forEachIndexed { ordinal, cells ->
@@ -142,12 +147,13 @@ internal fun WordSiegeCaptureFlightOverlay(effect: WordSiegeCaptureEffect,
                         val top = pole + Offset((i+1)*unit, wave*unit)
                         drawLine(team,top,top+Offset(0f,(10-i*.45f)*unit),1.5f*unit)
                     }
-                    for (side in -1..1 step 2) {
-                        val foot = base + Offset(side*(20f-12f*minOf(1f,u*2f))*unit, 0f)
-                        val head = foot - Offset(0f,10f*unit)
-                        drawLine(team,foot,head,6f*unit)
-                        drawCircle(metal,3f*unit,head)
-                        drawLine(metal,foot+Offset(side*4f*unit,0f),head+Offset(side*5f*unit,-6f*unit),unit)
+                    if(knight!=null) for (side in -1..1 step 2) {
+                        val foot=base+Offset(side*(28f-13f*minOf(1f,2.4f*u))*unit,3f*unit)
+                        val span=(26f*unit).toInt()
+                        scale(-side.toFloat(),1f,foot){
+                            drawImage(knight,dstOffset=IntOffset(foot.x.toInt()-span/2,foot.y.toInt()-span),
+                                dstSize=IntSize(span,span),alpha=opacity)
+                        }
                     }
                 }
                 val point = wordSiegeCaptureArcPoint(start, flight.target - origin, eased)

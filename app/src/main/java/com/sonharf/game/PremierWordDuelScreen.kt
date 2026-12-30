@@ -3713,10 +3713,14 @@ internal fun PremierSimultaneousFinal(
                     color=PremierBoard.Ink,fontSize=11.sp,textAlign=TextAlign.Center)
             } else {
             Spacer(Modifier.height(6.dp))
-            DuelCrest(true,Modifier.size(112.dp,74.dp))
-            Text(if (clock==null) "…" else seconds.toString(), color=if(!preparing && seconds in 1..5) PremierBoard.Danger else PremierBoard.Ink,
-                fontSize=68.sp,fontWeight=FontWeight.Black)
-            Text(phaseLabel,color=PremierBoard.Muted,fontSize=13.sp,fontWeight=FontWeight.Bold)
+            LionStage(Modifier.fillMaxWidth().height(151.dp),!preparing && seconds in 1..5) {
+                Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                    DuelCrest(true,Modifier.size(90.dp,53.dp))
+                    Text(if(clock==null) "…" else seconds.toString(),color=if(!preparing && seconds in 1..5) Color(0xFFFF875A) else Color.White,
+                        fontSize=59.sp,lineHeight=62.sp,fontWeight=FontWeight.Black)
+                    Text(phaseLabel,color=Color.White,fontSize=12.sp,lineHeight=15.sp,fontWeight=FontWeight.Bold)
+                }
+            }
             Spacer(Modifier.height(12.dp))
             Surface(shape=RoundedCornerShape(18.dp),color=PremierBoard.Card,border=BorderStroke(1.dp,PremierBoard.CardBorder)) {
                 Column(Modifier.fillMaxWidth().padding(14.dp),horizontalAlignment=Alignment.CenterHorizontally) {
