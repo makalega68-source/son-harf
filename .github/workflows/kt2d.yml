@@ -1,7 +1,7 @@
 name: Kale Meydani isolated Godot test
 on:
   push:
-    branches: ['codex/kt2d-pilot']
+    branches: ['codex/kt2d-art-v2']
     paths: ['kt2d/**','.github/workflows/kt2d.yml']
 permissions:
   contents: read
@@ -81,9 +81,9 @@ jobs:
             adb shell settings put secure immersive_mode_confirmations confirmed
             adb shell wm size 1080x1920
             adb install /tmp/Kale-Meydani.apk
-            adb shell monkey -p com.sonharf.kalemeydani 1
+            adb shell monkey -p com.sonharf.kalemeydani2 1
             sleep 25
-            adb shell pidof com.sonharf.kalemeydani
+            adb shell pidof com.sonharf.kalemeydani2
             adb exec-out screencap -p > /tmp/android.png
             adb shell input tap 98 1640
             adb shell input tap 246 1640
@@ -95,7 +95,7 @@ jobs:
             adb shell input tap 600 1830
             sleep 8
             adb exec-out screencap -p > /tmp/attack.png
-            adb shell pidof com.sonharf.kalemeydani
+            adb shell pidof com.sonharf.kalemeydani2
             adb logcat -d -s godot | tail -55
             test "$(stat -c%s /tmp/letters.png)" -gt 120000
             adb logcat -d | grep 'SCRIPT ERROR' || true

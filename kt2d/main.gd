@@ -1,6 +1,10 @@
 extends Node2D
 const LAND = preload("res://terrain.webp")
-const KEEP = preload("res://keep.webp")
+const FORT = preload("res://forts.webp")
+const ICON = preload("res://icons.webp")
+const ARMY = preload("res://army.webp")
+var rivals:Texture2D
+var victory_delay=0.0
 const B = Color("45d9ff")
 const R = Color("ff6b54")
 const G = Color("ffd174")
@@ -19,7 +23,8 @@ var racks:Array
 var rack=""
 var chosen=[]
 var played=[]
-var forts=[]
+var victory_delay=0
+ forts=[]
 var units=[]
 var shots=[]
 var stars=[]
@@ -45,6 +50,14 @@ var sound=[]
 
 
 func _ready():
+ var img=ARMY.get_image()
+ if img.is_compressed(): img.decompress()
+ for y in img.get_height():
+  for x in img.get_width():
+   var c=img.get_pixel(x,y)
+   if c.a>0.05 and c.h>0.41 and c.h<0.62 and c.s>0.21:
+    img.set_pixel(x,y,Color.from_hsv(0.995,c.s,minf(c.v*1.22,1),c.a))
+ rivals=ImageTexture.create_from_image(img)
  lex=JSON.parse_string(FileAccess.get_file_as_string("res://words.txt"))
  racks=lex.keys()
  demo="--film" in OS.get_cmdline_user_args()
@@ -74,6 +87,7 @@ func _ready():
   checks()
 
 func reset():
+ victory_delay=0
  forts=[{"side":-1,"hp":150,"max":150},{"side":0,"hp":35,"max":65},{"side":1,"hp":150,"max":150}]
  units.clear()
  shots.clear()
@@ -176,7 +190,7 @@ func tap(p):
  note_time=0
  if p.y<650:
   for i in 3:
-   if p.distance_to(P[i]-Vector2(0,38))<76 or Rect2(12 if i!=1 else 359,[85,317,552][i],166,62).has_point(p):
+   if p.distance_to(P[i]-Vector2(0,38))<76 or Rect2(12 if i!=1 else 359,[85,317,532][i],166,62).has_point(p):
     goal=i
     command=1 if forts[i].side==1 else 0
     tell(NAME[i]+(" savunulacak" if command else " hedefte"))
@@ -244,6 +258,8 @@ func impact(o):
     burst(P[i],G,26)
     sound[3].play()
    else:
+    victory_delay=1.25
+    burst(P[i]-Vector2(0,45),G,50)
     end="ZAFER" if i==0 else "YENİLGİ"
   else: label(P[i]+Vector2(65,-45),"−%d"%o.damage,col)
   stun=0.13
@@ -338,18 +354,23 @@ func castle(i):
  var f=forts[i]
  var c=[G,B,R][f.side if f.side>=0 else 2]
  var p=P[i]
- var size=102 if i==1 else 121
+ var size=126 if i==1 else 148
  var a=p-Vector2(0,size*0.45)
  shadow(p-Vector2(0,6),size*0.52,11)
  var hp=f.hp/float(f.max)
  var shade=Color.WHITE.lerp(Color("ad7964"),(1-hp)*0.9)
- draw_texture_rect(KEEP,Rect2(p-Vector2(size*0.5,size*0.88),Vector2(size,size)),false,shade)
- var pole=p+Vector2(size*0.21,-size*0.60)
+ var frame=3 if hp<=0 else [1,2,0][i]
+ if goal==i:
+  draw_set_transform(p-Vector2(0,22),0,Vector2(1,0.36))
+  draw_arc(Vector2.ZERO,size*0.52+sin(t*4)*3,0,TAU,68,G,5,true)
+  draw_set_transform(Vector2.ZERO)
+ draw_texture_rect_region(FORT,Rect2(p-Vector2(size*0.5,size*0.85),Vector2(size,size)),Rect2(frame%2*300,300 if frame>=2 else 0,300,300),shade)
+ var pole=p+Vector2(size*0.225,-size*0.52)
  stroke(pole,pole-Vector2(0,43),INK,4)
  stroke(pole,pole-Vector2(0,43),G,2)
- for k in 36:
+ for k in (0 if hp<=0 else 40):
   var q=pole+Vector2(k,-42+sin(t*4-k*0.17)*k*0.1)
-  stroke(q,q+Vector2(0,18),c.darkened(0.1+0.1*sin(k*0.2-t*4)),2)
+  stroke(q,q+Vector2(0,21-max(0,k-28)*0.68),c.darkened(0.1+0.1*sin(k*0.2-t*4)),2)
  if hp<0.5 and f.side!=0:
   for k in 8:
    var z=fmod(k*0.126+t*0.64,1)
@@ -358,7 +379,7 @@ func castle(i):
    dot(a+Vector2(-size*0.23+cos(k)*7,6-17*z),6*(1-z),Color(1,0.4+0.4*z,0.03,1-z))
  var left=i!=1
  var x=12 if left else 359
- var y=85 if i==0 else (317 if i==1 else 552)
+ var y=85 if i==0 else (317 if i==1 else 532)
  if goal==i:
   var marker=p+Vector2(-size*0.53,-size*0.47+sin(t*5)*3)
   draw_colored_polygon(PackedVector2Array([marker+Vector2(-17,-11),marker,marker+Vector2(-17,11)]),G)
@@ -367,101 +388,48 @@ func castle(i):
  box(Rect2(x+12,y+37,142,10),Color("334455"),Color.TRANSPARENT,5)
  if f.hp>0:box(Rect2(x+12,y+37,max(3,hp*142),10),c,Color.TRANSPARENT,5)
 
+func warrior(tex,k,frame,p,size,dir,tint=Color.WHITE):
+ var cut=[0,160,308,480,640,800]
+ var xs=[[0,160,320,480,640],[0,160,320,474,640],[0,158,310,461,602],[0,160,320,480,640],[0,160,320,480,640]][k]
+ var src=Rect2(xs[frame],cut[k],xs[frame+1]-xs[frame],cut[k+1]-cut[k])
+ var dims=src.size*size/160.0
+ draw_set_transform(p,0,Vector2(dir,1))
+ draw_texture_rect_region(tex,Rect2(Vector2(-dims.x*0.5,-dims.y),dims),src,tint)
+ draw_set_transform(Vector2.ZERO)
+
 func soldier(a):
- var p=a.pos
  var k=a.k
  var col=B if a.side==1 else R
- var dark=col.darkened(0.5)
- var steel=Color("c6d4dc")
- var move=sin(a.step) if a.walk else 0.0
- var dir=1 if a.face.x>0.08 else (-1 if a.face.x< -0.08 else a.side)
- var attack=sin(a.swing/0.46*PI)
- var lean=sin((0.46-a.swing)*8) if a.swing>0 else 0
- shadow(p,21 if k<3 else 30,6)
- draw_set_transform(p,0,Vector2(dir*1.12,1.12))
- var face=Vector2(a.face.x*dir,a.face.y)
- if k==4:
-  for x in [-16,16]:
-   dot(Vector2(x,-6),10,INK)
-   dot(Vector2(x,-6),8,Color("a7743a"))
-   for i in 4:
-    stroke(Vector2(x,-6),Vector2(x,-6)+Vector2.from_angle(a.step*0.5+i*PI/2)*8,G,2)
-  stroke(Vector2(-22,-14),Vector2(22,-14),Color("60351c"),9)
-  stroke(Vector2(-18,-18),Vector2(16,-18),col,4)
-  stroke(Vector2(-15,-15),Vector2(0,-29),G,4)
-  stroke(Vector2(15,-15),Vector2(0,-29),G,4)
-  var beam=Vector2(0,-29)+Vector2.from_angle(-2.85+attack*2.25)*30
-  stroke(Vector2(0,-29),beam,Color("77411e"),7)
-  dot(beam,8,INK)
-  dot(beam,5,Color("f66522") if a.swing>0 else Color("918478"))
+ var dir=1 if a.face.x>0.09 else (-1 if a.face.x< -0.09 else a.side)
+ var size=[72,77,72,94,94][k]
+ var p=a.pos
+ var f=0
+ shadow(p,23 if k<3 else 35,7)
+ if a.walk:
+  f=int(a.step/2.2)%2
+  p.y-=abs(sin(a.step*PI/2.2))*3.5
+  if k==3: p.y+=f*6
+ elif a.swing>0:
+  f=2 if a.swing>(0.09 if k==4 else 0.19) else 3
+  if k in [0,1,3]:
+   p+=a.face*(-4 if f==2 else 10*sin(a.swing*16))
+   if f==3:
+    var mid=p-Vector2(0,31)
+    draw_arc(mid,33,a.face.angle()-1,a.face.angle()+1,18,Color(1,0.86,0.51,a.swing*4),4,true)
  else:
-  var mount=0.0
-  if k==3:
-   mount=16
-   var brown=Color("843d1f")
-   for j in 4:
-    var hip=Vector2(-14+(j/2)*28,-18)
-    var foot=hip+Vector2(move*9*(1 if j%2==0 else -1),16)
-    stroke(hip,foot,brown,5)
-    dot(foot,3,INK)
-   stroke(Vector2(-18,-18),Vector2(16,-18),brown,18)
-   stroke(Vector2(12,-18),Vector2(21,-35),brown,12)
-   stroke(Vector2(18,-36),Vector2(32,-30),brown,10)
-   dot(Vector2(23,-36),2,W)
-   stroke(Vector2(-20,-20),Vector2(-33,-8+move*4),INK,6)
-   stroke(Vector2(-11,-22),Vector2(8,-22),col,8)
-  var hip=Vector2(0,-14-mount-abs(move)*2)
-  var chest=hip+Vector2(3*lean,-12)
-  var head=chest+Vector2(0,-10)
-  for j in [-1,1]:
-   var knee=hip+Vector2(j*5+move*j*4,6-abs(move)*2)
-   var foot=Vector2(j*5+j*move*7,-2-max(0,move*j)*5-mount)
-   stroke(hip,knee,INK,7)
-   stroke(knee,foot,steel.darkened(0.32),5)
-   stroke(foot,foot+Vector2(5,0),INK,5)
-  draw_colored_polygon(PackedVector2Array([chest+Vector2(-7,-3),hip+Vector2(6,1),hip+Vector2(-16+move*3,9),hip+Vector2(-19,4)]),dark)
-  stroke(chest,hip,INK,19)
-  stroke(chest,hip,col,15)
-  stroke(chest+Vector2(-7,4),chest+Vector2(7,4),G,3)
-  stroke(hip+Vector2(-8,0),hip+Vector2(8,0),Color("433321"),5)
-  var hand=chest+face*(13+lean*9)+Vector2(10,4)
-  var elbow=chest+(hand-chest)*0.45+Vector2(6,8)
-  stroke(chest,elbow,steel.darkened(0.35),7)
-  stroke(elbow,hand,steel,5)
-  if k==2:
-   var q=chest+face*20
-   var tangent=face.orthogonal()*16
-   var pull=chest-face*(attack*10)
-   draw_arc(q-face*11,19,face.angle()-1,face.angle()+1,10,G,3,true)
-   stroke(q+tangent,pull,W,1)
-   stroke(q-tangent,pull,W,1)
-   stroke(pull,q+face*8,Color("704125"),2)
-   stroke(chest,q,steel,5)
-   stroke(chest+Vector2(-10,2),pull,dark,6)
-  else:
-   var tip=hand+face.rotated(-1.25+lean*1.38)*(46 if k==3 else 26)
-   stroke(hand,tip,INK,6)
-   stroke(hand,tip,W,3)
-   stroke(hand-Vector2(4,2),hand+Vector2(4,2),G,4)
-  dot(head,11,INK)
-  dot(head,9,steel)
-  dot(head+Vector2(-3,-3),5,Color("e8edec"))
-  stroke(head+Vector2(-8,-8),head+Vector2(-14,-12+move*2),col,6)
-  stroke(head+Vector2(-3,0),head+Vector2(10,0),INK,5)
-  stroke(head+Vector2(4,0),head+Vector2(4,8),G,2)
-  if k==1 or k==0:
-   var shield=chest+Vector2(-7,7)
-   dot(shield,13 if k==1 else 8,INK)
-   dot(shield,11 if k==1 else 7,G)
-   dot(shield,9 if k==1 else 5,dark)
-   dot(shield,3,col)
- draw_set_transform(Vector2.ZERO)
- var y=p.y-(79 if k==3 else 65)
- draw_rect(Rect2(p.x-17,y,34,6),INK)
- draw_rect(Rect2(p.x-16,y+1,32*float(a.hp)/HP[k],4),W if a.hurt>0 else col)
+  p.y+=sin(t*4+a.lane)*1.2
+ if a.hurt>0:p-=a.face*6*sin(PI*a.hurt/0.18)
+ warrior(ARMY if a.side==1 else rivals,k,f,p,size,dir,Color(1,0.54,0.42) if a.hurt>0.09 else Color.WHITE)
+ var q=a.pos-Vector2(24,size+5)
+ box(Rect2(q,Vector2(48,9)),INK,Color.TRANSPARENT,4)
+ box(Rect2(q+Vector2(2,2),Vector2(44.0*a.hp/HP[k],5)),col,Color.TRANSPARENT,2)
+
+func icon(i,r):
+ draw_texture_rect_region(ICON,r,Rect2((i%2)*192,192 if i>=2 else 0,192,192))
 
 func hud():
  draw_rect(Rect2(0,0,540,64),INK)
+ stroke(Vector2(0,63),Vector2(540,63),G,2)
  txt("KALE MEYDANI",119,40,23,G,225)
  txt("%d:%02d"%[int(ceil(clock)/60),int(ceil(clock))%60],319,42,31,W,130)
  box(Rect2(466,7,62,50),Color("173446"))
@@ -470,8 +438,9 @@ func hud():
  stroke(Vector2(0,643),Vector2(540,643),G,2)
  for i in 3:
   var col=[G,B,Color("a2f8bd")][i]
-  box(Rect2(i*176+10,654,168,49),col if command==i else Color("173343"))
-  txt(["Saldır","Savun","Onar"][i],i*176+94,686,21,INK if command==i else W,160)
+  box(Rect2(i*176+10,654,168,49),Color("65401e") if command==i else Color("173343"),col if command==i else Color("375265"))
+  icon(i+1,Rect2(i*176+19,655,46,46))
+  txt(["Saldır","Savun","Onar"][i],i*176+114,686,21,G if command==i else W,106)
  var w=word()
  if w.length()==0:
   txt("K  A  L  E  M" if not started else "Harfleri seç",270,756,25,Color("87a5b2"),310)
@@ -484,10 +453,11 @@ func hud():
  for i in 7:
   var x=14+74*i
   var active=not chosen.has(i)
-  box(Rect2(x,794,68,76),Color("995923") if active else Color("152938"))
-  box(Rect2(x,788,68,74),Color("ffda8c") if active else Color("1a3446"),Color("fff0bd") if active else INK)
-  if active:stroke(Vector2(x+10,793),Vector2(x+58,793),W,2)
-  txt(rack[i],x+34,838,37,Color("3f250e") if active else Color("668594"),65)
+  box(Rect2(x+1,791,66,75),Color("101f2d"),Color("223848"),11)
+  if active:
+   icon(0,Rect2(x-5,781,79,94))
+   txt(rack[i],x+34,839,37,W,65)
+  txt(rack[i],x+34,837,37,Color("40200c") if active else Color("597689"),65)
  box(Rect2(14,888,76,60),Color("203848"))
  txt("←",52,928,28,W,72)
  var ok=lex[racks[hints%racks.size()]].has(w)
@@ -496,7 +466,9 @@ func hud():
   caption="Kelimeyi değiştir"
   if ok:caption=(U[w.length()-3]+" gönder") if command!=2 else "Onar  +"+str(min(w.length()*10,forts[goal].max-forts[goal].hp))
  box(Rect2(102,888,424,60),Color("097453") if ok else Color("1c3c4d"),G if ok else Color("325769"))
- txt(caption,314,926,23,W if ok else Color("aecad4"),411)
+ if ok and command!=2:
+  warrior(ARMY,w.length()-3,2,Vector2(156,948),61,1)
+ txt(caption,342 if ok else 314,926,23,W if ok else Color("aecad4"),348)
  var line="KALEM yaz, ilk okçunu gönder"
  if started:
   line=["Hedef  ·  ","Savun  ·  ","Onar  ·  "][command]+NAME[goal]
@@ -504,7 +476,7 @@ func hud():
  if note_time>0:line=cue
  box(Rect2(22,600,496,37),Color("0a1924ec"),Color.TRANSPARENT,16)
  txt(line,270,625,18,W,480)
- if frozen or end!="":
+ if frozen or (end!="" and victory_delay<=0):
   draw_rect(Rect2(0,0,540,960),Color(0.01,0.04,0.1,0.72))
   box(Rect2(31,278,478,355),INK,G,24)
   txt("MOLA" if frozen else end,270,344,38,G,450)
@@ -518,7 +490,13 @@ func _draw():
  draw_set_transform(Vector2(randf_range(-2,2) if stun>0 else 0,0))
  draw_texture_rect(LAND,Rect2(0,43,540,609),false)
  for i in 3:castle(i)
- for a in units: soldier(a)
+ for j in 26:
+  var x=fmod(j*137.1+12*t,540)
+  var y=130+fmod(j*37.8+420-fmod(14*t,420),420)
+  dot(Vector2(x,y),1.65,Color(1,0.87,0.52,0.35+0.3*sin(j+t*3)))
+ var visible_units=units.duplicate()
+ visible_units.sort_custom(func(a,b):return a.pos.y<b.pos.y)
+ for a in visible_units: soldier(a)
  for o in shots:
   if o.age<0 or o.dur<0.1: continue
   var f=o.age/o.dur
@@ -540,9 +518,10 @@ func _draw():
  hud()
 
 func _physics_process(dt):
- if end!="" or frozen: return
+ if frozen or (end!="" and victory_delay<=0): return
+ victory_delay=maxf(0,victory_delay-dt)
  t+=dt
- if demo:
+ if demo and end=="":
   if t>=0.5 and plan.size()<5 and t>0.5+plan.size()*0.28:
    var j=plan.size()
    tap(Vector2(48+74*j,820))
@@ -556,7 +535,7 @@ func _physics_process(dt):
    submit()
  stun-=dt
  note_time-=dt
- if started: step_game(dt)
+ if started and end=="": step_game(dt)
  for a in pop:
   a.p.y-=dt*39
   a.life-=dt
