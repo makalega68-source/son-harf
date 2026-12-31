@@ -1,5 +1,5 @@
 extends Node2D
-const LAND = preload("res://terrain.webp")
+const LAND = preload("res://road.webp")
 const FORT = preload("res://forts.webp")
 const ICON = preload("res://icons.webp")
 const ARMY = preload("res://army.webp")
@@ -16,7 +16,7 @@ const REACH = [34,34,137,45,174]
 const HP = [49,100,38,75,64]
 const HIT = [14,11,19,26,34]
 const NAME = ["Rakip","Köprü","Sen"]
-const P = [Vector2(270,188),Vector2(153,363),Vector2(270,612)]
+const P = [Vector2(270,174),Vector2(119,386),Vector2(270,610)]
 var font = ThemeDB.fallback_font
 var lex:Dictionary
 var racks:Array
@@ -24,6 +24,7 @@ var rack=""
 var chosen=[]
 var played=[]
 var forts=[]
+var waiting=[]
 var units=[]
 var shots=[]
 var stars=[]
@@ -80,6 +81,7 @@ func _ready():
 func reset():
  victory_delay=0
  forts=[{"side":-1,"hp":150,"max":150},{"side":0,"hp":35,"max":65},{"side":1,"hp":150,"max":150}]
+ waiting.clear()
  units.clear()
  shots.clear()
  pop.clear()
@@ -111,18 +113,96 @@ func tell(s):
  cue=s
  note_time=1.9
 
+const RAD=[23,24,24,28,31]
+func deploy(team,k,order,target):
+ for lane in [0,-65,65]:
+  var pos=Vector2(270+lane,486 if team==1 else 211)
+  var free=true
+  for b in units:
+   if pos.distance_to(b.pos)<RAD[k]+RAD[b.k]+3:free=false
+  if not free:continue
+  units.append({"side":team,"stride":0.0,"k":k,"pos":pos,"lane":lane,"hp":HP[k],"cool":0.0,"step":0.0,"swing":0.0,"face":Vector2(0,-team),"target":target,"order":order,"hurt":0.0,"alive":true,"walk":false,"action":0,"velocity":Vector2.ZERO,"speed":0.0})
+  burst(pos,B if team==1 else R,7)
+  return true
+ return false
+
 func add_unit(team,k,order,target):
- var lane=[-19,15,-4,24,-24][units.size()%5]
- var pos=Vector2(270+lane,567 if team==1 else 202)
- units.append({"side":team,"heading":team,"stride":0.0,"k":k,"pos":pos,"lane":lane,"hp":HP[k],"cool":0.0,"step":0.0,"swing":0.0,"face":Vector2(0,-team),"target":target,"order":order,"hurt":0.0,"alive":true,"walk":false,"action":0})
- burst(pos,B if team==1 else R,7)
+ if not deploy(team,k,order,target): waiting.append([team,k,order,target])
+
+func advance(a,dt):
+ a.cool-=dt
+ a.swing=maxf(0,a.swing-dt)
+ a.hurt=maxf(0,a.hurt-dt)
+ var i=a.target
+ if a.order==0 and forts[i].side==a.side:
+  i=0 if a.side==1 else 2
+  a.target=i
+ var dst=[Vector2(270,151),Vector2(119,350),Vector2(270,554)][i]
+ var base=i
+ var other=null
+ var near=210 if a.k==4 else 166
+ for b in units:
+  if b.side==a.side or not b.alive:continue
+  var d=a.pos.distance_to(b.pos)
+  if d<near:
+   near=d
+   other=b
+ if other!=null:
+  dst=other.pos
+  base=-1
+ elif a.order==1 and forts[i].side==a.side:
+  dst=Vector2(270+a.lane,399 if i==1 else 461)
+  base=-2
+ var gap=a.pos.distance_to(dst)
+ var distance=REACH[a.k]
+ if base>=0:distance+=34 if i==1 else 26
+ if base==1:distance=max(distance,86)
+ if base==-1:distance=max(distance,RAD[a.k]+RAD[other.k]+5)
+ if base==-2:distance=3
+ var want=gap>distance+0.25 and a.swing<=0
+ var desired=a.pos.direction_to(dst)
+ if want:
+  var way=dst
+  if abs(a.pos.y-dst.y)>125 and base>=0:way=Vector2(270+a.lane,dst.y)
+  if i==1 and base==1:way=Vector2(198,350)
+  desired=a.pos.direction_to(way)
+  for b in units:
+   if b==a or b==other:continue
+   var delta=b.pos-a.pos
+   var safe=RAD[a.k]+RAD[b.k]
+   if delta.length()<safe+20 and desired.dot(delta.normalized())>0.25:
+    var normal=desired.orthogonal()
+    var side=1 if normal.dot(delta)<0 else -1
+    if abs(normal.dot(delta))<2:side=1 if normal.x*(270-a.pos.x)>=0 else -1
+    desired=(desired+normal*side*1.45).normalized()
+  if a.pos.x<196 and desired.x<0:desired=Vector2(0,sign(desired.y))
+  if a.pos.x>344 and desired.x>0:desired=Vector2(0,sign(desired.y))
+ if not want and other!=null and a.k in [2,4]:
+  desired=a.pos.direction_to(dst+other.velocity*(1.27 if a.k==4 else 0.75))
+ if a.swing<=0 and desired.length_squared()>0.1:
+  a.face=Vector2.from_angle(rotate_toward(a.face.angle(),desired.angle(),dt*(2.5 if a.k==4 else 5.9)))
+ var aligned=a.face.dot(desired)>0.994
+ a.speed=move_toward(a.speed,SPEED[a.k] if want and aligned else 0.0,dt*SPEED[a.k]*6)
+ var start=a.pos
+ if want and aligned:
+  var next=a.pos+a.face*minf(a.speed*dt,gap-distance)
+  var free=next.x>=193 and next.x<=347 and next.y>=184 and next.y<=506
+  for b in units:
+   if b!=a and next.distance_to(b.pos)<RAD[a.k]+RAD[b.k]:free=false
+  if free:a.pos=next
+ elif not want and aligned and base!=-2 and a.cool<=0 and a.swing<=0:
+  strike(a,other,base)
+ a.velocity=(a.pos-start)/dt
+ a.walk=a.velocity.length()>0.1
+ a.step+=start.distance_to(a.pos)
+ a.stride=move_toward(a.stride,1.0 if a.walk else 0.0,dt*9)
 
 func submit():
  var w=word()
  if w.length()<3 or not lex[racks[hints%racks.size()]].has(w):
   tell("Geçerli bir kelime kur")
   return
- if units.filter(func(a):return a.side==1).size()>=7:
+ if units.filter(func(a):return a.side==1).size()+waiting.filter(func(u):return u[0]==1).size()>=7:
   tell("Birlik sınırı 7")
   return
  if command==2 and forts[goal].hp>=forts[goal].max:
@@ -225,15 +305,14 @@ func strike(a,b,base):
  var damage=HIT[k]
  if k==4: damage=60 if base>=0 else 15
  a.cool=[0.84,1.05,1.18,0.92,2.2][k]
- a.swing=0.46
+ a.swing=0.60 if k==4 else 0.46
  a.action+=1
- var from=a.pos+Vector2(a.heading*21,-42)
- if k==4:
-  var v=Vector2(-35,-5).rotated(LAUNCH)
-  from=a.pos+AXLE+Vector2(v.x*a.heading,v.y)
- var dst=P[base]-Vector2(0,24) if base>=0 else b.pos-Vector2(0,20)
+ var from=a.pos+a.face*(19 if k==4 else 22)
+ var dst=[Vector2(270,151),Vector2(119,350),Vector2(270,554)][base] if base>=0 else b.pos
  var delay=0.29 if k!=4 else 0.47
- shots.append({"a":a,"b":b,"base":base,"from":from,"dst":dst,"age":-delay,"dur":0.46 if k==2 else (0.8 if k==4 else 0.04),"damage":damage,"side":a.side,"k":k})
+ var dur=0.46 if k==2 else (0.8 if k==4 else 0.04)
+ if base<0 and k in [2,4]:dst+=b.velocity*(dur+delay)
+ shots.append({"a":a,"b":b,"base":base,"from":from,"dst":dst,"age":-delay,"dur":dur,"damage":damage,"side":a.side,"k":k})
 
 func impact(o):
  var col=B if o.side==1 else R
@@ -259,7 +338,10 @@ func impact(o):
   stun=0.13
   sound[2].play()
  else:
-  if not o.b.alive: return
+  if not o.b.alive:return
+  if o.k in [2,4] and o.dst.distance_to(o.b.pos)>RAD[o.b.k]+(25 if o.k==4 else 5):
+   burst(o.dst,G,4)
+   return
   o.b.hp-=o.damage
   o.b.hurt=0.18
   if o.b.hp<=0:
@@ -276,51 +358,16 @@ func step_game(dt):
   add_unit(-1,[0,1,2,0,3,2,4][enemy%7],0,1)
   spawn=6.5 if clock>40 else 4.9
   enemy+=1
- for a in units:
-  a.cool-=dt
-  a.swing=maxf(0,a.swing-dt)
-  a.hurt=maxf(0,a.hurt-dt)
-  var i=a.target
-  if a.order==0 and forts[i].side==a.side:
-   i=0 if a.side==1 else 2
-   a.target=i
-  var dst=P[i]+Vector2(0,26*a.side)
-  var base=i
-  var other=null
-  var near=184.0
-  for b in units:
-   if b.side==a.side:continue
-   var d=a.pos.distance_to(b.pos)
-   if d<near:
-    near=d
-    other=b
-  if other!=null:
-   dst=other.pos
-   base=-1
-  elif a.order==1 and forts[i].side==a.side:
-   dst=Vector2(270+a.lane,423 if i==1 else 507)
-   base=-2
-  var gap=a.pos.distance_to(dst)
-  var distance=REACH[a.k] if base!=-2 else 4
-  if gap>1: a.face=a.pos.direction_to(dst)
-  a.walk=gap>distance and a.swing<=0
-  a.stride=move_toward(a.stride,1.0 if a.walk else 0.0,dt*8)
-  if a.swing<=0 and abs(a.face.x)>0.23: a.heading=1 if a.face.x>0 else -1
-  if a.walk:
-   var old_pos=a.pos
-   var way=dst
-   if base!=-1 and abs(a.pos.y-dst.y)>110: way=Vector2(270+a.lane,dst.y)
-   if base==-1 and abs(a.pos.y-dst.y)>65:way=Vector2(dst.x+a.lane,dst.y)
-   a.pos=a.pos.move_toward(way,dt*SPEED[a.k])
-   a.step+=old_pos.distance_to(a.pos)
-  elif gap<=distance and base!=-2 and a.cool<=0: strike(a,other,base)
+ for pending in waiting.duplicate():
+  if deploy(pending[0],pending[1],pending[2],pending[3]):waiting.erase(pending)
+ for a in units:advance(a,dt)
  units=units.filter(func(a):return a.alive)
  for o in shots.duplicate():
   o.age+=dt
   if o.age<0 and not o.a.alive:
    shots.erase(o)
    continue
-  if o.base<0: o.dst=o.b.pos-Vector2(0,20)
+  if o.base<0 and o.dur<0.1:o.dst=o.b.pos
   if o.age>=o.dur:
    impact(o)
    shots.erase(o)
@@ -351,7 +398,7 @@ func castle(i):
  var f=forts[i]
  var c=[G,B,R][f.side if f.side>=0 else 2]
  var p=P[i]
- var size=126 if i==1 else 144
+ var size=106 if i==1 else 114
  var a=p-Vector2(0,size*0.45)
  shadow(p-Vector2(0,6),size*0.52,11)
  var hp=f.hp/float(f.max)
@@ -395,89 +442,60 @@ func warrior(tex,k,frame,p,size,dir,tint=Color.WHITE):
  draw_set_transform(Vector2.ZERO)
 
 const BLUE_PARTS=preload("res://rig.webp")
-const RED_PARTS=preload("res://red.webp")
-const BODY=[Rect2(0,0,256,242),Rect2(268,0,230,250),Rect2(4,244,226,268)]
-const AXLE=Vector2(0,-48)
-const LAUNCH=1.84
-
-func piece(tex,src,p,dir,angle,r,tint):
- draw_set_transform(p,dir*angle,Vector2(dir,1))
- draw_texture_rect_region(tex,r,src,tint)
- draw_set_transform(Vector2.ZERO)
-
-func foot(phase):
- # Feet travel backward at ground speed for half a stride.
- if phase<0.5:return Vector2(10.0-40.0*phase,-4)
- var f=(phase-0.5)*2
- return Vector2(-10+20*smoothstep(0.0,1.0,f),-4-7*sin(PI*f))
-
-func leg(tex,p,d,ankle,off,tint):
- var hip=Vector2(off,-28)
- var v=ankle-hip
- var knee=hip+v*0.5+Vector2(v.y,-v.x).normalized()*sqrt(maxf(0.0,196-v.length_squared()*0.25))
- var thigh=knee-hip
- var shin=ankle-knee
- piece(tex,Rect2(385,313,116,162),p+Vector2(knee.x*d,knee.y),d,shin.angle()-PI/2,Rect2(-5,-3,15,shin.length()+7),tint)
- piece(tex,Rect2(275,305,85,156),p+Vector2(hip.x*d,hip.y),d,thigh.angle()-PI/2,Rect2(-6,-4,12,thigh.length()+8),tint)
-
-func infantry(a,tex,p,d,tint):
- var phase=fposmod(a.step/40.0,1)
- var stride=a.stride
- for j in 2:
-  var sign_x=2*j-1
-  var ankle=Vector2(9*sign_x,-4).lerp(foot(fposmod(phase+0.5*j,1)),stride)
-  leg(tex,p,d,ankle,sign_x*2,tint.darkened(0.32) if j==0 else tint)
- var pivot=p-Vector2(0,25)
- var angle=sin(phase*TAU)*0.039*stride
- if a.swing>0:
-  var f=1.0-a.swing/0.46
-  angle+=(-0.13*sin(f*PI/0.56) if f<0.56 else 0.18*sin((f-0.56)*PI/0.44))
- var rect=[Rect2(-21,-45,50,48),Rect2(-21,-48,46,51),Rect2(-22,-45,46,53)][a.k]
- piece(tex,BODY[a.k],pivot,d,angle,rect,tint)
-
-func siege(a,tex,p,d,tint):
- var wind=0.0
- var loaded=true
- if a.action>0:
-  var age=2.2-a.cool
-  wind=-0.22*smoothstep(0.0,0.31,age)+(LAUNCH+0.22)*smoothstep(0.31,0.47,age)-LAUNCH*smoothstep(0.67,1.6,age)
-  loaded=age<0.47 or age>=1.65
- var pivot=p+AXLE
- piece(tex,Rect2(5,864,320,67),pivot,d,wind,Rect2(-42,-4,46,10),tint)
- if loaded:
-  var v=Vector2(-35,-5).rotated(wind)
-  piece(tex,Rect2(356,831,128,130),pivot+Vector2(d*v.x,v.y),d,wind,Rect2(-7,-7,14,14),tint)
- piece(tex,Rect2(4,565,325,201),p,d,0,Rect2(-40,-55,80,48),tint)
- for x in [-26,26]:
-  var hub=p+Vector2(x,-12)
-  piece(tex,Rect2(332,572,171,173),hub,d,a.step/12.0,Rect2(-12.4,-12.4,24.8,24.8),tint)
-  dot(hub,2,G)
-
+const FRIEND=preload("res://north.webp")
+const FOE=preload("res://south.webp")
+const SHAPE=[Rect2(40,1,102,162),Rect2(201,0,119,164),Rect2(8,196,171,155),Rect2(215,162,105,218),Rect2(35,382,110,168)]
+func part(tex,src,r,tint):
+ draw_texture_rect_region(tex,r,Rect2(src.position*1.5,src.size*1.5),tint)
 func soldier(a):
  var k=a.k
- var col=B if a.side==1 else R
- var d=a.heading
  var p=a.pos
- var tex=BLUE_PARTS if a.side==1 else RED_PARTS
- var tint=Color(1,0.62,0.52) if a.hurt>0.09 else Color.WHITE
- shadow(p,23 if k<3 else 39,6)
+ var col=B if a.side==1 else R
+ var tex=FRIEND if a.side==1 else FOE
+ var tint=Color(1,0.58,0.46) if a.hurt>0.08 else Color.WHITE
+ var angle=a.face.angle()+PI/2
+ var stride=sin(a.step*TAU/(54 if k==3 else 34))*a.stride
+ var size=[Vector2(33,49),Vector2(39,51),Vector2(51,47),Vector2(39,69),Vector2(48,66)][k]
+ var hit=sin(PI*a.swing/0.46)
+ shadow(p+Vector2(2,4),RAD[k]*0.87,RAD[k]*0.76)
+ draw_set_transform(p,angle)
+ if k<4:
+  for side in [-1,1]:
+   part(tex,Rect2(230,563,78,172),Rect2(side*8-4,10+stride*side*7,8,16),Color("968370") if k==3 else tint)
+   if k==3:dot(Vector2(side*11,-15-stride*side*6),4,Color("4d2918"))
+ if k==0:
+  draw_set_transform(p+Vector2(13,1).rotated(angle),angle+0.85-1.4*hit)
+  part(tex,Rect2(55,561,70,178),Rect2(-6,-35,13,41),tint)
+  draw_set_transform(p,angle)
+ var offset=Vector2(0,-hit*4 if k in [0,1,3] else 0)
+ part(tex,SHAPE[k],Rect2(-size*0.5+offset,size),tint)
+ if k==2:
+  var pull=10.0*(1.0-smoothstep(0.17,0.46,a.swing)) if a.swing>0.17 else 0.0
+  for side in [-1,1]:stroke(Vector2(side*23,-15),Vector2(0,-15+pull),Color("fff1bd"),0.9)
+  if pull>0:stroke(Vector2(0,-15+pull),Vector2(0,-30+pull),W,2)
  if k==4:
-  siege(a,tex,p,d,tint)
- elif k==3:
-  var n=int(a.step/7.5)%8
-  var src=Rect2((n%2)*256,1024+((n%4)/2)*512+(n/4)*256,256,256)
-  piece(tex,src,p,d,0,Rect2(-46,-84,92,92),tint)
- elif a.swing>0 and k==2:
-  warrior(ARMY if a.side==1 else RIVALS,k,2 if a.swing>0.17 else 3,p+Vector2(0,2),74,d,tint)
- else:
-  infantry(a,tex,p,d,tint)
- if a.swing>0 and a.swing<0.19 and k in [0,1,3]:
-  var mid=p-Vector2(0,31)
-  var rot=a.face.angle()+(0.095-a.swing)*8
-  draw_arc(mid,33,rot-0.85,rot+0.85,18,Color(1,0.86,0.51,a.swing*4),4,true)
- var q=p-Vector2(24,[79,81,79,94,93][k])
- box(Rect2(q,Vector2(48,9)),INK,Color.TRANSPARENT,4)
- box(Rect2(q+Vector2(2,2),Vector2(44.0*a.hp/HP[k],5)),col,Color.TRANSPARENT,2)
+  for x in [-20,20]:
+   for y in [-20,20]:
+    for j in 3:
+     var z=y+fposmod(j*6-a.step,18)-9
+     stroke(Vector2(x-2,z),Vector2(x+2,z),Color("ffda8b96"),1.4)
+  var age=2.2-a.cool if a.action>0 else 0.0
+  var phase=smoothstep(0.25,0.55,age)-smoothstep(0.8,1.62,age)
+  var arm=22*cos(phase*PI)
+  var reach=abs(arm)+4
+  draw_set_transform(p,angle+(PI if arm<0 else 0))
+  part(tex,Rect2(241,381,58,169),Rect2(-6,-2,12,reach),tint)
+  draw_set_transform(p,angle)
+  if age<0.47 or age>1.68:
+   var r=7+3*sin(phase*PI)
+   part(BLUE_PARTS,Rect2(356,831,128,130),Rect2(-r,arm-r,r*2,r*2),tint)
+ draw_set_transform(Vector2.ZERO)
+ if a.swing>0 and a.swing<0.2 and k in [0,1,3]:
+  var rot=a.face.angle()+(0.1-a.swing)*9
+  draw_arc(p,35,rot-0.85,rot+0.85,18,Color(1,0.86,0.51,a.swing*4),4,true)
+ var q=p-Vector2(16,RAD[k]+10)
+ box(Rect2(q,Vector2(32,6)),INK,Color.TRANSPARENT,3)
+ box(Rect2(q+Vector2(1,1),Vector2(30.0*a.hp/HP[k],4)),col,Color.TRANSPARENT,2)
 
 func icon(i,r):
  draw_texture_rect_region(ICON,r,Rect2((i%2)*192,192 if i>=2 else 0,192,192))
@@ -543,7 +561,7 @@ func hud():
 
 func _draw():
  draw_set_transform(Vector2(randf_range(-2,2) if stun>0 else 0,0))
- draw_texture_rect(LAND,Rect2(0,43,540,609),false)
+ draw_texture_rect(LAND,Rect2(0,54,540,600),false)
  for i in 3:castle(i)
  for j in 26:
   var x=fmod(j*137.1+12*t,540)
@@ -555,12 +573,17 @@ func _draw():
  for o in shots:
   if o.age<0 or o.dur<0.1: continue
   var f=o.age/o.dur
-  var p=o.from.lerp(o.dst,f)-Vector2(0,160*f*(1-f))
-  var dir=(o.dst-o.from+Vector2(0,160*(2*f-1))).normalized()
+  var ground=o.from.lerp(o.dst,f)
+  var height=365.0*o.dur*o.dur*f*(1-f)
+  var p=ground-Vector2(0,height)
+  var dir=(o.dst-o.from).normalized()
+  if o.k==4:shadow(ground,7,4)
   stroke(p-dir*26,p,Color("ffdf85ab"),4)
   if o.k==4:
    dot(p,11,Color("ff9d385a"))
-   piece(BLUE_PARTS,Rect2(356,831,128,130),p,1,f*TAU,Rect2(-8,-8,16,16),Color.WHITE)
+   draw_set_transform(p,f*TAU)
+   part(BLUE_PARTS,Rect2(356,831,128,130),Rect2(-8,-8,16,16),Color.WHITE)
+   draw_set_transform(Vector2.ZERO)
   else:
    stroke(p-dir*20,p,INK,3)
    stroke(p-dir*12,p,W,2)
@@ -603,17 +626,18 @@ func _physics_process(dt):
  queue_redraw()
 
 func checks():
- for n in 100:
-  var f=n/200.0
-  assert(is_equal_approx(foot(f).y,-4.0))
-  assert(is_equal_approx(foot(f).x+40*f,10.0))
- add_unit(1,4,0,1)
- var ram=units[0]
- var start=ram.pos
- for n in 30:step_game(1.0/60.0)
- assert(abs(ram.step-start.distance_to(ram.pos))<0.01)
- assert(abs(ram.step-17.5)<0.01)
- print("PASS - foot contact and rolling distance")
+ add_unit(1,4,0,0)
+ add_unit(1,4,0,0)
+ add_unit(1,0,0,0)
+ add_unit(-1,3,0,2)
+ for n in 480:
+  step_game(1.0/60.0)
+  for a in units:
+   if a.walk:assert(a.face.dot(a.velocity.normalized())>0.999)
+   for b in units:
+    if b!=a:assert(a.pos.distance_to(b.pos)>=RAD[a.k]+RAD[b.k]-0.01)
+ assert(units.any(func(u):return u.k==4 and u.action>0))
+ print("PASS - travel alignment, separation, artillery")
  reset()
  for i in 5:tap(Vector2(48+74*i,815))
  assert(word()=="KALEM")
