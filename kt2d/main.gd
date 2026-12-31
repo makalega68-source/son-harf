@@ -3,7 +3,7 @@ const LAND = preload("res://terrain.webp")
 const FORT = preload("res://forts.webp")
 const ICON = preload("res://icons.webp")
 const ARMY = preload("res://army.webp")
-var rivals:Texture2D
+const RIVALS=preload("res://rivals.webp")
 var victory_delay=0.0
 const B = Color("45d9ff")
 const R = Color("ff6b54")
@@ -49,14 +49,6 @@ var sound=[]
 
 
 func _ready():
- var img=ARMY.get_image()
- if img.is_compressed(): img.decompress()
- for y in img.get_height():
-  for x in img.get_width():
-   var c=img.get_pixel(x,y)
-   if c.a>0.05 and c.h>0.41 and c.h<0.62 and c.s>0.21:
-    img.set_pixel(x,y,Color.from_hsv(0.995,c.s,minf(c.v*1.22,1),c.a))
- rivals=ImageTexture.create_from_image(img)
  lex=JSON.parse_string(FileAccess.get_file_as_string("res://words.txt"))
  racks=lex.keys()
  demo="--film" in OS.get_cmdline_user_args()
@@ -418,7 +410,7 @@ func soldier(a):
  else:
   p.y+=sin(t*4+a.lane)*1.2
  if a.hurt>0:p-=a.face*6*sin(PI*a.hurt/0.18)
- warrior(ARMY if a.side==1 else rivals,k,f,p,size,dir,Color(1,0.54,0.42) if a.hurt>0.09 else Color.WHITE)
+ warrior(ARMY if a.side==1 else RIVALS,k,f,p,size,dir,Color(1,0.54,0.42) if a.hurt>0.09 else Color.WHITE)
  var q=a.pos-Vector2(24,size+5)
  box(Rect2(q,Vector2(48,9)),INK,Color.TRANSPARENT,4)
  box(Rect2(q+Vector2(2,2),Vector2(44.0*a.hp/HP[k],5)),col,Color.TRANSPARENT,2)
