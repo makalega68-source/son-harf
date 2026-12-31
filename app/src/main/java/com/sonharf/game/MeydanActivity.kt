@@ -1,6 +1,9 @@
 package com.sonharf.game
 
 import android.content.Context
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import android.content.Intent
 import android.util.Log
 import android.widget.Toast
@@ -75,11 +78,28 @@ class MeydanActivity : GodotActivity() {
     override fun getCommandLine(): MutableList<String> = super.getCommandLine().toMutableList().apply {
         addAll(listOf("--main-pack", meydanFile().absolutePath, "--rendering-method", "gl_compatibility",
             "--fullscreen", "--", "--embedded"))
+        if (BuildConfig.DEBUG) add("--trace-controls")
         if (intent.getBooleanExtra(SILENT, false)) add("--quiet-fx")
         if (intent.getBooleanExtra(ENGLISH, false)) add("--english")
     }
 
+    private fun fullScreenBattle() {
+        if (isFinishing || isDestroyed) return
+        // The stock embedded engine may set its internal fullscreen flag before
+        // Android has actually hidden the three-button navigation strip.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        bars.hide(WindowInsetsCompat.Type.systemBars())
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) fullScreenBattle()
+    }
+
     override fun onGodotMainLoopStarted() {
+        runOnUiThread { fullScreenBattle() }
         Log.i("KaleMeydani", "Game loop started")
     }
 

@@ -54,15 +54,17 @@ def play():
         until(lambda:"MeydanActivity" in resumed(),"No arena")
         until(lambda:"MEYDAN_READY" in log(),"No Godot frame",60)
         assert shell("pidof",APP+":meydan").strip() not in ("",main), "Expected isolated engine"
-        time.sleep(5)
+        time.sleep(6)
         shot("field"+str(attempt))
         if attempt==1:
             # 540 units wide with canvas_items / expand. The input panels hug the bottom.
+            safe=min(43,max(0,540*h/w-960))
             for k in range(5):
-                shell("input","tap",round((54+k*72)*w/540),round(h-132*w/540))
-            time.sleep(.7)
+                shell("input","tap",round((54+k*72)*w/540),round(h-(132+safe)*w/540))
+                until(lambda: "selected="+str(k+1) in log(),"Letter selection "+str(k+1),16)
+            time.sleep(1.5)
             shot("word")
-            shell("input","tap",round(.54*w),round(h-50*w/540))
+            shell("input","tap",round(.54*w),round(h-(50+safe)*w/540))
             until(lambda:"MEYDAN_COMMAND" in log(),"First command not accepted",20)
             time.sleep(2)
             shot("archer")
@@ -70,7 +72,7 @@ def play():
             time.sleep(2)
             assert "MeydanActivity" in resumed(),"Back should pause a live game"
             shot("pause")
-            shell("input","tap",w//2,round(h/2+125*w/540))
+            shell("input","tap",w//2,round(h/2+(129-safe*.5)*w/540))
         else:
             shell("input","keyevent","4")
         until(lambda:"UiScreenshotActivity" in resumed(),"Did not return")

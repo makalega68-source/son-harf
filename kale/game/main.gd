@@ -45,12 +45,16 @@ var height = 960.
 var pad = 0.
 var base_x = 0.
 var top_inset = 0.
+var bottom_safe = 0.
+var trace_controls = false
 
 
 func layout():
 	var view = get_viewport_rect().size * .5
 	height = maxf(960., view.y)
-	pad = height - 960.
+	# Keep the primary control clear of Android's transient three-button strip.
+	bottom_safe = minf(43., height - 960.) if OS.has_feature("android") else 0.
+	pad = height - 960. - bottom_safe
 	top_inset = minf(pad * .29, 38.)
 	base_x = (view.x - 540.) * .5
 	scale = Vector2(2, 2)
@@ -66,6 +70,7 @@ func loc(tr_text, en_text):
 
 
 func _ready():
+	trace_controls = "--trace-controls" in OS.get_cmdline_user_args()
 	english = "--english" in OS.get_cmdline_user_args()
 	if english:
 		U = ["Infantry", "Guard", "Archer", "Rider", "Catapult"]
@@ -464,9 +469,20 @@ func _notification(what):
 
 
 func _input(e):
-	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		tap(to_local(e.position))
-		queue_redraw()
+	# Native touch for Android and primary clicks for a physical mouse.
+	# Mouse-from-touch emulation is disabled in the project to avoid double toggles.
+	if e is InputEventScreenTouch:
+		if not e.pressed or e.canceled:
+			return
+	elif e is InputEventMouseButton:
+		if not e.pressed or e.button_index != MOUSE_BUTTON_LEFT or e.device == InputEvent.DEVICE_ID_EMULATION:
+			return
+	else:
+		return
+	tap(to_local(e.position))
+	if trace_controls:
+		print("MEYDAN_TOUCH ", e.get_class(), " selected=", chosen.size())
+	queue_redraw()
 
 
 func label(pos, s, c):
@@ -756,6 +772,9 @@ func hud():
 	status()
 	off = pad
 	draw_set_transform(Vector2(0, pad))
+	if bottom_safe > 0.:
+		draw_rect(Rect2(-base_x, 959, 540 + 2 * base_x, bottom_safe + 2), Color("140c08"))
+		stroke(Vector2(132, 960), Vector2(408, 960), BRASS, 1.2)
 	var line = loc("KALEM yazıp ilk okçunu gönder", "Spell STONE to deploy an archer")
 	if started or command != 0:
 		line = (
