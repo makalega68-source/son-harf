@@ -12,7 +12,7 @@ const REACH = [34,34,137,45,174]
 const HP = [49,100,38,75,64]
 const HIT = [14,11,19,26,34]
 const NAME = ["Rakip","Köprü","Sen"]
-const P = [Vector2(270,155),Vector2(153,363),Vector2(270,612)]
+const P = [Vector2(270,173),Vector2(153,363),Vector2(270,612)]
 var font = ThemeDB.fallback_font
 var lex:Dictionary
 var racks:Array
@@ -24,7 +24,7 @@ var units=[]
 var shots=[]
 var stars=[]
 var pop=[]
-var side=1
+
 var clock=120.0
 var elapsed=0.0
 var t=0.0
@@ -42,7 +42,7 @@ var hints=0
 var demo=false
 var plan=[]
 var sound=[]
-var game_time=0.0
+
 
 func _ready():
  lex=JSON.parse_string(FileAccess.get_file_as_string("res://words.txt"))
@@ -84,7 +84,7 @@ func reset():
  chosen.clear()
  clock=120
  elapsed=0
- game_time=0
+
  enemy=0
  spawn=5.0
  command=0
@@ -108,7 +108,7 @@ func tell(s):
 
 func add_unit(team,k,order,target):
  var lane=[-19,15,-4,24,-24][units.size()%5]
- var pos=Vector2(270+lane,586 if team==1 else 163)
+ var pos=Vector2(270+lane,577 if team==1 else 196)
  units.append({"side":team,"k":k,"pos":pos,"lane":lane,"hp":HP[k],"cool":0.0,"step":0.0,"swing":0.0,"face":Vector2(0,-team),"target":target,"order":order,"hurt":0.0,"alive":true,"walk":false,"action":0})
  burst(pos,B if team==1 else R,7)
 
@@ -176,7 +176,7 @@ func tap(p):
  note_time=0
  if p.y<650:
   for i in 3:
-   if p.distance_to(P[i]-Vector2(0,38))<76:
+   if p.distance_to(P[i]-Vector2(0,38))<76 or Rect2(12 if i!=1 else 359,[85,317,552][i],166,62).has_point(p):
     goal=i
     command=1 if forts[i].side==1 else 0
     tell(NAME[i]+(" savunulacak" if command else " hedefte"))
@@ -338,7 +338,7 @@ func castle(i):
  var f=forts[i]
  var c=[G,B,R][f.side if f.side>=0 else 2]
  var p=P[i]
- var size=102 if i==1 else 136
+ var size=102 if i==1 else 121
  var a=p-Vector2(0,size*0.45)
  shadow(p-Vector2(0,6),size*0.52,11)
  var hp=f.hp/float(f.max)
@@ -362,7 +362,7 @@ func castle(i):
  if goal==i:
   var marker=p+Vector2(-size*0.53,-size*0.47+sin(t*5)*3)
   draw_colored_polygon(PackedVector2Array([marker+Vector2(-17,-11),marker,marker+Vector2(-17,11)]),G)
- box(Rect2(x,y,166,62),Color("eb081725"),G if goal==i else c)
+ box(Rect2(x,y,166,62),Color("081725eb"),G if goal==i else c)
  txt(NAME[i]+"  "+str(f.hp),x+83,y+25,19,c,162)
  box(Rect2(x+12,y+37,142,10),Color("334455"),Color.TRANSPARENT,5)
  if f.hp>0:box(Rect2(x+12,y+37,max(3,hp*142),10),c,Color.TRANSPARENT,5)
@@ -502,7 +502,7 @@ func hud():
   line=["Hedef  ·  ","Savun  ·  ","Onar  ·  "][command]+NAME[goal]
   if clock<20:line+="   •   Son saniyeler"
  if note_time>0:line=cue
- box(Rect2(22,600,496,37),Color("e50a1924"),Color.TRANSPARENT,16)
+ box(Rect2(22,600,496,37),Color("0a1924ec"),Color.TRANSPARENT,16)
  txt(line,270,625,18,W,480)
  if frozen or end!="":
   draw_rect(Rect2(0,0,540,960),Color(0.01,0.04,0.1,0.72))
@@ -524,7 +524,7 @@ func _draw():
   var f=o.age/o.dur
   var p=o.from.lerp(o.dst,f)-Vector2(0,160*f*(1-f))
   var dir=(o.dst-o.from+Vector2(0,160*(2*f-1))).normalized()
-  stroke(p-dir*26,p,Color("99ffdf85"),4)
+  stroke(p-dir*26,p,Color("ffdf85ab"),4)
   if o.k==4:
    dot(p,10,Color("ff8120"))
    dot(p,6,INK)
@@ -596,5 +596,6 @@ func checks():
  suggest()
  submit()
  assert(forts[2].hp==141)
+ for player in sound: player.stop()
  print("PASS - racks and repairs")
  get_tree().quit()

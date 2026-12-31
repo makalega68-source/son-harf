@@ -30,7 +30,7 @@ jobs:
           grep 'PASS - racks' /tmp/check
           mkdir -p ~/.local/share/godot/export_templates/4.5.1.stable ~/.android
           curl --retry 3 -fsSL "$base/Godot_v4.5.1-stable_export_templates.tpz" -o /tmp/t.zip
-          unzip -jo /tmp/t.zip 'templates/android_debug.apk' -d ~/.local/share/godot/export_templates/4.5.1.stable
+          unzip -jo /tmp/t.zip 'templates/android*' -d ~/.local/share/godot/export_templates/4.5.1.stable
       - name: Android
         run: |
           if [ ! -f "$HOME/.android/debug.keystore" ]; then
@@ -43,7 +43,7 @@ jobs:
           export/android/debug_keystore_user = "androiddebugkey"
           export/android/debug_keystore_pass = "android"
           END
-          /tmp/godot --headless --export-debug Android /tmp/Kale-Meydani.apk
+          /tmp/godot --headless --verbose --export-debug Android /tmp/Kale-Meydani.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify /tmp/Kale-Meydani.apk
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging /tmp/Kale-Meydani.apk | head -1
       - name: Gameplay
@@ -60,4 +60,27 @@ jobs:
           name: pilot
           path: |
             /tmp/Kale-Meydani.*
+          retention-days: 1
+      - name: Enable emulator
+        if: success()
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            adb install /tmp/Kale-Meydani.apk
+            adb shell monkey -p com.sonharf.kalemeydani 1
+            sleep 12
+            adb shell pidof com.sonharf.kalemeydani
+            adb exec-out screencap -p > /tmp/android.png
+            adb logcat -d | grep 'SCRIPT ERROR' || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phone
+          path: /tmp/android.png
           retention-days: 1
