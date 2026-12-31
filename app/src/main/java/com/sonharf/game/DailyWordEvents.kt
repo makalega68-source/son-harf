@@ -8,6 +8,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -108,12 +111,25 @@ internal fun DailyWordEventScreen(event:DailyWordEvent,user:String,archiveDay:St
             Text("${round+1} / 5",color=LobbyPalette.Muted,fontWeight=FontWeight.Bold)
             LinearProgressIndicator(progress={round/5f},modifier=Modifier.fillMaxWidth())
             Text(dailyEventHint(event),fontSize=17.sp,color=LobbyPalette.Ink)
-            LobbyCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.fillMaxWidth().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)) {
-                    if(event!=DailyWordEvent.MEMORY)Text(word.clue,color=LobbyPalette.Muted,textAlign=TextAlign.Center)
-                    Text(when { revealed->word.word;event==DailyWordEvent.MISSING->word.word.mapIndexed { i,c->if(i==missing)'_' else c }.joinToString(" ");else->answer.ifEmpty { "_ ".repeat(word.word.length).trim() } },
-                        fontSize=28.sp,fontWeight=FontWeight.Black,color=LobbyPalette.Ink,textAlign=TextAlign.Center)
-                    if(revealed)Text("$countdown",fontSize=24.sp,color=LobbyPalette.Accent)
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF152322))) {
+                val art = when(event) {
+                    DailyWordEvent.MISSING -> R.drawable.hall_map
+                    DailyWordEvent.MEMORY -> R.drawable.throne_library
+                    DailyWordEvent.MIX -> R.drawable.hall_press
+                }
+                HallArt(art, Modifier.matchParentSize(), centreAlpha=.86f, edgeAlpha=.35f)
+                HallStrike(feedback, feedback==true, Modifier.matchParentSize())
+                Column(Modifier.fillMaxWidth().padding(18.dp),horizontalAlignment=Alignment.CenterHorizontally,
+                    verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                    if(event!=DailyWordEvent.MEMORY) Text(word.clue,color=Color.White,
+                        fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
+                    val glyphs=when {
+                        revealed -> word.word
+                        event==DailyWordEvent.MISSING -> word.word.mapIndexed { i,c -> if(i==missing)'_' else c }.joinToString("")
+                        else -> answer.padEnd(word.word.length,'_')
+                    }
+                    DuelLetterRack(glyphs,Modifier.fillMaxWidth().height(56.dp),48.dp)
+                    if(revealed) Text("$countdown",fontSize=24.sp,color=Color(0xFFFFE1A9))
                 }
             }
             if(!revealed) {
@@ -121,7 +137,10 @@ internal fun DailyWordEventScreen(event:DailyWordEvent,user:String,archiveDay:St
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         row.forEach { i ->
                             OutlinedButton(onClick={picked=if(event==DailyWordEvent.MISSING)listOf(i) else picked+i},enabled=i !in picked && feedback==null,
-                                modifier=Modifier.weight(1f).heightIn(min=56.dp),contentPadding=PaddingValues(4.dp)) { Text(letters[i].toString(),color=if(i in picked || feedback!=null)LobbyPalette.Muted else LobbyPalette.Ink,fontSize=23.sp,fontWeight=FontWeight.Bold) }
+                                modifier=Modifier.weight(1f).heightIn(min=56.dp),contentPadding=PaddingValues(4.dp),shape=RoundedCornerShape(13.dp)) {
+                                if(i in picked || feedback!=null) Text(letters[i].toString(),color=LobbyPalette.Muted,fontSize=23.sp,fontWeight=FontWeight.Bold)
+                                else DuelDie(letters[i].toString(),Color(0xFFFFEDB9),Color(0xFF37200B),Modifier.size(46.dp),gold=true,large=true)
+                            }
                         }
                         repeat(4-row.size){Spacer(Modifier.weight(1f))}
                     }

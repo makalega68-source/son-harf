@@ -43,6 +43,21 @@ internal fun DrawScope.drawSiegeSculptedFrame(skin: WordSiegeBoardSkin, plate: a
         androidx.compose.ui.graphics.ImageShader(plate, androidx.compose.ui.graphics.TileMode.Mirror,
             androidx.compose.ui.graphics.TileMode.Mirror)), o, slab, r, alpha = .8f)
     drawRoundRect(Color.White.copy(.5f), o, slab, r, style = Stroke(1.2f))
+    // Inlay lives in the rim, outside all 225 hit areas.
+    val inset = minOf(e.left,e.top)*.53f
+    if (inset > 2f) {
+        val enamel=Brush.linearGradient(listOf(Color(0xFF66401E),Color(0xFFFFE3A1),Color(0xFF976735),Color(0xFFFFEDC4)))
+        drawRoundRect(enamel,Offset(-inset,-inset),Size(size.width+inset*2,size.height+inset*2),
+            CornerRadius(inset),style=Stroke((inset*.23f).coerceAtLeast(1f)))
+        val pin = inset*.52f
+        for (x in listOf(-inset, size.width+inset)) for (y in listOf(-inset,size.height+inset)) {
+            val c=Offset(x,y)
+            drawCircle(Color(0xFF694623),pin,c)
+            drawCircle(Color(0xFFF7DE9F),pin*.77f,c)
+            drawCircle(Color(0xFF216459),pin*.52f,c)
+            drawCircle(Color.White.copy(.74f),pin*.15f,c-Offset(pin*.17f,pin*.18f))
+        }
+    }
     drawRect(Color(0xFFB8A58A).copy(.16f))
 }
 
@@ -75,6 +90,17 @@ private object SiegeSocketBitmaps {
         paint.color = Color.White.copy(.35f).toArgb()
         paint.strokeWidth = maxOf(.6f,rim*.5f)
         canvas.drawLine(corner,w-rim*.6f,w-corner,w-rim*.6f,paint)
+        // Cache the recessed bevel and maple fibres once per material.
+        paint.strokeWidth = 1.6f
+        repeat(12) { n ->
+            paint.color = if(n%2==0) 0x10FFFFFF else 0x07674219
+            val y = 37f + 17f*n
+            canvas.drawLine(31f,y,w-31f,y+6f,paint)
+        }
+        paint.style = android.graphics.Paint.Style.STROKE
+        paint.strokeWidth = 3.6f
+        paint.color = 0x33977849
+        canvas.drawRoundRect(rim*1.5f,rim*2.2f,w-rim*1.5f,w-rim*1.25f,corner*.68f,corner*.68f,paint)
         cache.put(key,bitmap)
         return bitmap
     }

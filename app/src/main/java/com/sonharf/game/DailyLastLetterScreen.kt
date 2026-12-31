@@ -13,6 +13,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
@@ -128,13 +129,15 @@ internal fun DailyLastLetterScreen(language: String, onBack: () -> Unit) {
                 Column(Modifier.duelRelief(LobbyPalette.Paper, 20.dp, 4.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text(value.day, color = LobbyPalette.Muted, fontSize = 12.sp)
                     val currentWord = (value.words.lastOrNull() ?: value.startWord).uppercase(locale)
-                    Column(Modifier.fillMaxWidth().background(Color(0xFF0B3545), RoundedCornerShape(16.dp))
-                        .padding(3.dp).duelStage(Color(0xFF175B68), Color(0xFF0C3644), EventGold, false).padding(10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF0B3545))) {
+                        HallArt(R.drawable.hall_duel, Modifier.matchParentSize(), centreAlpha=.74f, edgeAlpha=.17f)
+                        HallStrike(currentWord, true, Modifier.matchParentSize())
+                        Column(Modifier.fillMaxWidth().padding(13.dp),horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(if (value.words.isEmpty()) sh("İLK KELİME", "FIRST WORD") else sh("SON KELİME", "LAST WORD"),
                             color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         DuelLetterRack(currentWord, Modifier.fillMaxWidth().height(52.dp), 44.dp,
                             suffix = if (ended) 0 else 1)
+                        }
                     }
                     val left = if (ended) 0 else remaining
                     Box(Modifier.fillMaxWidth().height(8.dp).background(LobbyPalette.Line, RoundedCornerShape(8.dp))) {

@@ -86,7 +86,7 @@ except Exception as e:
     failed.append(str(e))
     (OUT/"failed.log").write_text(log())
     (OUT/"failed.png").write_bytes(adb("exec-out","screencap","-p"))
-for label in ("arena","circuit-final","circuit-mind","daily-cipher","fort-playable","premium-board","kale-atelier"):
+for label in ("arena","circuit-final","circuit-mind","daily-cipher","fort-playable","premium-board","kale-atelier","special-day","compact"):
     try: stage(label)
     except Exception as e:
         print("FAILED",e,flush=True)
