@@ -12,7 +12,7 @@ const REACH = [34,34,137,45,174]
 const HP = [49,100,38,75,64]
 const HIT = [14,11,19,26,34]
 const NAME = ["Rakip","Köprü","Sen"]
-const P = [Vector2(270,173),Vector2(153,363),Vector2(270,612)]
+const P = [Vector2(270,188),Vector2(153,363),Vector2(270,612)]
 var font = ThemeDB.fallback_font
 var lex:Dictionary
 var racks:Array
@@ -108,7 +108,7 @@ func tell(s):
 
 func add_unit(team,k,order,target):
  var lane=[-19,15,-4,24,-24][units.size()%5]
- var pos=Vector2(270+lane,577 if team==1 else 196)
+ var pos=Vector2(270+lane,567 if team==1 else 202)
  units.append({"side":team,"k":k,"pos":pos,"lane":lane,"hp":HP[k],"cool":0.0,"step":0.0,"swing":0.0,"face":Vector2(0,-team),"target":target,"order":order,"hurt":0.0,"alive":true,"walk":false,"action":0})
  burst(pos,B if team==1 else R,7)
 
@@ -378,7 +378,7 @@ func soldier(a):
  var attack=sin(a.swing/0.46*PI)
  var lean=sin((0.46-a.swing)*8) if a.swing>0 else 0
  shadow(p,21 if k<3 else 30,6)
- draw_set_transform(p,0,Vector2(dir,1))
+ draw_set_transform(p,0,Vector2(dir*1.12,1.12))
  var face=Vector2(a.face.x*dir,a.face.y)
  if k==4:
   for x in [-16,16]:
@@ -456,7 +456,7 @@ func soldier(a):
    dot(shield,9 if k==1 else 5,dark)
    dot(shield,3,col)
  draw_set_transform(Vector2.ZERO)
- var y=p.y-(74 if k==3 else 59)
+ var y=p.y-(79 if k==3 else 65)
  draw_rect(Rect2(p.x-17,y,34,6),INK)
  draw_rect(Rect2(p.x-16,y+1,32*float(a.hp)/HP[k],4),W if a.hurt>0 else col)
 
