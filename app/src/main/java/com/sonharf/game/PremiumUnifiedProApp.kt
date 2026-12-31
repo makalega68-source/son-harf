@@ -536,6 +536,7 @@ private fun PremiumGameCenter(
                 onClick = onSiege,
             )
         }
+        if (GameAvailability.wordSiege) item(key = "meydan") { MeydanCard() }
         item {
             PremiumGameCard(
                 icon = Icons.Rounded.Route,

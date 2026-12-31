@@ -223,7 +223,10 @@ internal fun WordSiegeSkinnedBoard(
     content: @Composable BoxScope.(viewportModifier: Modifier) -> Unit,
 ) {
     if (skin == null) {
-        Box(modifier) { content(Modifier.fillMaxSize()) }
+        Box(modifier) {
+            HallArt(R.drawable.hall_keep, Modifier.matchParentSize(), WordSiegeGameUi.Surface, centreAlpha=.80f, edgeAlpha=.36f)
+            content(Modifier.fillMaxSize())
+        }
         return
     }
     val plate = ImageBitmap.imageResource(if (skin == WordSiegeBoardSkin.STONE_KEEP) R.drawable.siege_maple_grain else skin.plateRes)

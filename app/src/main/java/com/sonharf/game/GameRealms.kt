@@ -28,11 +28,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Two panoramic stages share the decoded texture. Each takes exactly one half of the atlas. */
+/** Each setting uses its own wide artwork. The left shade follows text height. */
 @Composable
 internal fun RealmBanner(siege: Boolean, title: String, detail: String, compact: Boolean = false) {
-    val atlas = rememberArtPainter(R.drawable.word_realms, ArtCache.HERO_MAX_WIDTH_PX)
-    val shade = if (siege) Color(0xFF0B1942) else Color(0xFF042F30)
+    val atlas = rememberArtPainter(if(siege) R.drawable.hall_keep else R.drawable.hall_press, ArtCache.HERO_MAX_WIDTH_PX)
+    val shade = if (siege) Color(0xFF092734) else Color(0xFF042F30)
     val trim = if (siege) Color(0xFF99CCFF) else Color(0xFF7BF2BF)
     val shape = RoundedCornerShape(if (compact) 17.dp else 21.dp)
     val gold = Color(0xFFFFDA8C)
@@ -43,12 +43,12 @@ internal fun RealmBanner(siege: Boolean, title: String, detail: String, compact:
         Canvas(Modifier.matchParentSize()) {
             val w = size.width
             val h = size.height
-            val edge = h * 2.02f
+            val edge = maxOf(w*.84f, h*1.79f)
             clipRect {
-                translate(w - edge, if (siege) -h*.005f else -h*1.015f) {
-                    with(atlas) { draw(size = Size(edge, edge)) }
+                translate(w - edge, (h - edge / 1.79f)*.5f) {
+                    with(atlas) { draw(size = Size(edge, edge / 1.79f)) }
                 }
-                val seam = ((w - edge) / w).coerceIn(.32f, .75f)
+                val seam = if (compact) .44f else .35f
                 drawRect(Brush.horizontalGradient(0f to shade, seam to shade,
                     (seam + .11f) to shade.copy(.56f), maxOf(.73f, seam + .22f) to Color.Transparent))
                 drawRect(Brush.verticalGradient(listOf(Color.White.copy(.06f),Color.Transparent,

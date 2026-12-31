@@ -12,6 +12,7 @@ import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -123,15 +124,21 @@ internal fun DailyCipherContent(
 ) {
     val context=LocalContext.current
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(CipherPanel2,CipherBg,CipherBg)))) {
+        HallArt(R.drawable.hall_map, Modifier.matchParentSize(), CipherBg, centreAlpha=.74f, edgeAlpha=.36f)
         Column(Modifier.fillMaxSize().padding(horizontal=14.dp,vertical=8.dp),
             verticalArrangement=Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                IconButton(onClick=onBack) { Icon(Icons.Rounded.ArrowBack,sh("Geri","Back"),tint=CipherText) }
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF152122))) {
+            HallArt(R.drawable.hall_map,Modifier.matchParentSize(),centreAlpha=.28f)
+            Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(Color(0xF2071B23),Color(0x88071B23),Color.Transparent))))
+            Row(Modifier.fillMaxWidth().heightIn(min=62.dp).padding(end=12.dp),verticalAlignment=Alignment.CenterVertically) {
+                IconButton(onClick=onBack) { Icon(Icons.Rounded.ArrowBack,sh("Geri","Back"),tint=Color.White) }
                 Column(Modifier.weight(1f)) {
-                    Text(sh("KELİME AVI","WORD HUNT"),color=CipherText,fontSize=20.sp,fontWeight=FontWeight.Black)
-                    Text(sh("Günün 5 harfli kelimesi","Today's five-letter word"),color=CipherMuted,fontSize=10.sp)
+                    Text(sh("KELİME AVI","WORD HUNT"),color=Color(0xFFFFE3A4),fontSize=20.sp,fontWeight=FontWeight.Black)
+                    Text(sh("Günün 5 harfli kelimesi","Today's five-letter word"),color=Color.White,fontSize=10.sp)
                 }
-                Text("1×",color=CipherGold,fontWeight=FontWeight.Black)
+                Text("1×", Modifier.background(Color(0xC0102025),RoundedCornerShape(8.dp)).padding(6.dp),
+                    color=Color(0xFFFFDC97),fontWeight=FontWeight.Black)
+            }
             }
             CipherHowToCard(compact=true)
             val s=status
@@ -236,14 +243,16 @@ private fun CipherGuessRow(word: String, feedback: String, cellHeight: Dp) {
                 'X' -> CipherPanel2
                 else -> Color.Transparent
             }
-            val cellModifier = Modifier.weight(1f).height(cellHeight)
+            val cellModifier = Modifier.weight(1f).height(cellHeight).cipherReveal(marker,index)
             Surface(
                 modifier = cellModifier,
-                shape = RoundedCornerShape(11.dp),
-                color = color,
+                shape = RoundedCornerShape(9.dp),
+                color = if (marker == null) CipherPanel.copy(.80f) else color,
+                shadowElevation = if(marker == null) 0.dp else 3.dp,
                 border = BorderStroke(1.dp, if (marker == null) CipherMuted.copy(alpha = .35f) else color),
             ) {
-                Box(contentAlignment = Alignment.Center) {
+                Box(Modifier.background(Brush.verticalGradient(listOf(Color.White.copy(.14f),
+                    Color.Transparent,Color.Black.copy(.11f)))),contentAlignment = Alignment.Center) {
                     Text(word.getOrNull(index)?.toString().orEmpty(), color = cipherTileInk(color), fontSize = if (cellHeight < 30.dp) 15.sp else 18.sp, fontWeight = FontWeight.Black)
                 }
             }

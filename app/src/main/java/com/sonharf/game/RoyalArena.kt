@@ -42,13 +42,13 @@ import kotlin.math.*
     val castle=mode==CircuitMode.CASTLES || mode==CircuitMode.CLUBS
     val bg=when(mode){
         CircuitMode.THRONE -> R.drawable.throne_library
-        CircuitMode.MIND -> R.drawable.royal_duel
-        CircuitMode.DEATHMATCH -> R.drawable.royal_duel
-        else -> R.drawable.citadel_valley
+        CircuitMode.MIND -> R.drawable.hall_press
+        CircuitMode.DEATHMATCH -> R.drawable.hall_duel
+        else -> R.drawable.hall_keep
     }
     Box(Modifier.fillMaxWidth().heightIn(min=104.dp).clip(shape).background(Color(0xFF071220))
         .border(1.dp,Color(0xFFE6B468),shape).clickable(role=androidx.compose.ui.semantics.Role.Button,onClick=onTap)) {
-        Image(painterResource(bg),null,Modifier.matchParentSize(),contentScale=ContentScale.Crop)
+        Image(rememberArtPainter(bg, ArtCache.HERO_MAX_WIDTH_PX),null,Modifier.matchParentSize(),contentScale=ContentScale.Crop)
         if(castle) Image(painterResource(if(mode==CircuitMode.CLUBS)R.drawable.royal_guard else R.drawable.royal_keep),
             null,Modifier.align(Alignment.BottomEnd).size(114.dp).graphicsLayer{ if(mode==CircuitMode.CLUBS) scaleX=-1f })
         if(mode==CircuitMode.MIND) Box(Modifier.align(Alignment.CenterEnd).padding(end=10.dp)){
@@ -67,7 +67,8 @@ import kotlin.math.*
 
 @Composable internal fun LionStage(modifier:Modifier,urgent:Boolean=false,content:@Composable BoxScope.()->Unit) {
     Box(modifier.clip(RoundedCornerShape(16.dp)),contentAlignment=Alignment.Center){
-        Image(painterResource(R.drawable.royal_duel),null,Modifier.matchParentSize(),contentScale=ContentScale.Crop)
+        HallArt(R.drawable.hall_duel, Modifier.matchParentSize(), centreAlpha=.38f, edgeAlpha=0f)
+        HallStrike(urgent, false, Modifier.matchParentSize())
         Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(Color.Transparent,Color(0xA6000714),Color.Transparent))))
         ArenaEmbers(Modifier.matchParentSize(),urgent)
         content()
@@ -83,7 +84,7 @@ private fun flagColor(owner:Int)=when(owner){0->azure;1->scarlet;else->brass}
     val light=arenaLightEffects()
     val live=rememberAppForeground()
     Box(modifier.background(Color(0xFF0B1418))) {
-        Image(painterResource(R.drawable.citadel_valley),null,Modifier.matchParentSize(),contentScale=ContentScale.Crop)
+        Image(rememberArtPainter(R.drawable.citadel_valley, ArtCache.HERO_MAX_WIDTH_PX),null,Modifier.matchParentSize(),contentScale=ContentScale.Crop)
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color(0x33071326),Color(0xD9071315)))))
         if(!live)return@Box
         val phase=if(light) remember{mutableStateOf(0f)} else rememberInfiniteTransition(label="wind")
@@ -175,16 +176,33 @@ private fun flagColor(owner:Int)=when(owner){0->azure;1->scarlet;else->brass}
         val start=Offset(if(fromLeft).12f*w else .88f*w,.87f*h)
         fun arc(t:Float)=start+(end-start)*t-Offset(0f,h*1.36f*t*(1-t))
         if(!heal && p<.35f){
-            for(i in 11 downTo 0){
-                val a=1-i/12f
-                drawCircle(if(i==0)Color.White else tint.copy(a),a*5.dp.toPx(),arc((p/.35f-i*.019f).coerceAtLeast(0f)))
+            val k=p/.35f
+            val tip=arc(k)
+            val radius = (if (captured) 6.2f else 4.4f).dp.toPx()
+            for (i in 15 downTo 1) {
+                val age = i/16f
+                val trail = arc((k - age*.34f).coerceAtLeast(0f))
+                drawCircle(Color(0xFFFF711F).copy((1f-age)*.55f), radius*(1.3f-age), trail)
+                drawCircle(Color(0xFFFFEA99).copy((1f-age)*.93f), radius*(1f-age)*.66f, trail)
             }
+            drawCircle(Color(0xFFFFCC73), radius*1.12f, tip)
+            drawCircle(Brush.radialGradient(listOf(Color(0xFFFFC66B), Color(0xFFA43B12), Color(0xFF291516)),
+                tip-Offset(radius*.34f,radius*.45f),radius*1.3f), radius, tip)
         }
         val t=if(heal)p else ((p-.35f)/.65f).coerceAtLeast(0f)
         if(t>0){
             val r=(if(captured).42f else .27f)*h
             drawCircle(Brush.radialGradient(listOf(tint.copy(.9f*(1-t)),Color.Transparent),end,r),r,end)
             drawCircle(tint.copy(1-t),r*sqrt(t),end,style=Stroke((1-t)*3.dp.toPx()))
+            if (!heal) repeat(if (captured) 12 else 6) { n ->
+                val speed=(.48f+(n%5)*.21f)*r
+                val pebble=end+Offset(cos(n*2.4f)*speed*t, (sin(n*2.4f)-1.8f)*speed*t+3.3f*r*t*t)
+                val d=(1.2f+n%3).dp.toPx()
+                rotate(n*52f+180f*t, pebble) {
+                    drawRect(Color(0xFFD6AC81).copy(1f-t),pebble-Offset(d,d),Size(d*2f,d*1.4f))
+                    drawLine(Color(0xFF613F2C).copy(1f-t),pebble-Offset(d,0f),pebble+Offset(d,0f),d*.6f)
+                }
+            }
             repeat(if(captured)44 else 24){i->
                 val a=2.4f*i
                 val v=r*(.8f+i%6*.28f)

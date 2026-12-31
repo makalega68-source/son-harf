@@ -2001,6 +2001,9 @@ internal fun PremierArena(
                         .duelStage(PremierBoard.BoardTop, PremierBoard.BoardBottom, PremierBoard.TileEdge)
                         .padding(horizontal = 10.dp, vertical = 6.dp)
                 ) {
+                    HallArt(R.drawable.hall_duel, Modifier.matchParentSize().clip(RoundedCornerShape(19.dp)),
+                        PremierBoard.BoardBottom, centreAlpha=.90f, edgeAlpha=.17f)
+                    HallStrike(latestMove?.id, latestMoveMine, Modifier.matchParentSize())
                     val low = maxHeight < 164.dp
                     val bannerHeight = if (low) 24.dp else 30.dp
                     val wordHeight = when {
@@ -2438,6 +2441,9 @@ private fun PremierRoundPrep(
     }
     Box(Modifier.fillMaxSize().duelStage(breakSky.last(), breakSky.first(), EventGold, false)
         .pointerInput(Unit) {}, contentAlignment = Alignment.Center) {
+        HallArt(R.drawable.hall_duel, Modifier.align(Alignment.Center).fillMaxWidth().height(230.dp),
+            centreAlpha=.87f,edgeAlpha=.17f)
+        ArenaEmbers(Modifier.matchParentSize(), suddenDeath)
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
             if (lastRoundWon != null) {
                 Text(

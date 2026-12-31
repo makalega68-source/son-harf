@@ -24,8 +24,8 @@ android {
         applicationId = "com.sonharf.game"
         minSdk = 26
         targetSdk = 36
-        versionCode = 74
-        versionName = "1.0.37"
+        versionCode = 75
+        versionName = "1.0.38"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         val supabaseUrl = providers.gradleProperty("SON_HARF_SUPABASE_URL")
@@ -109,11 +109,30 @@ android {
 
     // Eve's 3D model is read straight from the APK by Filament; keep it uncompressed.
     androidResources {
-        noCompress += "glb"
+        noCompress += listOf("glb", "pck")
     }
 }
 
+// The Godot pack is a generated asset, never a second APK. Nothing in the
+// ordinary lobby loads the native engine. Preserve all four existing ABIs.
+val kaleAssets = layout.buildDirectory.dir("generated/kale/assets")
+val exportKale by tasks.registering(Exec::class) {
+    val game = rootProject.file("kale/game")
+    inputs.files(fileTree(game) { exclude(".godot/**") })
+    inputs.file(rootProject.file("scripts/export_kale.py"))
+    outputs.file(kaleAssets.map { it.file("meydan.pck") })
+    workingDir(rootProject.projectDir)
+    commandLine("python3", "scripts/export_kale.py", kaleAssets.get().file("meydan.pck").asFile)
+}
+android.sourceSets.getByName("main").assets.srcDir(kaleAssets)
+tasks.named("preBuild").configure { dependsOn(exportKale) }
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
+    dependsOn(exportKale)
+}
+
 dependencies {
+    implementation("org.godotengine:godot:4.5.1.stable")
+    implementation("androidx.fragment:fragment:1.8.6")
     implementation(platform("androidx.compose:compose-bom:2025.08.00"))
     // Real-time 3D (Filament via SceneView) for Eve, the home screen friend.
     implementation("io.github.sceneview:sceneview:4.31.0")

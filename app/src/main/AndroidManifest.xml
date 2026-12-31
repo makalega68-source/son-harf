@@ -16,6 +16,17 @@
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="${ADMOB_APP_ID}" />
         <activity
+            android:name=".MeydanActivity"
+            android:exported="false"
+            android:process=":meydan"
+            android:theme="@style/Theme.Meydan"
+            android:screenOrientation="portrait"
+            android:launchMode="singleTop"
+            android:hardwareAccelerated="true"
+            android:enableOnBackInvokedCallback="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|layoutDirection|locale|fontScale"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"

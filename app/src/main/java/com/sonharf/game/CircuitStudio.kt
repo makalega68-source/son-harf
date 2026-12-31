@@ -74,6 +74,7 @@ internal fun CircuitStudio(
             else -> sh("Orijinal Obi", "Original Obi")
         } }) {
         if (!foreground) return@Box
+        if (asset == "press") HallArt(R.drawable.hall_press, Modifier.fillMaxSize(), centreAlpha=.60f, edgeAlpha=.17f)
         if (asset=="castles" || asset=="obi") {
             androidx.compose.foundation.Image(
                 androidx.compose.ui.res.painterResource(if(asset=="castles") R.drawable.citadel_valley else R.drawable.throne_library),

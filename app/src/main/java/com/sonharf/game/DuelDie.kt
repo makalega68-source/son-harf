@@ -29,7 +29,7 @@ private class DiePainter(text: String, ink: Int, face: Int, dark: Boolean, gold:
     private val faceTransform = Matrix()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val label = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-        typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
+        typeface = Typeface.create(if (text.length == 1) "serif" else "sans-serif-black", Typeface.BOLD)
         textSize = 512f * fontRatio
         textAlign = Paint.Align.CENTER
         val width = measureText(text)
@@ -95,6 +95,13 @@ private class DiePainter(text: String, ink: Int, face: Int, dark: Boolean, gold:
             paint.shader = material
             c.drawRoundRect(16f, 16f, 496f, 496f, 89f, 89f, paint)
             if (large) {
+                paint.shader = null
+                paint.strokeWidth = 1.8f
+                repeat(13) { n ->
+                    paint.color = if (n%2==0) 0x0FFFFFFF else 0x0C5B300E
+                    val y=74f+n*30f
+                    c.drawLine(56f,y,456f,y+9f,paint)
+                }
                 paint.shader = gloss
                 c.drawRoundRect(21f, 19f, 491f, 491f, 85f, 85f, paint)
                 paint.shader = null

@@ -20,3 +20,4 @@ keystore.properties
 # Generated local delivery and logs
 dist/
 *.log
+**/.godot/

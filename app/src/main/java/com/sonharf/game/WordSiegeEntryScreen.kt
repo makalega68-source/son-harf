@@ -214,6 +214,7 @@ internal fun WordSiegeEntryScreen(
             if (starting) item { androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth()) }
             launchError?.let { item { Text(it, color = SonHarfTheme.Error) } }
 
+            item(key = "meydan") { MeydanCard(enabled = !starting) }
             item(key = "classic_modes") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SiegeModeCard(

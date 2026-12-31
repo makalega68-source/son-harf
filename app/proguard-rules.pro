@@ -25,3 +25,6 @@
 # Credential Manager (Google sign-in) loads its Play Services provider by reflection.
 -if class androidx.credentials.CredentialManager
 -keep class androidx.credentials.playservices.** { *; }
+
+# Native engine entry points are referenced through JNI.
+-keep class org.godotengine.godot.** { *; }

@@ -1,0 +1,96 @@
+"""Exercise the real practice menu and activity in the instrumentable debug APK."""
+import pathlib, re, subprocess, time, xml.etree.ElementTree as ET
+
+OUT = pathlib.Path("device")
+OUT.mkdir(exist_ok=True)
+APP = "com.sonharf.game"
+
+def adb(*args):
+    return subprocess.check_output(["adb", *args], timeout=45)
+
+def shell(*args):
+    return adb("shell", *map(str,args)).decode("utf-8", "replace")
+
+def resumed():
+    return next((s for s in shell("dumpsys", "activity", "activities").splitlines()
+                 if "ResumedActivity" in s and APP in s), "")
+
+def until(check, hint, limit=38):
+    expire = time.monotonic()+limit
+    while time.monotonic()<expire:
+        if check(): return
+        time.sleep(.7)
+    raise RuntimeError(hint+" "+resumed())
+
+def shot(name):
+    data=adb("exec-out","screencap","-p")
+    assert data.startswith(b"\x89PNG") and len(data)>10000, (name,len(data))
+    (OUT/(name+".png")).write_bytes(data)
+    print("capture",name,len(data),flush=True)
+
+def stage(label):
+    shell("am","force-stop",APP)
+    shell("am","start","-W","-n",APP+"/.UiScreenshotActivity","--es","game_stage",label,"--es","theme_review","petrol")
+    time.sleep(5)
+    until(lambda:"UiScreenshotActivity" in resumed(),label)
+    shot(label)
+
+def log():
+    return adb("logcat","-d","-v","brief","KaleMeydani:I","godot:I","AndroidRuntime:E","*:S").decode("utf-8","replace")
+
+def play():
+    stage("practice-gallery")
+    main=shell("pidof",APP).strip()
+    shell("uiautomator","dump","/sdcard/kt-window.xml")
+    tree=ET.fromstring(shell("cat","/sdcard/kt-window.xml"))
+    card=next(n for n in tree.iter() if any(s in (n.get("text","")+n.get("content-desc","")) for s in ["Kale Meydanı","Savaşa gir"]))
+    x,y,r,b=map(int,re.findall(r"\d+",card.get("bounds")))
+    w,h=map(int,re.findall(r"(\d+)x(\d+)",shell("wm","size"))[-1])
+    for attempt in (1,2):
+        adb("logcat","-c")
+        shell("input","tap",(x+r)//2,(y+b)//2)
+        until(lambda:"MeydanActivity" in resumed(),"No arena")
+        until(lambda:"MEYDAN_READY" in log(),"No Godot frame",60)
+        time.sleep(3)
+        shot("field"+str(attempt))
+        if attempt==1:
+            # 540 units wide with canvas_items / expand. The input panels hug the bottom.
+            for k in range(5):
+                shell("input","tap",round((54+k*72)*w/540),round(h-132*w/540))
+            time.sleep(.7)
+            shot("word")
+            shell("input","tap",round(.54*w),round(h-50*w/540))
+            until(lambda:"MEYDAN_COMMAND" in log(),"First command not accepted",20)
+            time.sleep(2)
+            shot("archer")
+            shell("input","keyevent","4")
+            time.sleep(2)
+            assert "MeydanActivity" in resumed(),"Back should pause a live game"
+            shot("pause")
+            shell("input","tap",w//2,round(h/2+125*w/540))
+        else:
+            shell("input","keyevent","4")
+        until(lambda:"UiScreenshotActivity" in resumed(),"Did not return")
+        assert main==shell("pidof",APP).strip(),"Lost main process"
+        time.sleep(2)
+        shot("return"+str(attempt))
+        (OUT/("session%d.log"%attempt)).write_text(log())
+    print("PASS - two entries, command, pause, resume host with unchanged PID",flush=True)
+
+adb("logcat","-b","crash","-c")
+failed=[]
+try:
+    play()
+except Exception as e:
+    print("FAILED",e,flush=True)
+    failed.append(str(e))
+    (OUT/"failed.log").write_text(log())
+    (OUT/"failed.png").write_bytes(adb("exec-out","screencap","-p"))
+for label in ("arena","circuit-final","circuit-mind","daily-cipher","fort-playable","premium-board","kale-atelier"):
+    try: stage(label)
+    except Exception as e:
+        print("FAILED",e,flush=True)
+        failed.append(str(e))
+crashes=adb("logcat","-b","crash","-d")
+(OUT/"crash.log").write_bytes(crashes)
+if failed or b"com.sonharf.game" in crashes: raise SystemExit(1)

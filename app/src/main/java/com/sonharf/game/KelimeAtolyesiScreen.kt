@@ -604,7 +604,7 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
             .background(Brush.verticalGradient(if (mode == AtelierMode.LOBBY) listOf(LobbyPalette.Ground, LobbyPalette.Ground) else listOf(AtelierUi.WoodTop, AtelierUi.WoodBottom))),
     ) {
         if (mode != AtelierMode.LOBBY && state?.over == false) {
-            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.royal_press),
+            androidx.compose.foundation.Image(rememberArtPainter(R.drawable.royal_press, ArtCache.HERO_MAX_WIDTH_PX),
                 null, contentScale=androidx.compose.ui.layout.ContentScale.Crop,modifier=Modifier.matchParentSize())
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(
                 AtelierUi.WoodTop.copy(alpha=.90f),AtelierUi.WoodTop.copy(alpha=.24f),

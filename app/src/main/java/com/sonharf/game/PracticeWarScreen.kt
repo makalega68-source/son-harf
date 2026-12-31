@@ -46,6 +46,7 @@ import java.time.Instant
         if(selected==null) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 Text(sh("Ödülsüz antrenman","Unranked practice"),color=CircuitHeading,fontWeight=FontWeight.Bold)
+                MeydanCard()
                 for(m in CircuitMode.entries.sortedBy { if(it==initial)0 else 1 }) {
                     val rush=m==CircuitMode.CLUBS || m==CircuitMode.CASTLES
                     val desc=if(rush) (if(m==CircuitMode.CLUBS)"5 × 5 · 120 sn" else "1 × 1 · 90 sn")+

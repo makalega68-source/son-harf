@@ -274,6 +274,9 @@ private fun circuitError(error: Throwable): String {
                 }
                 if(notice.isNotBlank())item { CircuitNotice(notice) }
 
+                if (!enterCode && initialCode.isBlank() && mode in listOf(CircuitMode.CASTLES, CircuitMode.CLUBS)) {
+                    item(key = "meydan") { MeydanCard(enabled = !busy) }
+                }
                 if(mode==CircuitMode.CLUBS) item { CircuitWarMapCard(map,region){region=it} }
                 item { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     Button(onClick={request{CompetitionCircuit.open(mode.key,SonHarfUiState.language,true,region)}},enabled=!busy,
@@ -485,6 +488,7 @@ internal fun circuitUpper(value:String,language:String)=value.uppercase(if(langu
                             color=if(seconds<=5)CircuitRed else if(myTurn)CircuitBlue else CircuitGold,trackColor=CircuitInk)
                     }
                 }
+                if (!siege) HallStrike(room.eventSeq, !myTurn, Modifier.matchParentSize())
                 if(!siege && !arenaLightEffects()) CircuitWordBurst(acceptedWord,burst)
             }
             if(room.format=="throne")Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
