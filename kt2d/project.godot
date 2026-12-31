@@ -1,6 +1,6 @@
 config_version=5
 [application]
-config/name="Kale Meydanı IV"
+config/name="Kale Meydanı 3D"
 config/icon="res://keep.webp"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")

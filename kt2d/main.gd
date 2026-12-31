@@ -49,7 +49,9 @@ var plan=[]
 var sound=[]
 
 
+var field=preload("res://world.gd").new()
 func _ready():
+ add_child(field)
  lex=JSON.parse_string(FileAccess.get_file_as_string("res://words.txt"))
  racks=lex.keys()
  demo="--film" in OS.get_cmdline_user_args()
@@ -75,6 +77,7 @@ func _ready():
   add_child(player)
   sound.append(player)
  reset()
+ field.sync(self,0.016)
  if "--check" in OS.get_cmdline_user_args():
   checks()
 
@@ -261,7 +264,7 @@ func tap(p):
  note_time=0
  if p.y<650:
   for i in 3:
-   if p.distance_to(P[i]-Vector2(0,38))<76 or Rect2(12 if i!=1 else 359,[85,317,532][i],166,62).has_point(p):
+   if Rect2(9+176*i,71,170,55).has_point(p) or (i==0 and p.distance_to(field.screen(Vector2(270,151)))<73) or (i==1 and p.distance_to(field.screen(Vector2(119,350)))<55):
     goal=i
     command=1 if forts[i].side==1 else 0
     tell(NAME[i]+(" savunulacak" if command else " hedefte"))
@@ -389,49 +392,6 @@ func stroke(p,q,c,width):
  draw_line(p,q,c,width,true)
 func dot(p,r,c):
  draw_circle(p,r,c,true,-1,true)
-func shadow(p,w,h):
- draw_set_transform(p,0,Vector2(w,h))
- dot(Vector2.ZERO,1,Color(0,0,0,0.42))
- draw_set_transform(Vector2.ZERO)
-
-func castle(i):
- var f=forts[i]
- var c=[G,B,R][f.side if f.side>=0 else 2]
- var p=P[i]
- var size=106 if i==1 else 114
- var a=p-Vector2(0,size*0.45)
- shadow(p-Vector2(0,6),size*0.52,11)
- var hp=f.hp/float(f.max)
- var shade=Color.WHITE.lerp(Color("ad7964"),(1-hp)*0.9)
- var frame=3 if hp<=0 else [1,2,0][i]
- if goal==i:
-  draw_set_transform(p-Vector2(0,22),0,Vector2(1,0.36))
-  draw_arc(Vector2.ZERO,size*0.52+sin(t*4)*3,0,TAU,68,G,5,true)
-  draw_set_transform(Vector2.ZERO)
- draw_texture_rect_region(FORT,Rect2(p-Vector2(size*0.5,size*0.85),Vector2(size,size)),Rect2(frame%2*300,300 if frame>=2 else 0,300,300),shade)
- var pole=p+Vector2(size*0.225,-size*0.52)
- stroke(pole,pole-Vector2(0,43),INK,4)
- stroke(pole,pole-Vector2(0,43),G,2)
- for k in (0 if hp<=0 else 40):
-  var q=pole+Vector2(k,-42+sin(t*4-k*0.17)*k*0.1)
-  stroke(q,q+Vector2(0,21-max(0,k-28)*0.68),c.darkened(0.1+0.1*sin(k*0.2-t*4)),2)
- if hp<0.5 and f.side!=0:
-  for k in 8:
-   var z=fmod(k*0.126+t*0.64,1)
-   var q=a+Vector2(-size*0.23+16*z+sin(z*6)*6,5-z*54)
-   dot(q,6+9*z,Color(0.13,0.11,0.09,0.6*(1-z)))
-   dot(a+Vector2(-size*0.23+cos(k)*7,6-17*z),6*(1-z),Color(1,0.4+0.4*z,0.03,1-z))
- var left=i!=1
- var x=12 if left else 359
- var y=85 if i==0 else (317 if i==1 else 532)
- if goal==i:
-  var marker=p+Vector2(-size*0.53,-size*0.47+sin(t*5)*3)
-  draw_colored_polygon(PackedVector2Array([marker+Vector2(-17,-11),marker,marker+Vector2(-17,11)]),G)
- box(Rect2(x,y,166,62),Color("081725eb"),G if goal==i else c)
- txt(NAME[i]+"  "+str(f.hp),x+83,y+25,19,c,162)
- box(Rect2(x+12,y+37,142,10),Color("334455"),Color.TRANSPARENT,5)
- if f.hp>0:box(Rect2(x+12,y+37,max(3,hp*142),10),c,Color.TRANSPARENT,5)
-
 func warrior(tex,k,frame,p,size,dir,tint=Color.WHITE):
  var cut=[0,160,308,480,640,800]
  var xs=[[0,160,320,480,640],[0,160,318,475,640],[0,158,313,463,602],[0,160,320,480,640],[0,160,320,480,640]][k]
@@ -440,62 +400,6 @@ func warrior(tex,k,frame,p,size,dir,tint=Color.WHITE):
  draw_set_transform(p,0,Vector2(dir,1))
  draw_texture_rect_region(tex,Rect2(Vector2(-dims.x*0.5,-dims.y),dims),src,tint)
  draw_set_transform(Vector2.ZERO)
-
-const BLUE_PARTS=preload("res://rig.webp")
-const FRIEND=preload("res://north.webp")
-const FOE=preload("res://south.webp")
-const SHAPE=[Rect2(40,1,102,162),Rect2(201,0,119,164),Rect2(8,196,171,155),Rect2(215,162,105,218),Rect2(35,382,110,168)]
-func part(tex,src,r,tint):
- draw_texture_rect_region(tex,r,Rect2(src.position*1.5,src.size*1.5),tint)
-func soldier(a):
- var k=a.k
- var p=a.pos
- var col=B if a.side==1 else R
- var tex=FRIEND if a.side==1 else FOE
- var tint=Color(1,0.58,0.46) if a.hurt>0.08 else Color.WHITE
- var angle=a.face.angle()+PI/2
- var stride=sin(a.step*TAU/(54 if k==3 else 34))*a.stride
- var size=[Vector2(33,49),Vector2(39,51),Vector2(51,47),Vector2(39,69),Vector2(48,66)][k]
- var hit=sin(PI*a.swing/0.46)
- shadow(p+Vector2(2,4),RAD[k]*0.87,RAD[k]*0.76)
- draw_set_transform(p,angle)
- if k<4:
-  for side in [-1,1]:
-   part(tex,Rect2(230,563,78,172),Rect2(side*8-4,10+stride*side*7,8,16),Color("968370") if k==3 else tint)
-   if k==3:dot(Vector2(side*11,-15-stride*side*6),4,Color("4d2918"))
- if k==0:
-  draw_set_transform(p+Vector2(13,1).rotated(angle),angle+0.85-1.4*hit)
-  part(tex,Rect2(55,561,70,178),Rect2(-6,-35,13,41),tint)
-  draw_set_transform(p,angle)
- var offset=Vector2(0,-hit*4 if k in [0,1,3] else 0)
- part(tex,SHAPE[k],Rect2(-size*0.5+offset,size),tint)
- if k==2:
-  var pull=10.0*(1.0-smoothstep(0.17,0.46,a.swing)) if a.swing>0.17 else 0.0
-  for side in [-1,1]:stroke(Vector2(side*23,-15),Vector2(0,-15+pull),Color("fff1bd"),0.9)
-  if pull>0:stroke(Vector2(0,-15+pull),Vector2(0,-30+pull),W,2)
- if k==4:
-  for x in [-20,20]:
-   for y in [-20,20]:
-    for j in 3:
-     var z=y+fposmod(j*6-a.step,18)-9
-     stroke(Vector2(x-2,z),Vector2(x+2,z),Color("ffda8b96"),1.4)
-  var age=2.2-a.cool if a.action>0 else 0.0
-  var phase=smoothstep(0.25,0.55,age)-smoothstep(0.8,1.62,age)
-  var arm=22*cos(phase*PI)
-  var reach=abs(arm)+4
-  draw_set_transform(p,angle+(PI if arm<0 else 0))
-  part(tex,Rect2(241,381,58,169),Rect2(-6,-2,12,reach),tint)
-  draw_set_transform(p,angle)
-  if age<0.47 or age>1.68:
-   var r=7+3*sin(phase*PI)
-   part(BLUE_PARTS,Rect2(356,831,128,130),Rect2(-r,arm-r,r*2,r*2),tint)
- draw_set_transform(Vector2.ZERO)
- if a.swing>0 and a.swing<0.2 and k in [0,1,3]:
-  var rot=a.face.angle()+(0.1-a.swing)*9
-  draw_arc(p,35,rot-0.85,rot+0.85,18,Color(1,0.86,0.51,a.swing*4),4,true)
- var q=p-Vector2(16,RAD[k]+10)
- box(Rect2(q,Vector2(32,6)),INK,Color.TRANSPARENT,3)
- box(Rect2(q+Vector2(1,1),Vector2(30.0*a.hp/HP[k],4)),col,Color.TRANSPARENT,2)
 
 func icon(i,r):
  draw_texture_rect_region(ICON,r,Rect2((i%2)*192,192 if i>=2 else 0,192,192))
@@ -507,11 +411,11 @@ func hud():
  txt("%d:%02d"%[int(ceil(clock)/60),int(ceil(clock))%60],319,42,31,W,130)
  box(Rect2(466,7,62,50),Color("173446"))
  txt("Ⅱ",497,40,24,W,55)
- draw_rect(Rect2(0,642,540,318),INK)
+ draw_texture_rect(preload("res://mat2.webp"),Rect2(0,642,540,318),false,Color("8c7969"))
  stroke(Vector2(0,643),Vector2(540,643),G,2)
  for i in 3:
   var col=[G,B,Color("a2f8bd")][i]
-  box(Rect2(i*176+10,654,168,49),Color("65401e") if command==i else Color("173343"),col if command==i else Color("375265"))
+  box(Rect2(i*176+10,654,168,49),Color("65401e") if command==i else Color("182228dc"),col if command==i else Color("375265"))
   icon(i+1,Rect2(i*176+19,655,46,46))
   txt(["Saldır","Savun","Onar"][i],i*176+114,686,21,G if command==i else W,106)
  var w=word()
@@ -538,7 +442,7 @@ func hud():
  if w.length()>=3:
   caption="Kelimeyi değiştir"
   if ok:caption=(U[w.length()-3]+" gönder") if command!=2 else "Onar  +"+str(min(w.length()*10,forts[goal].max-forts[goal].hp))
- box(Rect2(102,888,424,60),Color("097453") if ok else Color("1c3c4d"),G if ok else Color("325769"))
+ box(Rect2(102,888,424,60),Color("097453") if ok else Color("22373a"),G if ok else Color("325769"))
  if ok and command!=2:
   warrior(ARMY,w.length()-3,2,Vector2(156,948),61,1)
  txt(caption,342 if ok else 314,926,23,W if ok else Color("aecad4"),348)
@@ -560,39 +464,26 @@ func hud():
   txt("Devam et" if frozen else "Tekrar oyna",270,555,25,INK,274)
 
 func _draw():
- draw_set_transform(Vector2(randf_range(-2,2) if stun>0 else 0,0))
- draw_texture_rect(LAND,Rect2(0,54,540,600),false)
- for i in 3:castle(i)
- for j in 26:
-  var x=fmod(j*137.1+12*t,540)
-  var y=130+fmod(j*37.8+420-fmod(14*t,420),420)
-  dot(Vector2(x,y),1.65,Color(1,0.87,0.52,0.35+0.3*sin(j+t*3)))
- var visible_units=units.duplicate()
- visible_units.sort_custom(func(a,b):return a.pos.y<b.pos.y)
- for a in visible_units: soldier(a)
- for o in shots:
-  if o.age<0 or o.dur<0.1: continue
-  var f=o.age/o.dur
-  var ground=o.from.lerp(o.dst,f)
-  var height=365.0*o.dur*o.dur*f*(1-f)
-  var p=ground-Vector2(0,height)
-  var dir=(o.dst-o.from).normalized()
-  if o.k==4:shadow(ground,7,4)
-  stroke(p-dir*26,p,Color("ffdf85ab"),4)
-  if o.k==4:
-   dot(p,11,Color("ff9d385a"))
-   draw_set_transform(p,f*TAU)
-   part(BLUE_PARTS,Rect2(356,831,128,130),Rect2(-8,-8,16,16),Color.WHITE)
-   draw_set_transform(Vector2.ZERO)
-  else:
-   stroke(p-dir*20,p,INK,3)
-   stroke(p-dir*12,p,W,2)
-   dot(p,3,G)
- for a in stars: dot(a.p,3*a.life+1,a.c)
+ for i in 3:
+  var c=[G,B,R][forts[i].side if forts[i].side>=0 else 2]
+  var x=9+176*i
+  box(Rect2(x,71,170,55),Color("160f0bec"),G if i==goal else Color("6a5237"))
+  txt(NAME[i]+"  "+str(forts[i].hp),x+85,100,19,c,165)
+  box(Rect2(x+10,110,150,6),Color("433731"))
+  if forts[i].hp>0:box(Rect2(x+10,110,150.0*forts[i].hp/forts[i].max,6),c)
+ for a in units:
+  if a.hp==HP[a.k]:continue
+  var xy=field.cam.unproject_position(field.ground(a.pos)+Vector3.UP*2.55)
+  box(Rect2(xy.x-19,xy.y,38,6),INK)
+  box(Rect2(xy.x-18,xy.y+1,36.0*a.hp/HP[a.k],4),B if a.side==1 else R)
+ for a in stars:
+  var pt=field.screen(a.p)
+  dot(pt,3*a.life+1,a.c)
  for a in pop:
-  box(Rect2(a.p.x-39,a.p.y-22,78,30),INK)
-  txt(a.s,a.p.x,a.p.y,21,a.c,76)
- draw_set_transform(Vector2.ZERO)
+  var pt=field.screen(a.p)
+  pt.x=clampf(pt.x,55,485)
+  box(Rect2(pt.x-42,pt.y-24,84,32),INK)
+  txt(a.s,pt.x,pt.y,20,a.c,82)
  hud()
 
 func _physics_process(dt):
@@ -623,6 +514,7 @@ func _physics_process(dt):
   a.v.y+=dt*220
   a.life-=dt
  stars=stars.filter(func(a):return a.life>0)
+ field.sync(self,dt)
  queue_redraw()
 
 func checks():
