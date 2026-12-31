@@ -24,6 +24,12 @@ internal object CircuitRules {
 
     fun attackDamage(length: Int): Int = length.coerceIn(3, 24) * 6
     fun defenseRepair(length: Int): Int = length.coerceIn(3, 24) * 4
+    /** The target preview never counts overheal and never extrapolates an incomplete word. */
+    fun previewStrength(health:Int, length:Int, defending:Boolean, power:Int):Int {
+        if (length < 3) return 0
+        return if (defending) minOf((100-health).coerceAtLeast(0), power*defenseRepair(length))
+            else power*attackDamage(length)
+    }
     fun displayScore(value: Int): String = if (value < 0) "?" else value.toString()
     fun nextStage(round: Int): String = when (round) { 1 -> "deathmatch"; 2 -> "castles"; else -> "mind" }
 }

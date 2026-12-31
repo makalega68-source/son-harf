@@ -26,6 +26,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -457,7 +460,12 @@ internal fun circuitUpper(value:String,language:String)=value.uppercase(if(langu
             }
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val stageSize=if(siege) (maxHeight-(if(room.format=="throne") 111.dp else 90.dp)).coerceIn(101.dp,218.dp) else (maxHeight-139.dp).coerceIn(95.dp,228.dp)
+            val extraRow = if(room.format=="throne") 24.dp else 0.dp
+            val showTarget = siege && fort!=null && maxHeight >= 334.dp+extraRow
+            val stageSize = if(siege) {
+                val reserve = 96.dp + extraRow + if (showTarget) 100.dp else 0.dp
+                (maxHeight-reserve).coerceIn(101.dp, maxOf(218.dp,maxWidth*.86f))
+            } else (maxHeight-137.dp-extraRow).coerceIn(95.dp,maxOf(215.dp,maxWidth*.78f))
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=10.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
             Box(Modifier.fillMaxWidth().height(stageSize).clip(RoundedCornerShape(18.dp)).border(1.dp,CircuitGold.copy(alpha=.6f),RoundedCornerShape(18.dp))) {
                 if(siege) {
@@ -479,7 +487,7 @@ internal fun circuitUpper(value:String,language:String)=value.uppercase(if(langu
                             Text(if(room.phase=="final") sh("FİNAL","FINAL") else sh("HEDEF","TARGET"),
                                 color=Color(0xFFFFDB91),fontSize=12.sp,fontWeight=FontWeight.Black)
                             key(letter) {
-                                DuelDie(letter.ifBlank{"?"},Color(0xFFFFF0C6),CircuitInk,Modifier.size(if(stageSize>140.dp)78.dp else 54.dp).duelEntrance(),gold=true,large=true)
+                                DuelDie(letter.ifBlank{"?"},Color(0xFFFFF0C6),CircuitInk,Modifier.size((stageSize*.435f).coerceIn(54.dp,123.dp)).duelEntrance(),gold=true,large=true)
                             }
                         }
                         val total=when{room.phase=="final"->10f;room.lastAction=="critical"->12f;else->15f}
@@ -502,13 +510,16 @@ internal fun circuitUpper(value:String,language:String)=value.uppercase(if(langu
                             .border(if(target==castle.slot)2.dp else 1.dp,if(target==castle.slot)CircuitGold else tint.copy(.4f),RoundedCornerShape(12.dp))
                             .clickable(enabled=enabled){onTarget(castle.slot);onDefense(castle.owner==room.mySide)}.padding(5.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                             Text(sh("KALE ","CASTLE ")+ (castle.slot+1) + if (target==castle.slot && word.length>=3)
-                                (if(defending) "  +${power*CircuitRules.defenseRepair(word.length)}" else "  −${power*CircuitRules.attackDamage(word.length)}") else "",color=tint,fontWeight=FontWeight.Black,fontSize=11.sp)
+                                ((if(defending) "  +" else "  −") + CircuitRules.previewStrength(castle.health,word.length,defending,power)) else "",color=tint,fontWeight=FontWeight.Black,fontSize=11.sp)
                             LinearProgressIndicator(progress={castle.health/100f},modifier=Modifier.fillMaxWidth().padding(top=6.dp,bottom=3.dp).height(4.dp),color=tint,trackColor=Color(0xFF284552))
                             Text("${castle.health} / 100",color=CircuitText,fontSize=11.sp,fontWeight=FontWeight.Bold)
 
                         }
                     }
                 }
+            }
+            if (showTarget && fort!=null && seconds>0 && countdown==0) {
+                SiegeTarget(fort,defending,word.length,power)
             }
             if (!siege) {
                 if(room.lastAction=="critical")Text(sh("KRİTİK SALDIRI · 12 saniyelik hamle","CRITICAL ATTACK · 12-second turn"),color=CircuitOpponent,fontWeight=FontWeight.Black,fontSize=12.sp)
@@ -840,6 +851,38 @@ internal fun siegeRackSlots(letters:String, word:String, language:String):List<I
     }
 }
 
+/** Predictions use the same damage and repair functions as the existing local match. */
+@Composable private fun SiegeTarget(fort:CircuitCastle,defend:Boolean,length:Int,power:Int) {
+    val full = defend && fort.health>=100
+    val tone = if(defend)Color(0xFF88F2DF) else Color(0xFFFFD385)
+    val effect = CircuitRules.previewStrength(fort.health,length,defend,power)
+    val perLetter = power*(if(defend)CircuitRules.defenseRepair(3) else CircuitRules.attackDamage(3))/3
+    val title = sh("Kale","Castle") + " " + (fort.slot+1) + "  ·  " +
+        if (defend) sh("Savun","Defend") else sh("Saldır","Attack")
+    val detail = when {
+        full -> sh("Kalen sağlam. Başka bir hedef seç.","Full health. Select another target.")
+        length<3 -> if (defend) sh("Her harf +$perLetter onarım","+$perLetter repair per letter")
+            else sh("Her harf $perLetter hasar","$perLetter damage per letter")
+        defend -> sh("Geçerli kelimeyle +$effect onarım","Valid word repairs $effect HP")
+        effect>=fort.health -> sh("Geçerli kelimeyle kale senin","Valid word captures this castle")
+        else -> sh("Geçerli kelimeyle $effect hasar","Valid word deals $effect damage")
+    }
+    val shape = RoundedCornerShape(15.dp)
+    Box(Modifier.fillMaxWidth().heightIn(min=88.dp).clip(shape).background(CircuitInk)
+        .border(1.dp, CircuitGold.copy(alpha=.62f), shape)) {
+        androidx.compose.foundation.Image(rememberArtPainter(if (defend) R.drawable.hall_keep else R.drawable.hall_bridge,
+            ArtCache.HERO_MAX_WIDTH_PX),null,Modifier.matchParentSize(),contentScale=ContentScale.Crop)
+        Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
+            0f to Color(0xFC061822),.52f to Color(0xEC07161E),1f to Color(0x180A1823))))
+        androidx.compose.foundation.Image(rememberArtPainter(if(defend)R.drawable.royal_keep else R.drawable.royal_guard),
+            null,Modifier.align(Alignment.BottomEnd).size(88.dp))
+        Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(.76f).padding(horizontal=14.dp,vertical=8.dp)) {
+            Text(title,color=tone,fontWeight=FontWeight.Bold,fontFamily=FontFamily.Serif,lineHeight=23.sp,fontSize=19.sp)
+            Text(detail,color=Color.White,fontSize=12.sp,lineHeight=16.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+        }
+    }
+}
+
 @Composable private fun SiegeTileDeck(letters:String,language:String,word:String,enabled:Boolean,valid:Boolean,
     notice:String,defense:Boolean,onWord:(String)->Unit,onSubmit:()->Unit) {
     var selected by remember { mutableStateOf(emptyList<Int>()) }
@@ -851,44 +894,52 @@ internal fun siegeRackSlots(letters:String, word:String, language:String):List<I
         onWord(spelling(next))
         SonHarfSoundFx.tileLand()
     }
-    Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(CircuitSurface,CircuitBackground)))
-        .padding(horizontal=12.dp,vertical=5.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-        if(notice.isNotBlank()) Text(notice,color=CircuitText,fontSize=12.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
-        val description=if(word.isBlank())sh("Kelime boş","Word empty") else sh("Kelime ","Word ")+word
-        Row(Modifier.fillMaxWidth().semantics { contentDescription=description }
-            .clip(RoundedCornerShape(14.dp)).background(CircuitInk.copy(.86f)).padding(4.dp),
-            horizontalArrangement=Arrangement.spacedBy(3.dp)) {
-            repeat(maxOf(letters.length,word.length,1)) { i ->
-                val ch=word.getOrNull(i)
-                val remove=if(ch==null) "" else sh("Çıkar ","Remove ")+ch
-                Box(Modifier.weight(1f).height(39.dp).semantics { if(ch!=null) contentDescription=remove }.clip(RoundedCornerShape(8.dp)).background(Color.White.copy(.09f))
-                    .clickable(enabled=enabled&&ch!=null) { if(i in slots.indices) change(slots.filterIndexed { j,_->j!=i }) },
-                    contentAlignment=Alignment.Center) {
-                    if(ch!=null) Text(ch.toString(),color=CircuitGold,fontSize=23.sp,fontWeight=FontWeight.Black)
+    val tray = RoundedCornerShape(topStart=18.dp,topEnd=18.dp)
+    Box(Modifier.fillMaxWidth().clip(tray).border(1.dp,CircuitGold.copy(.74f),tray)) {
+        androidx.compose.foundation.Image(walnutTexture().asImageBitmap(),null,Modifier.matchParentSize(),contentScale=ContentScale.Crop)
+        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0x7A1D0D09),Color(0xC8130C09))))
+            .padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+            if(notice.isNotBlank()) Text(notice,color=Color.White,fontSize=12.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+            val description=if(word.isBlank())sh("Kelime boş","Word empty") else sh("Kelime ","Word ")+word
+            Row(Modifier.fillMaxWidth().semantics { contentDescription=description }
+                .clip(RoundedCornerShape(14.dp)).background(Color(0xBB150B06)).border(1.dp, CircuitGold.copy(.42f), RoundedCornerShape(14.dp)).padding(4.dp),
+                horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+                repeat(maxOf(letters.length,word.length,1)) { i ->
+                    val ch=word.getOrNull(i)
+                    val remove=if(ch==null) "" else sh("Çıkar ","Remove ")+ch
+                    Box(Modifier.weight(1f).height(39.dp).semantics { if(ch!=null) contentDescription=remove }.clip(RoundedCornerShape(8.dp)).background(Color.White.copy(.09f))
+                        .clickable(enabled=enabled&&ch!=null) { if(i in slots.indices) change(slots.filterIndexed { j,_->j!=i }) },
+                        contentAlignment=Alignment.Center) {
+                        if(ch!=null) Text(ch.toString(),color=Color(0xFFFFE4AC),fontFamily=FontFamily.Serif,fontSize=23.sp,fontWeight=FontWeight.Black)
+                    }
                 }
             }
-        }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-            letters.forEachIndexed { i,ch ->
-                val used=i in slots
-                val label=circuitUpper(ch.toString(),language)
-                val rackDescription=sh("Raftaki ","Rack ")+label
-                Box(Modifier.weight(1f).heightIn(max=56.dp).aspectRatio(1f).semantics { contentDescription=rackDescription }.clickable(enabled=enabled&&!used) {
-                    if(i !in selected) change(selected+i)
-                }) {
-                    DuelDie(label,if(used)Color(0xFF385567)else Color(0xFFFFF0C6),
-                        if(used)Color(0xFF8CA6B3)else CircuitInk,Modifier.fillMaxSize(),gold=!used,large=false)
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                letters.forEachIndexed { i,ch ->
+                    val used=i in slots
+                    val label=circuitUpper(ch.toString(),language)
+                    val rackDescription=sh("Raftaki ","Rack ")+label
+                    Box(Modifier.weight(1f).heightIn(max=56.dp).aspectRatio(1f).semantics { contentDescription=rackDescription }.clickable(enabled=enabled&&!used) {
+                        if(i !in selected) change(selected+i)
+                    }) {
+                        DuelDie(label,if(used)Color(0xFF385567)else Color(0xFFFFF0C6),
+                            if(used)Color(0xFF8CA6B3)else CircuitInk,Modifier.fillMaxSize(),gold=!used,large=false)
+                    }
                 }
             }
-        }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
-            OutlinedButton(onClick={change(emptyList())},enabled=enabled&&word.isNotEmpty()) { Text(sh("Temizle","Clear")) }
-            IconButton(onClick={change(slots.dropLast(1))},enabled=enabled&&word.isNotEmpty()) {
-                Icon(Icons.Rounded.Backspace,sh("Geri al","Undo"),tint=CircuitText)
-            }
-            Button(onClick=onSubmit,enabled=enabled&&valid&&word.length>=3,modifier=Modifier.weight(1f),
-                colors=ButtonDefaults.buttonColors(containerColor=if(defense)Color(0xFF215D85)else Color(0xFF99602D),contentColor=Color.White)) {
-                Text(if(defense)sh("Savun","Defend") else sh("Saldır","Attack"),fontWeight=FontWeight.Black)
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
+                OutlinedButton(onClick={change(emptyList())},enabled=enabled&&word.isNotEmpty(),
+                    colors=ButtonDefaults.outlinedButtonColors(contentColor=Color.White,disabledContentColor=Color(0xFFC4AF98)),
+                    border=BorderStroke(1.dp,CircuitGold.copy(.52f))) { Text(sh("Temizle","Clear")) }
+                IconButton(onClick={change(slots.dropLast(1))},enabled=enabled&&word.isNotEmpty()) {
+                    Icon(Icons.Rounded.Backspace,sh("Geri al","Undo"),tint=Color.White)
+                }
+                Button(onClick=onSubmit,enabled=enabled&&valid&&word.length>=3,modifier=Modifier.weight(1f),
+                    border=BorderStroke(1.dp,CircuitGold.copy(.82f)),
+                    colors=ButtonDefaults.buttonColors(containerColor=if(defense)Color(0xFF215D85)else Color(0xFF00675D),
+                        contentColor=Color.White,disabledContainerColor=Color(0xDD13292B),disabledContentColor=Color(0xFFD4C9B5))) {
+                    Text(if(defense)sh("Savun","Defend") else sh("Saldır","Attack"),fontWeight=FontWeight.Black)
+                }
             }
         }
     }

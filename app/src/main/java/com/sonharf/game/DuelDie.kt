@@ -1,6 +1,10 @@
 package com.sonharf.game
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
 import android.graphics.Canvas as NativeCanvas
+import androidx.compose.ui.platform.LocalContext
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
@@ -17,12 +21,26 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 
+/** Share the same small, density-independent texture across every rack. */
+private object WalnutTexture {
+    private var image: Bitmap? = null
+    @Synchronized fun read(resources: android.content.res.Resources): Bitmap =
+        image ?: requireNotNull(BitmapFactory.decodeResource(resources, R.drawable.kt_walnut))
+            .also { it.setHasMipMap(true); image = it }
+}
+
+@Composable
+internal fun walnutTexture(): Bitmap {
+    val resources = LocalContext.current.resources
+    return remember(resources) { WalnutTexture.read(resources) }
+}
+
 /**
  * A rounded solid in object space. Project slices of the extrusion back to front,
  * then the inset face and the printed letter. Reuse matrices and paints between
  * frames. Rendering only happens on demand, on the same canvas as the board.
  */
-private class DiePainter(text: String, ink: Int, face: Int, dark: Boolean, gold: Boolean, fontRatio: Float) {
+private class DiePainter(walnut: Bitmap, text: String, ink: Int, face: Int, dark: Boolean, gold: Boolean, fontRatio: Float) {
     private val projection = DuelProjection()
     private val src = floatArrayOf(0f, 0f, 512f, 0f, 512f, 512f, 0f, 512f)
     private val dst = FloatArray(8)
@@ -39,6 +57,13 @@ private class DiePainter(text: String, ink: Int, face: Int, dark: Boolean, gold:
         label.getTextBounds(text, 0, text.length, it)
         256f - it.exactCenterY()
     }
+    private val grain = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        shader = BitmapShader(walnut, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).also {
+            val shift = text.hashCode().and(127).toFloat()
+            it.setLocalMatrix(Matrix().apply { setTranslate(shift * 2f, shift) })
+        }
+        alpha = if (dark) 18 else if (gold) 39 else 27
+    }
     private val word = text
     private val lettering = ink
     private val lip = if (dark) 0xFF85601A.toInt() else 0x84FFFFFF.toInt()
@@ -53,7 +78,7 @@ private class DiePainter(text: String, ink: Int, face: Int, dark: Boolean, gold:
         0xFFF7C356.toInt(), 0xFFAE671D.toInt())
     private val material = when {
         dark -> enamel(140f, 486f, 0xFF4D5361.toInt(), face, 0xFF0F1117.toInt())
-        gold -> enamel(110f, 480f, 0xFFFFEE95.toInt(), 0xFFFFCC4E.toInt(), 0xFFEE9822.toInt())
+        gold -> enamel(110f, 480f, 0xFFFFF6DD.toInt(), 0xFFFFE9A9.toInt(), 0xFFF0B958.toInt())
         else -> enamel(105f, 482f, 0xFFFFFEF1.toInt(), face, 0xFFEEC87B.toInt())
     }
     private val gloss = enamel(155f, 305f, 0x65FFFFFF, 0x15FFFFFF, 0x00FFFFFF)
@@ -94,14 +119,9 @@ private class DiePainter(text: String, ink: Int, face: Int, dark: Boolean, gold:
             c.drawRoundRect(10f, 8f, 502f, 499f, 95f, 95f, paint)
             paint.shader = material
             c.drawRoundRect(16f, 16f, 496f, 496f, 89f, 89f, paint)
+            c.drawRoundRect(16f, 16f, 496f, 496f, 89f, 89f, grain)
+            paint.color = 0xFFFFFFFF.toInt()
             if (large) {
-                paint.shader = null
-                paint.strokeWidth = 1.8f
-                repeat(13) { n ->
-                    paint.color = if (n%2==0) 0x0FFFFFFF else 0x0C5B300E
-                    val y=74f+n*30f
-                    c.drawLine(56f,y,456f,y+9f,paint)
-                }
                 paint.shader = gloss
                 c.drawRoundRect(21f, 19f, 491f, 491f, 85f, 85f, paint)
                 paint.shader = null
@@ -134,8 +154,9 @@ internal fun DuelDie(
     yaw: () -> Float = { -5f },
 ) {
     val dark = SonHarfCosmetics.darkArenaTheme && !gold
-    val painter = remember(text, face, ink, dark, gold, fontRatio) {
-        DiePainter(text, ink.toArgb(), face.toArgb(), dark, gold, fontRatio)
+    val walnut = walnutTexture()
+    val painter = remember(walnut, text, face, ink, dark, gold, fontRatio) {
+        DiePainter(walnut, text, ink.toArgb(), face.toArgb(), dark, gold, fontRatio)
     }
     Canvas(modifier.semantics { contentDescription = description }) {
         val side = size.minDimension

@@ -4,6 +4,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CircuitRulesTest {
+    @Test fun previewRespectsRackThresholdAndDoubleDamage() {
+        assertEquals(0,CircuitRules.previewStrength(90,2,false,2))
+        assertEquals(18,CircuitRules.previewStrength(90,3,false,1))
+        assertEquals(60,CircuitRules.previewStrength(60,5,false,2))
+    }
+    @Test fun previewNeverPromisesMoreRepairThanTheWallNeeds() {
+        assertEquals(0,CircuitRules.previewStrength(100,6,true,2))
+        assertEquals(5,CircuitRules.previewStrength(95,7,true,1))
+        assertEquals(24,CircuitRules.previewStrength(40,3,true,2))
+    }
+
     @Test fun duplicatesAndSharedWordsNeverAddScore() {
         assertEquals(40, CircuitRules.uniqueScore(listOf("KALEM", "ELMA", "elma"), listOf("kalem"), "tr"))
         assertEquals(0, CircuitRules.uniqueScore(listOf("KALEM"), listOf("KALEM"), "tr"))

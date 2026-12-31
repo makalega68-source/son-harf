@@ -31,9 +31,11 @@ def shot(name):
 def stage(label):
     shell("am","force-stop",APP)
     shell("am","start","-W","-n",APP+"/.UiScreenshotActivity","--es","game_stage",label,"--es","theme_review","petrol")
-    time.sleep(8 if label in ("circuit-castle-motion","forge-model") else 5)
+    time.sleep(14 if label in ("circuit-castle-motion","forge-model","circuit-mind") else 6)
     until(lambda:"UiScreenshotActivity" in resumed(),label)
     shot(label)
+    if label in ("circuit-castle-motion","forge-model","circuit-mind"):
+        (OUT/(label+".log")).write_bytes(adb("logcat","-d","-v","brief","CircuitScene:I","Filament:E","AndroidRuntime:E","*:S"))
 
 def log():
     return adb("logcat","-d","-v","brief","KaleMeydani:I","godot:I","AndroidRuntime:E","*:S").decode("utf-8","replace")
@@ -52,7 +54,7 @@ def play():
         until(lambda:"MeydanActivity" in resumed(),"No arena")
         until(lambda:"MEYDAN_READY" in log(),"No Godot frame",60)
         assert shell("pidof",APP+":meydan").strip() not in ("",main), "Expected isolated engine"
-        time.sleep(3)
+        time.sleep(5)
         shot("field"+str(attempt))
         if attempt==1:
             # 540 units wide with canvas_items / expand. The input panels hug the bottom.

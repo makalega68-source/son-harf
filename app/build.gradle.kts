@@ -107,6 +107,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // Keep the universal phone download compact. Android extracts only the device ABI.
+    packaging {
+        jniLibs { useLegacyPackaging = true }
+    }
+
     // Eve's 3D model is read straight from the APK by Filament; keep it uncompressed.
     androidResources {
         noCompress += listOf("glb", "pck")
