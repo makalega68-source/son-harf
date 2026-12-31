@@ -41,6 +41,9 @@ def log():
     return adb("logcat","-d","-v","brief","KaleMeydani:I","godot:I","AndroidRuntime:E","*:S").decode("utf-8","replace")
 
 def play():
+    # Fresh API 35 emulator images show Android's one-time "Viewing full screen"
+    # education window. It swallows Back even though it lets letter touches through.
+    shell("settings","put","secure","immersive_mode_confirmations","confirmed")
     stage("practice-gallery")
     main=shell("pidof",APP).strip()
     shell("uiautomator","dump","/sdcard/kt-window.xml")
@@ -55,6 +58,11 @@ def play():
         until(lambda:"MEYDAN_READY" in log(),"No Godot frame",60)
         assert shell("pidof",APP+":meydan").strip() not in ("",main), "Expected isolated engine"
         time.sleep(6)
+        if "immersivemodeconfirmation" in shell("dumpsys","window","windows").lower():
+            # Fallback for images where SystemUI read its settings at boot.
+            # The same point is inert scenery if the bubble disappeared already.
+            shell("input","tap",round(w*.855),round(h*.265))
+            time.sleep(1.5)
         shot("field"+str(attempt))
         if attempt==1:
             # 540 units wide with canvas_items / expand. The input panels hug the bottom.
@@ -68,12 +76,17 @@ def play():
             until(lambda:"MEYDAN_COMMAND" in log(),"First command not accepted",20)
             time.sleep(2)
             shot("archer")
-            shell("input","keyevent","4")
+            # Tap the actual pause icon, then the in-game Return to menu action.
+            top=min((540*h/w-960-safe)*.29,38)
+            before=log().count("MEYDAN_TOUCH")
+            shell("input","tap",round(504*w/540),round((31+top)*w/540))
+            until(lambda:log().count("MEYDAN_TOUCH")>before,"Pause tap not received",10)
             time.sleep(2)
-            assert "MeydanActivity" in resumed(),"Back should pause a live game"
+            assert "MeydanActivity" in resumed(),"Pause should stay in the live game"
             shot("pause")
             shell("input","tap",w//2,round(h/2+(129-safe*.5)*w/540))
         else:
+            # Back from a fresh round exits directly.
             shell("input","keyevent","4")
         until(lambda:"UiScreenshotActivity" in resumed(),"Did not return")
         assert main==shell("pidof",APP).strip(),"Lost main process"
