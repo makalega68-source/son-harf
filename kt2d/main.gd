@@ -23,8 +23,7 @@ var racks:Array
 var rack=""
 var chosen=[]
 var played=[]
-var victory_delay=0
- forts=[]
+var forts=[]
 var units=[]
 var shots=[]
 var stars=[]
@@ -354,7 +353,7 @@ func castle(i):
  var f=forts[i]
  var c=[G,B,R][f.side if f.side>=0 else 2]
  var p=P[i]
- var size=126 if i==1 else 148
+ var size=126 if i==1 else 144
  var a=p-Vector2(0,size*0.45)
  shadow(p-Vector2(0,6),size*0.52,11)
  var hp=f.hp/float(f.max)
@@ -390,7 +389,7 @@ func castle(i):
 
 func warrior(tex,k,frame,p,size,dir,tint=Color.WHITE):
  var cut=[0,160,308,480,640,800]
- var xs=[[0,160,320,480,640],[0,160,320,474,640],[0,158,310,461,602],[0,160,320,480,640],[0,160,320,480,640]][k]
+ var xs=[[0,160,320,480,640],[0,160,318,475,640],[0,158,313,463,602],[0,160,320,480,640],[0,160,320,480,640]][k]
  var src=Rect2(xs[frame],cut[k],xs[frame+1]-xs[frame],cut[k+1]-cut[k])
  var dims=src.size*size/160.0
  draw_set_transform(p,0,Vector2(dir,1))
