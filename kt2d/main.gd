@@ -114,7 +114,7 @@ func tell(s):
 func add_unit(team,k,order,target):
  var lane=[-19,15,-4,24,-24][units.size()%5]
  var pos=Vector2(270+lane,567 if team==1 else 202)
- units.append({"side":team,"k":k,"pos":pos,"lane":lane,"hp":HP[k],"cool":0.0,"step":0.0,"swing":0.0,"face":Vector2(0,-team),"target":target,"order":order,"hurt":0.0,"alive":true,"walk":false,"action":0})
+ units.append({"side":team,"heading":team,"stride":0.0,"k":k,"pos":pos,"lane":lane,"hp":HP[k],"cool":0.0,"step":0.0,"swing":0.0,"face":Vector2(0,-team),"target":target,"order":order,"hurt":0.0,"alive":true,"walk":false,"action":0})
  burst(pos,B if team==1 else R,7)
 
 func submit():
@@ -227,7 +227,10 @@ func strike(a,b,base):
  a.cool=[0.84,1.05,1.18,0.92,2.2][k]
  a.swing=0.46
  a.action+=1
- var from=a.pos-Vector2(0,20)
+ var from=a.pos+Vector2(a.heading*21,-42)
+ if k==4:
+  var v=Vector2(-35,-5).rotated(LAUNCH)
+  from=a.pos+AXLE+Vector2(v.x*a.heading,v.y)
  var dst=P[base]-Vector2(0,24) if base>=0 else b.pos-Vector2(0,20)
  var delay=0.29 if k!=4 else 0.47
  shots.append({"a":a,"b":b,"base":base,"from":from,"dst":dst,"age":-delay,"dur":0.46 if k==2 else (0.8 if k==4 else 0.04),"damage":damage,"side":a.side,"k":k})
@@ -301,12 +304,15 @@ func step_game(dt):
   var distance=REACH[a.k] if base!=-2 else 4
   if gap>1: a.face=a.pos.direction_to(dst)
   a.walk=gap>distance and a.swing<=0
+  a.stride=move_toward(a.stride,1.0 if a.walk else 0.0,dt*8)
+  if a.swing<=0 and abs(a.face.x)>0.23: a.heading=1 if a.face.x>0 else -1
   if a.walk:
+   var old_pos=a.pos
    var way=dst
    if base!=-1 and abs(a.pos.y-dst.y)>110: way=Vector2(270+a.lane,dst.y)
    if base==-1 and abs(a.pos.y-dst.y)>65:way=Vector2(dst.x+a.lane,dst.y)
    a.pos=a.pos.move_toward(way,dt*SPEED[a.k])
-   a.step+=dt*SPEED[a.k]*0.21
+   a.step+=old_pos.distance_to(a.pos)
   elif gap<=distance and base!=-2 and a.cool<=0: strike(a,other,base)
  units=units.filter(func(a):return a.alive)
  for o in shots.duplicate():
@@ -388,30 +394,88 @@ func warrior(tex,k,frame,p,size,dir,tint=Color.WHITE):
  draw_texture_rect_region(tex,Rect2(Vector2(-dims.x*0.5,-dims.y),dims),src,tint)
  draw_set_transform(Vector2.ZERO)
 
+const BLUE_PARTS=preload("res://rig.webp")
+const RED_PARTS=preload("res://red.webp")
+const BODY=[Rect2(0,0,256,242),Rect2(268,0,230,250),Rect2(4,244,226,268)]
+const AXLE=Vector2(0,-48)
+const LAUNCH=1.84
+
+func piece(tex,src,p,dir,angle,r,tint):
+ draw_set_transform(p,dir*angle,Vector2(dir,1))
+ draw_texture_rect_region(tex,r,src,tint)
+ draw_set_transform(Vector2.ZERO)
+
+func foot(phase):
+ # Feet travel backward at ground speed for half a stride.
+ if phase<0.5:return Vector2(10.0-40.0*phase,-4)
+ var f=(phase-0.5)*2
+ return Vector2(-10+20*smoothstep(0.0,1.0,f),-4-7*sin(PI*f))
+
+func leg(tex,p,d,ankle,off,tint):
+ var hip=Vector2(off,-28)
+ var v=ankle-hip
+ var knee=hip+v*0.5+Vector2(v.y,-v.x).normalized()*sqrt(maxf(0.0,196-v.length_squared()*0.25))
+ var thigh=knee-hip
+ var shin=ankle-knee
+ piece(tex,Rect2(385,313,116,162),p+Vector2(knee.x*d,knee.y),d,shin.angle()-PI/2,Rect2(-5,-3,15,shin.length()+7),tint)
+ piece(tex,Rect2(275,305,85,156),p+Vector2(hip.x*d,hip.y),d,thigh.angle()-PI/2,Rect2(-6,-4,12,thigh.length()+8),tint)
+
+func infantry(a,tex,p,d,tint):
+ var phase=fposmod(a.step/40.0,1)
+ var stride=a.stride
+ for j in 2:
+  var sign_x=2*j-1
+  var ankle=Vector2(9*sign_x,-4).lerp(foot(fposmod(phase+0.5*j,1)),stride)
+  leg(tex,p,d,ankle,sign_x*2,tint.darkened(0.32) if j==0 else tint)
+ var pivot=p-Vector2(0,25)
+ var angle=sin(phase*TAU)*0.039*stride
+ if a.swing>0:
+  var f=1.0-a.swing/0.46
+  angle+=(-0.13*sin(f*PI/0.56) if f<0.56 else 0.18*sin((f-0.56)*PI/0.44))
+ var rect=[Rect2(-21,-45,50,48),Rect2(-21,-48,46,51),Rect2(-22,-45,46,53)][a.k]
+ piece(tex,BODY[a.k],pivot,d,angle,rect,tint)
+
+func siege(a,tex,p,d,tint):
+ var wind=0.0
+ var loaded=true
+ if a.action>0:
+  var age=2.2-a.cool
+  wind=-0.22*smoothstep(0.0,0.31,age)+(LAUNCH+0.22)*smoothstep(0.31,0.47,age)-LAUNCH*smoothstep(0.67,1.6,age)
+  loaded=age<0.47 or age>=1.65
+ var pivot=p+AXLE
+ piece(tex,Rect2(5,864,320,67),pivot,d,wind,Rect2(-42,-4,46,10),tint)
+ if loaded:
+  var v=Vector2(-35,-5).rotated(wind)
+  piece(tex,Rect2(356,831,128,130),pivot+Vector2(d*v.x,v.y),d,wind,Rect2(-7,-7,14,14),tint)
+ piece(tex,Rect2(4,565,325,201),p,d,0,Rect2(-40,-55,80,48),tint)
+ for x in [-26,26]:
+  var hub=p+Vector2(x,-12)
+  piece(tex,Rect2(332,572,171,173),hub,d,a.step/12.0,Rect2(-12.4,-12.4,24.8,24.8),tint)
+  dot(hub,2,G)
+
 func soldier(a):
  var k=a.k
  var col=B if a.side==1 else R
- var dir=1 if a.face.x>0.09 else (-1 if a.face.x< -0.09 else a.side)
- var size=[72,77,72,94,94][k]
+ var d=a.heading
  var p=a.pos
- var f=0
- shadow(p,23 if k<3 else 35,7)
- if a.walk:
-  f=int(a.step/2.2)%2
-  p.y-=abs(sin(a.step*PI/2.2))*3.5
-  if k==3: p.y+=f*6
- elif a.swing>0:
-  f=2 if a.swing>(0.09 if k==4 else 0.19) else 3
-  if k in [0,1,3]:
-   p+=a.face*(-4 if f==2 else 10*sin(a.swing*16))
-   if f==3:
-    var mid=p-Vector2(0,31)
-    draw_arc(mid,33,a.face.angle()-1,a.face.angle()+1,18,Color(1,0.86,0.51,a.swing*4),4,true)
+ var tex=BLUE_PARTS if a.side==1 else RED_PARTS
+ var tint=Color(1,0.62,0.52) if a.hurt>0.09 else Color.WHITE
+ shadow(p,23 if k<3 else 39,6)
+ if k==4:
+  siege(a,tex,p,d,tint)
+ elif k==3:
+  var n=int(a.step/7.5)%8
+  var src=Rect2((n%2)*256,1024+((n%4)/2)*512+(n/4)*256,256,256)
+  piece(tex,src,p,d,0,Rect2(-46,-84,92,92),tint)
+ elif a.swing>0 and k==2:
+  warrior(ARMY if a.side==1 else RIVALS,k,2 if a.swing>0.17 else 3,p+Vector2(0,2),74,d,tint)
  else:
-  p.y+=sin(t*4+a.lane)*1.2
- if a.hurt>0:p-=a.face*6*sin(PI*a.hurt/0.18)
- warrior(ARMY if a.side==1 else RIVALS,k,f,p,size,dir,Color(1,0.54,0.42) if a.hurt>0.09 else Color.WHITE)
- var q=a.pos-Vector2(24,size+5)
+  infantry(a,tex,p,d,tint)
+ if a.swing>0 and a.swing<0.19 and k in [0,1,3]:
+  var mid=p-Vector2(0,31)
+  var rot=a.face.angle()+(0.095-a.swing)*8
+  draw_arc(mid,33,rot-0.85,rot+0.85,18,Color(1,0.86,0.51,a.swing*4),4,true)
+ var q=p-Vector2(24,[79,81,79,94,93][k])
  box(Rect2(q,Vector2(48,9)),INK,Color.TRANSPARENT,4)
  box(Rect2(q+Vector2(2,2),Vector2(44.0*a.hp/HP[k],5)),col,Color.TRANSPARENT,2)
 
@@ -495,8 +559,8 @@ func _draw():
   var dir=(o.dst-o.from+Vector2(0,160*(2*f-1))).normalized()
   stroke(p-dir*26,p,Color("ffdf85ab"),4)
   if o.k==4:
-   dot(p,10,Color("ff8120"))
-   dot(p,6,INK)
+   dot(p,11,Color("ff9d385a"))
+   piece(BLUE_PARTS,Rect2(356,831,128,130),p,1,f*TAU,Rect2(-8,-8,16,16),Color.WHITE)
   else:
    stroke(p-dir*20,p,INK,3)
    stroke(p-dir*12,p,W,2)
@@ -539,6 +603,18 @@ func _physics_process(dt):
  queue_redraw()
 
 func checks():
+ for n in 100:
+  var f=n/200.0
+  assert(is_equal_approx(foot(f).y,-4.0))
+  assert(is_equal_approx(foot(f).x+40*f,10.0))
+ add_unit(1,4,0,1)
+ var ram=units[0]
+ var start=ram.pos
+ for n in 30:step_game(1.0/60.0)
+ assert(abs(ram.step-start.distance_to(ram.pos))<0.01)
+ assert(abs(ram.step-17.5)<0.01)
+ print("PASS - foot contact and rolling distance")
+ reset()
  for i in 5:tap(Vector2(48+74*i,815))
  assert(word()=="KALEM")
  tap(Vector2(300,914))
@@ -568,4 +644,5 @@ func checks():
  assert(forts[2].hp==141)
  for player in sound: player.stop()
  print("PASS - racks and repairs")
+ await get_tree().create_timer(0.35).timeout
  get_tree().quit()
