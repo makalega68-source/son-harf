@@ -184,6 +184,9 @@ private fun WalnutIvoryScreenshotFixture() {
     }
   }
   "circuit-castle-motion" -> CircuitCastleMotionReview()
+  "forge-model" -> Box(Modifier.fillMaxSize().background(CircuitBackground).statusBarsPadding().navigationBarsPadding()) {
+      CircuitStudio("press", "Idle", 0L, modifier = Modifier.fillMaxWidth().height(255.dp))
+  }
   "circuit-mind", "circuit-castles", "circuit-final", "circuit-result", "circuit-obi" -> CircuitReview(stage)
   "workshop-ai" -> WorkshopAiScreen(onBack = {})
   // Only the rack is seeded; production AI, canonical dictionary, actual clock and UI are unchanged.

@@ -31,7 +31,7 @@ def shot(name):
 def stage(label):
     shell("am","force-stop",APP)
     shell("am","start","-W","-n",APP+"/.UiScreenshotActivity","--es","game_stage",label,"--es","theme_review","petrol")
-    time.sleep(5)
+    time.sleep(8 if label in ("circuit-castle-motion","forge-model") else 5)
     until(lambda:"UiScreenshotActivity" in resumed(),label)
     shot(label)
 
@@ -51,6 +51,7 @@ def play():
         shell("input","tap",(x+r)//2,(y+b)//2)
         until(lambda:"MeydanActivity" in resumed(),"No arena")
         until(lambda:"MEYDAN_READY" in log(),"No Godot frame",60)
+        assert shell("pidof",APP+":meydan").strip() not in ("",main), "Expected isolated engine"
         time.sleep(3)
         shot("field"+str(attempt))
         if attempt==1:
@@ -86,7 +87,7 @@ except Exception as e:
     failed.append(str(e))
     (OUT/"failed.log").write_text(log())
     (OUT/"failed.png").write_bytes(adb("exec-out","screencap","-p"))
-for label in ("arena","circuit-final","circuit-mind","daily-cipher","fort-playable","premium-board","kale-atelier","special-day","compact"):
+for label in ("arena","circuit-final","circuit-mind","daily-cipher","fort-playable","premium-board","kale-atelier","special-day","compact","circuit-castle-motion","forge-model"):
     try: stage(label)
     except Exception as e:
         print("FAILED",e,flush=True)

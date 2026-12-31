@@ -82,11 +82,24 @@ internal fun CircuitStudio(
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,
                 CircuitInk.copy(alpha=if(asset=="obi") .67f else .18f)))))
         }
+        // Delay only the wall mesh until impact. Scores, targeting and input still use live data.
+        val visibleForts = if (asset == "castles" && !lite) castles.map { target ->
+            key(target.slot) {
+                var wall by remember { mutableStateOf(target) }
+                LaunchedEffect(target) {
+                    if (target.health < wall.health || target.owner != wall.owner || target.captures != wall.captures) {
+                        kotlinx.coroutines.delay(403L)
+                    }
+                    wall = target
+                }
+                wall
+            }
+        } else castles
         if (asset == "obi") OriginalObi(emotion, event, Modifier.fillMaxSize())
-        else if (lowRam || lite) CircuitCompatibleStage(asset, castles, event, lite)
-        else CircuitLiveModel(asset, emotion, event, castles, aspect.coerceAtLeast(.2f))
+        else if (lowRam || lite) CircuitCompatibleStage(asset, visibleForts, event, lite)
+        else CircuitLiveModel(asset, emotion, event, visibleForts, aspect.coerceAtLeast(.2f))
         if(asset=="castles" && !lite) castles.forEach { fort ->
-            key(fort.slot) { BattlementDust(fort) }
+            key(fort.slot) { SiegeImpact(fort, onModel = true) }
         }
     }
 }
@@ -377,39 +390,6 @@ private class CircuitCastleRig(engine: Engine, asset: FilamentAsset) {
                 block(x+3f,99f,14f,2f,Color.White,ivory,1f)
                 drawLine(brass.copy(.52f),point(x+3f,115f),point(x+17f,115f),1.1f*u)
             }
-        }
-    }
-}
-
-@Composable private fun BattlementDust(fort:CircuitCastle) {
-    var old by remember { mutableStateOf(fort) }
-    val pulse=remember { androidx.compose.animation.core.Animatable(1f) }
-    var repair by remember { mutableStateOf(false) }
-    LaunchedEffect(fort.owner,fort.health,fort.captures) {
-        if(old==fort) return@LaunchedEffect
-        val captured=old.owner!=fort.owner || old.captures!=fort.captures
-        repair=!captured && old.health<fort.health
-        old=fort
-        pulse.snapTo(0f)
-        pulse.animateTo(1f,androidx.compose.animation.core.tween(if(captured) 885 else 540,
-            easing=androidx.compose.animation.core.LinearEasing))
-    }
-    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-        val t=pulse.value
-        if(t>=1f)return@Canvas
-        val u=minOf(size.width/6.25f,size.height/2.25f)
-        val cx=center.x+(fort.slot-1)*1.90f*u
-        val cy=center.y+.33f*u
-        val tint=if(repair) Color(0xFF84FFDC) else Color(0xFFFFAB47)
-        val radius=u*(.18f+.54f*t)
-        val p=Offset(cx,cy)
-        drawCircle(Brush.radialGradient(listOf(tint.copy(alpha=.83f*(1-t)),Color.Transparent),p,radius),radius,p)
-        for(i in 0..24) {
-            val speed=.55f+(i%7)*.18f
-            val x=cx+u*sin(i*2.4f)*(.09f+t*.67f)
-            val y=cy+u*(if(repair) -speed*t else t*(1.86f*t-speed))
-            if(y<cy+u*.28f) drawCircle((if(i%3==0 && !repair) Color(0xFF5A3927) else tint).copy(alpha=1-t),
-                u*(.013f+.005f*(i%4)),Offset(x,y))
         }
     }
 }

@@ -149,7 +149,7 @@ private fun flagColor(owner:Int)=when(owner){0->azure;1->scarlet;else->brass}
     }
 }
 
-@Composable private fun BoxScope.SiegeImpact(fort:CircuitCastle) {
+@Composable internal fun BoxScope.SiegeImpact(fort:CircuitCastle, onModel:Boolean = false) {
     var previous by remember { mutableStateOf(fort) }
     var delta by remember { mutableIntStateOf(0) }
     var captured by remember { mutableStateOf(false) }
@@ -172,7 +172,9 @@ private fun flagColor(owner:Int)=when(owner){0->azure;1->scarlet;else->brass}
     if(!light) Canvas(Modifier.matchParentSize()) {
         val p=motion.value
         val w=size.width; val h=size.height
-        val end=Offset((fort.slot+.5f)*w/3f,h*(if(fort.slot==1).51f else .58f))
+        val unit = minOf(w/6.25f, h/2.25f)
+        val end = if (onModel) Offset(center.x+(fort.slot-1)*1.90f*unit, center.y+.33f*unit)
+            else Offset((fort.slot+.5f)*w/3f,h*(if(fort.slot==1).51f else .58f))
         val start=Offset(if(fromLeft).12f*w else .88f*w,.87f*h)
         fun arc(t:Float)=start+(end-start)*t-Offset(0f,h*1.36f*t*(1-t))
         if(!heal && p<.35f){

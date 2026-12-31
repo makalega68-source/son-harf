@@ -40,7 +40,9 @@ private const val SILENT = "muteEffects"
 private const val ENGLISH = "english"
 private val installLock = Any()
 
-private fun Context.meydanFile() = File(noBackupFilesDir, "meydan-${BuildConfig.VERSION_CODE}.pck")
+// The Android Godot file adapter only recognises filesDir and cacheDir as private storage.
+// noBackupFilesDir is outside its allowed roots. Backup is disabled on the application.
+private fun Context.meydanFile() = File(filesDir, "meydan-${BuildConfig.VERSION_CODE}.pck")
 
 // Never load a user-supplied path. Only the signed, bundled asset is copied.
 // Godot requires random access. Publish the file atomically after checking its length.
@@ -51,7 +53,7 @@ private fun installMeydan(context: Context) = synchronized(installLock) {
     if (target.length() == expected && target.lastModified() >= File(context.applicationInfo.sourceDir).lastModified()) {
         return@synchronized
     }
-    val part = File.createTempFile("meydan", ".tmp", context.noBackupFilesDir)
+    val part = File.createTempFile("meydan", ".tmp", context.filesDir)
     try {
         context.assets.open(PACK).use { input ->
             part.outputStream().use { output ->
@@ -60,7 +62,7 @@ private fun installMeydan(context: Context) = synchronized(installLock) {
             }
         }
         android.system.Os.rename(part.absolutePath, target.absolutePath)
-        context.noBackupFilesDir.listFiles()?.filter {
+        context.filesDir.listFiles()?.filter {
             it != target && it.name.matches(Regex("meydan-[0-9]+[.]pck"))
         }?.forEach { it.delete() }
     } finally {
@@ -87,6 +89,21 @@ class MeydanActivity : GodotActivity() {
     }
 
     override fun onGodotRestartRequested(instance: Godot) = onGodotForceQuit(instance)
+
+    override fun onDestroy() {
+        super.onDestroy()
+        if (!isFinishing) return
+        // Native engine state is process-wide. Discard only this dedicated engine
+        // process on final exit. Never finish the host task or kill the lobby.
+        val pid = android.os.Process.myPid()
+        val actual = if (android.os.Build.VERSION.SDK_INT >= 28) {
+            android.app.Application.getProcessName()
+        } else {
+            getSystemService(android.app.ActivityManager::class.java)
+                ?.runningAppProcesses?.firstOrNull { it.pid == pid }?.processName
+        }
+        if (actual == packageName + ":meydan") android.os.Process.killProcess(pid)
+    }
 }
 
 @Composable
