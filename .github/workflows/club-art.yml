@@ -1,0 +1,39 @@
+name: Compile club art for V76
+on:
+  push:
+    branches: [codex/kt76-atolye-kulup-ses]
+    paths: ['assets/guild76/*.png', '.github/workflows/club-art.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  atlas:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        page: [A,B,C]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: assets/guild76
+      - name: Extract 2 to 1 panels and encode WebP
+        env:
+          PAGE: ${{ matrix.page }}
+        run: |
+          set -eu
+          command -v convert >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y imagemagick)
+          source="assets/guild76/$PAGE.png"
+          test "$(identify -format '%wx%h' "$source")" = "1024x1536"
+          for panel in 0 1 2; do
+            filename="$PAGE$panel.webp"
+            convert "$source" -crop "1024x508+0+$((panel*512+2))" +repage -strip -quality 93 -define webp:method=6 "$filename"
+            identify "$filename"
+            # Return each compiled public asset to the repository editor for review.
+            base64 -w 2048 "$filename" | sed "s/^/PANEL$PAGE$panel /"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Club-landscapes-${{ matrix.page }}
+          path: '*.webp'
+          retention-days: 2
