@@ -23,7 +23,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 53167797223
+          run-id: 53169713077
           name: Phone-v76
           path: new
       - name: Verify both artifacts
@@ -52,3 +52,66 @@ jobs:
           name: Upgrade-76
           path: startup/*.png
           retention-days: 3
+      - name: Make the APK downloadable without a ZIP
+        uses: actions/upload-artifact@v7
+        id: direct
+        with:
+          path: new/Kelime-Tahti-v76-ARM64.apk
+          archive: false
+          retention-days: 14
+          if-no-files-found: error
+      - name: Retrieve the unarchived APK and verify every byte
+        uses: actions/download-artifact@v8
+        with:
+          name: Kelime-Tahti-v76-ARM64.apk
+          path: roundtrip
+      - name: Check unarchived download
+        run: |
+          cmp new/Kelime-Tahti-v76-ARM64.apk roundtrip/Kelime-Tahti-v76-ARM64.apk
+          sha256sum roundtrip/Kelime-Tahti-v76-ARM64.apk
+          stat -c "direct bytes %s" roundtrip/Kelime-Tahti-v76-ARM64.apk
+          echo "PASS APK download ${{ steps.direct.outputs.artifact-url }}"
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 53169712841
+          name: Android-76-check
+          path: qa
+      - name: Assemble Android screen captures
+        run: |
+          command -v montage >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y imagemagick)
+          cd qa/device
+          if [ -s press-failure.png ]; then
+            convert press-failure.png -resize 528x1200 -quality 90 jpg:- | base64 -w 2048 | sed 's|^|REVIEW duplicate |'
+          fi
+          if grep -Fq com.sonharf.game crash.log; then grep com.sonharf.game crash.log | head -6 ; exit 1 ; fi
+          for f in guild-76 styled typed saved; do
+            test -s "$f.png"
+          done
+          montage guild-76.png styled.png typed.png saved.png -tile 2x2 -geometry '900x2000+5+5' -background '#06262c' -quality 94 ../../Kelime-Tahti-v76-Ekranlar.jpg
+          identify ../../Kelime-Tahti-v76-Ekranlar.jpg
+          cd ../..
+          sha256sum Kelime-Tahti-v76-Ekranlar.jpg
+      - name: Make the image downloadable without a ZIP
+        uses: actions/upload-artifact@v7
+        id: direct
+        with:
+          path: Kelime-Tahti-v76-Ekranlar.jpg
+          archive: false
+          retention-days: 14
+          if-no-files-found: error
+      - name: Retrieve the unarchived image and verify every byte
+        uses: actions/download-artifact@v8
+        with:
+          name: Kelime-Tahti-v76-Ekranlar.jpg
+          path: roundtrip
+      - name: Check unarchived download
+        run: |
+          cmp Kelime-Tahti-v76-Ekranlar.jpg roundtrip/Kelime-Tahti-v76-Ekranlar.jpg
+          sha256sum roundtrip/Kelime-Tahti-v76-Ekranlar.jpg
+          stat -c "direct bytes %s" roundtrip/Kelime-Tahti-v76-Ekranlar.jpg
+          echo "PASS image download ${{ steps.direct.outputs.artifact-url }}"

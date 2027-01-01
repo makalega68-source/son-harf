@@ -18,6 +18,18 @@ def verify_assets():
         assert 'lib/arm64-v8a/libgodot_android.so' in names
         for p in names:
             assert hashlib.sha256(before.read(p)).digest() == hashlib.sha256(after.read(p)).digest(), p
+        assert after.testzip() is None
+        assert {name.split('/')[1] for name in after.namelist() if name.startswith('lib/')} == {'arm64-v8a'}
+        assert before.read('assets/meydan.pck') != after.read('assets/meydan.pck')
+        files = Path('app/src/main/res')
+        expected = list((files / 'raw').glob('sfx_*.wav')) + list((files / 'drawable-nodpi').glob('kt76*.webp'))
+        assert len(expected) == 27
+        # The shrinker renames resources. Compare their actual bytes.
+        hashes = {hashlib.sha256(after.read(item)).digest() for item in after.namelist()
+                  if item.startswith('res/') and item.endswith(('.wav','.webp'))}
+        for item in expected:
+            assert hashlib.sha256(item.read_bytes()).digest() in hashes, item.name
+        print('PASS 18 exact application cues, 9 exact village and castle images and refreshed battle pack', flush=True)
         print('PASS retained dictionaries, models, mascots and native libraries', len(names), flush=True)
 
 
