@@ -63,7 +63,7 @@ jobs:
       - name: Review debug fixtures
         if: always()
         run: |
-          for file in device/{guild-76,keep5,village76,styled,press-76,empty,typed,saved,removed,forge-model,circuit-mind,field1,kale-atelier}.png; do
+          for file in device/{guild-76,keep5,village76,styled,press-76,empty,typed,saved,duplicate,removed,forge-model,circuit-mind,field1,kale-atelier}.png; do
             if [ -s "$file" ]; then
               convert "$file" -resize 528x1200 -quality 88 jpg:- | base64 -w 2048 | sed "s|^|REVIEW $(basename "$file" .png) |"
             fi

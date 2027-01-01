@@ -158,8 +158,17 @@ def press():
     print("PASS Workshop AI KALEM +50 and tile removal",flush=True)
     for a in "KALEM": click(pts[a],.18)
     click(pick(nodes(),"KELİMEYİ BAS"),.6)
-    assert any("zaten kullandın" in label(n) for n in nodes())
-    print("PASS duplicate rejected",flush=True)
+    # Android may return the accessibility tree immediately before the new
+    # frame is committed. Read the result, never resubmit the move on a retry.
+    def duplicate_feedback():
+        current=[label(n) for n in nodes()]
+        return (any("zaten kullandın" in v for v in current) and
+                any("KALEM" in v and "+50" in v for v in current) and
+                any("1 kelime" in v for v in current) and
+                any(v.strip()=="50" for v in current))
+    until(duplicate_feedback,"Second KALEM must show a warning, exactly 1 accepted word and 50 points",13)
+    shot("duplicate")
+    print("PASS duplicate rejected, still one accepted word and 50 points",flush=True)
 
 for scenario in (guild,press):
     try: scenario()
