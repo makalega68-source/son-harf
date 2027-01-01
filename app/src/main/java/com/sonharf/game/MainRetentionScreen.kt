@@ -30,6 +30,9 @@ internal fun MainRetentionScreen(
     onBack: () -> Unit,
     onPlay: () -> Unit,
     onDailyChallenge: () -> Unit,
+    onChoose: (PlayPath) -> Unit = { onPlay() },
+    onGames: () -> Unit = onPlay,
+    embedded: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
     var profile by remember { mutableStateOf<ProfileDto?>(OwnProfile.snapshot()) }
@@ -47,6 +50,10 @@ internal fun MainRetentionScreen(
     suspend fun reload() = coroutineScope {
         loading = true
         val id = backend.currentUserId()
+        if (id==null || !SupabaseProvider.configured) {
+            loading=false
+            return@coroutineScope
+        }
         val profileTask = async { id?.let { runCatching { backend.getProfile(it) }.getOrNull() } }
         val growthTask = async { runCatching { backend.getGrowthDashboard() }.getOrNull() }
         val metaTask = async { runCatching { backend.getMetaProgressV2() }.getOrNull() }
@@ -55,11 +62,11 @@ internal fun MainRetentionScreen(
         val achievementTask = async { runCatching { backend.getAchievements() }.getOrDefault(emptyList()) }
         val masteryTask = async { runCatching { backend.getMasteryPath() }.getOrDefault(emptyList()) }
         val recordTask = async { runCatching { backend.getPersonalRecords() }.getOrNull() }
+        missions = missionTask.await()
+        goals = if(missions.isEmpty()) goalTask.await() else emptyList()
         profile = profileTask.await()
         growth = growthTask.await()
         meta = metaTask.await()
-        missions = missionTask.await()
-        goals = goalTask.await()
         achievements = achievementTask.await()
         mastery = masteryTask.await()
         records = recordTask.await()
@@ -68,6 +75,16 @@ internal fun MainRetentionScreen(
 
     LaunchedEffect(Unit) { reload() }
 
+    var expanded by remember { mutableStateOf(false) }
+    var details by remember { mutableStateOf(false) }
+    val ordered=remember(missions) { orderedGoals(missions) }
+    val visible=if(expanded) ordered else ordered.take(3)
+    val puzzle=rememberPuzzleStep(backend.currentUserId()?:"guest")
+    val context=androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(notice) {
+        notice?.let { android.widget.Toast.makeText(context,it,android.widget.Toast.LENGTH_SHORT).show() }
+        notice=null
+    }
     val g = growth
     val m = meta
     val league = ratingLeagueProgress(profile?.rating ?: 1000)
@@ -80,7 +97,7 @@ internal fun MainRetentionScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
+        if(!embedded) item {
             MainScreenHeader(
                 title = sh("Görevler ve İlerleme", "Missions & Progress"),
                 subtitle = "",
@@ -93,169 +110,35 @@ internal fun MainRetentionScreen(
         }
 
         item {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                color = MainUi.BlueSoft,
-            ) {
-                Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Surface(shape = CircleShape, color = LobbyPalette.Paper) {
-                            Icon(Icons.Rounded.Bolt, null, tint = LobbyPalette.Accent, modifier = Modifier.padding(9.dp).size(23.dp))
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("${sh("SEVİYE", "LEVEL")} ${g?.level ?: 1}", color = MainUi.Text, fontSize = 16.sp, fontWeight = FontWeight.Black)
-                            Text("${g?.xp ?: 0} XP • ${m?.selectedTitle ?: g?.nextTitle.orEmpty()}", color = MainUi.Muted, fontSize = 9.sp)
-                        }
-                        Text("${m?.dailyPlayStreak ?: 0} 🔥", color = MainUi.Text, fontSize = 16.sp, fontWeight = FontWeight.Black)
-                    }
-                    LinearProgressIndicator(
-                        progress = { xpProgress },
-                        modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
-                        color = LobbyPalette.Accent,
-                        trackColor = LobbyPalette.Paper,
-                    )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("${g?.levelProgress ?: 0}/${g?.levelTarget ?: 500}", color = MainUi.Muted, fontSize = 9.sp)
-                        Text(
-                            sh("En iyi günlük seri: ${m?.bestDailyPlayStreak ?: 0}", "Best daily streak: ${m?.bestDailyPlayStreak ?: 0}"),
-                            color = MainUi.Muted,
-                            fontSize = 9.sp,
-                        )
-                    }
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                val label=when {
+                    ordered.isNotEmpty() && ordered.all{it.claimed} -> sh("Görevler tamam","All done")
+                    ordered.firstOrNull()?.ready()==true -> sh("Ödülün hazır","Reward ready")
+                    else -> sh("Sıradaki hedefin","Up next")
+                }
+                Text(label,Modifier.weight(1f),fontSize=21.sp,fontWeight=FontWeight.Black,color=LobbyPalette.Ink)
+                IconButton(onClick={scope.launch { reload() }},enabled=!loading && busyKey==null) {
+                    Icon(Icons.Rounded.Refresh,sh("Yenile","Refresh"),tint=LobbyPalette.Accent)
                 }
             }
         }
-
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MainMetricCard("${g?.currentWinStreak ?: 0}", sh("Galibiyet serisi", "Win streak"), Modifier.weight(1f))
-                MainMetricCard("${g?.bestStreak ?: 0}", sh("En uzun seri", "Best streak"), Modifier.weight(1f))
-                MainMetricCard("${m?.uniqueWords ?: g?.validWords ?: 0}", sh("Usta kelime", "Unique words"), Modifier.weight(1f))
-            }
-        }
-
-        item {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                color = MainUi.Surface,
-                border = BorderStroke(1.dp, MainUi.Border),
-            ) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MainSectionTitle(sh("BUGÜN", "TODAY"))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Button(
-                            onClick = {
-                                if (busyKey != null || g?.dailyClaimed != false) return@Button
-                                scope.launch {
-                                    busyKey = "checkin"
-                                    val reward = runCatching { backend.claimDailyCheckin() }.getOrDefault(0)
-                                    notice = if (reward > 0) sh("+$reward Altın kazandın.", "You earned +$reward Gold.")
-                                    else sh("Günlük ödül daha önce alındı.", "Daily reward was already claimed.")
-                                    reload()
-                                    busyKey = null
-                                }
-                            },
-                            modifier = Modifier.weight(1f),
-                            enabled = busyKey == null && g?.dailyClaimed == false,
-                            colors = ButtonDefaults.buttonColors(containerColor = MainUi.Gold, contentColor = Color(0xFF3C2700)),
-                            shape = RoundedCornerShape(14.dp),
-                        ) {
-                            Text(if (g?.dailyClaimed == true) "✓ ${sh("ALINDI", "CLAIMED")}" else "🎁 +${g?.dailyReward ?: 5} ${goldUnit()}", fontWeight = FontWeight.Black, fontSize = 10.sp)
-                        }
-                        OutlinedButton(
-                            onClick = onDailyChallenge,
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, MainUi.Blue.copy(alpha = .38f)),
-                        ) {
-                            Text(sh("GÜNLÜK OYUNLAR", "DAILY GAMES"), color = LobbyPalette.Accent, fontWeight = FontWeight.Black, fontSize = 9.sp)
-                        }
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(sh("3 düello tamamla", "Complete 3 duels"), color = MainUi.Text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            Text("${(g?.matchesToday ?: 0).coerceAtMost(3)}/3", color = LobbyPalette.Accent, fontSize = 10.sp, fontWeight = FontWeight.Black)
-                        }
-                        LinearProgressIndicator(
-                            progress = { ((g?.matchesToday ?: 0).coerceAtMost(3) / 3f) },
-                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                            color = LobbyPalette.SuccessText,
-                            trackColor = MainUi.SurfaceSoft,
-                        )
-                        Button(
-                            onClick = {
-                                if (busyKey != null) return@Button
-                                scope.launch {
-                                    busyKey = "daily_challenge"
-                                    val reward = runCatching { backend.claimDailyChallenge() }.getOrDefault(0)
-                                    notice = if (reward > 0) sh("+$reward Altın kazandın.", "You earned +$reward Gold.")
-                                    else sh("Görev henüz tamamlanmadı veya ödül alındı.", "Mission is incomplete or already claimed.")
-                                    reload()
-                                    busyKey = null
-                                }
-                            },
-                            enabled = busyKey == null && (g?.matchesToday ?: 0) >= 3 && g?.dailyChallengeClaimed != true,
-                            modifier = Modifier.align(Alignment.End),
-                            colors = ButtonDefaults.buttonColors(containerColor = MainUi.Green),
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
-                        ) {
-                            Text(if (g?.dailyChallengeClaimed == true) sh("ALINDI", "CLAIMED") else "+15 ${goldUnit()}", fontSize = 9.sp, fontWeight = FontWeight.Black)
-                        }
-                    }
-                }
-            }
-        }
-
-        item {
-            Surface(
-                modifier = Modifier.fillMaxWidth().clickable(onClick = onPlay),
-                shape = RoundedCornerShape(20.dp),
-                color = MainUi.BlueSoft,
-            ) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text(sh("YAKIN HEDEF", "NEARBY GOAL"), color = LobbyPalette.Accent, fontSize = 9.sp, fontWeight = FontWeight.Black)
-                    Text(
-                        if (league.nextAt == null) sh("En üst ligdesin", "You are in the top league")
-                        else sh("${league.nextLeagueName} için ${league.pointsToNext} puan", "${league.pointsToNext} points to ${league.nextLeagueName}"),
-                        color = MainUi.Text,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Black,
-                    )
-                    LinearProgressIndicator(
-                        progress = { league.progress },
-                        modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
-                        color = LobbyPalette.Accent,
-                        trackColor = LobbyPalette.Paper,
-                    )
-                    Text(sh("Bir maç daha oynayarak hedefe yaklaş", "Play one more match to move closer"), color = MainUi.Muted, fontSize = 9.sp)
-                }
-            }
-        }
-
-        item { MainSectionTitle(sh("GÖREV ROTASI", "MISSION ROUTE")) }
-
         if (missions.isEmpty() && goals.isEmpty() && !loading) {
+            if(GameAvailability.dailyPuzzles) item {
+                GoalStrip(null,null,puzzle) { onChoose(puzzle.path) }
+            }
             item {
-                Text(
-                    sh("Yeni görevler sunucuda hazırlanıyor.", "New missions are being prepared on the server."),
-                    Modifier.fillMaxWidth().padding(vertical = 18.dp),
-                    color = MainUi.Muted,
-                    fontSize = 11.sp,
-                    textAlign = TextAlign.Center,
-                )
+                Text(sh("Çevrim içi görevler yüklenemedi. Bağlandığında yenile.",
+                    "Online goals are unavailable. Refresh when connected."),
+                    color=LobbyPalette.Muted,fontSize=14.sp)
             }
         }
-
-        items(missions, key = { it.missionId }) { mission ->
+        items(visible, key = { it.missionId }) { mission ->
+            val path=missionPath(mission,missions)
             MainUnifiedMissionCard(
                 mission = mission,
-                busy = busyKey == mission.missionId,
-                onPlay = onPlay,
+                path = path,
+                busy = busyKey != null || loading,
+                onPlay = { if(path!=null) onChoose(path) else onGames() },
                 onClaim = {
                     if (busyKey != null) return@MainUnifiedMissionCard
                     scope.launch {
@@ -273,12 +156,19 @@ internal fun MainRetentionScreen(
             )
         }
 
+        if(ordered.size>3) item {
+            OutlinedButton(onClick={expanded=!expanded},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {
+                Text(if(expanded) sh("Daha az göster","Show less")
+                    else sh("Tüm günlük ve haftalık görevler (${ordered.size})","All daily and weekly goals (${ordered.size})"),
+                    color=LobbyPalette.Accent,fontWeight=FontWeight.Bold)
+            }
+        }
         if (missions.isEmpty()) {
             items(goals, key = { it.id }) { goal ->
                 MainLegacyGoalCard(
                     goal = goal,
                     busy = busyKey == goal.id,
-                    onPlay = onPlay,
+                    onPlay = onGames,
                     onClaim = {
                         if (busyKey != null) return@MainLegacyGoalCard
                         scope.launch {
@@ -293,6 +183,167 @@ internal fun MainRetentionScreen(
                 )
             }
         }
+
+        item {
+            OutlinedButton(onClick=onDailyChallenge,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {
+                Text(sh("Etkinlik takvimi","Event calendar"),color=LobbyPalette.Ink)
+            }
+        }
+        if(profile!=null || g!=null || achievements.isNotEmpty() || mastery.isNotEmpty() || records!=null) item {
+            Surface(onClick={details=!details},modifier=Modifier.fillMaxWidth(),color=LobbyPalette.Soft,
+                shape=RoundedCornerShape(14.dp)) {
+                Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Text(sh("Ligim, ödüllerim ve rekorlarım","League, rewards and records"),Modifier.weight(1f),
+                        fontWeight=FontWeight.Bold,color=LobbyPalette.Ink)
+                    Icon(if(details) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,null,tint=LobbyPalette.Accent)
+                }
+            }
+        }
+        if(details) {
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    color = MainUi.BlueSoft,
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Surface(shape = CircleShape, color = LobbyPalette.Paper) {
+                                Icon(Icons.Rounded.Bolt, null, tint = LobbyPalette.Accent, modifier = Modifier.padding(9.dp).size(23.dp))
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("${sh("SEVİYE", "LEVEL")} ${g?.level ?: 1}", color = MainUi.Text, fontSize = 16.sp, fontWeight = FontWeight.Black)
+                                Text("${g?.xp ?: 0} XP • ${m?.selectedTitle ?: g?.nextTitle.orEmpty()}", color = MainUi.Muted, fontSize = 9.sp)
+                            }
+                            Text("${m?.dailyPlayStreak ?: 0} 🔥", color = MainUi.Text, fontSize = 16.sp, fontWeight = FontWeight.Black)
+                        }
+                        LinearProgressIndicator(
+                            progress = { xpProgress },
+                            modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
+                            color = LobbyPalette.Accent,
+                            trackColor = LobbyPalette.Paper,
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("${g?.levelProgress ?: 0}/${g?.levelTarget ?: 500}", color = MainUi.Muted, fontSize = 9.sp)
+                            Text(
+                                sh("En iyi günlük seri: ${m?.bestDailyPlayStreak ?: 0}", "Best daily streak: ${m?.bestDailyPlayStreak ?: 0}"),
+                                color = MainUi.Muted,
+                                fontSize = 9.sp,
+                            )
+                        }
+                    }
+                }
+            }
+
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MainMetricCard("${g?.currentWinStreak ?: 0}", sh("Galibiyet serisi", "Win streak"), Modifier.weight(1f))
+                    MainMetricCard("${g?.bestStreak ?: 0}", sh("En uzun seri", "Best streak"), Modifier.weight(1f))
+                    MainMetricCard("${m?.uniqueWords ?: g?.validWords ?: 0}", sh("Usta kelime", "Unique words"), Modifier.weight(1f))
+                }
+            }
+
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MainUi.Surface,
+                    border = BorderStroke(1.dp, MainUi.Border),
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        MainSectionTitle(sh("BUGÜN", "TODAY"))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Button(
+                                onClick = {
+                                    if (busyKey != null || g?.dailyClaimed != false) return@Button
+                                    scope.launch {
+                                        busyKey = "checkin"
+                                        val reward = runCatching { backend.claimDailyCheckin() }.getOrDefault(0)
+                                        notice = if (reward > 0) sh("+$reward Altın kazandın.", "You earned +$reward Gold.")
+                                        else sh("Günlük ödül daha önce alındı.", "Daily reward was already claimed.")
+                                        reload()
+                                        busyKey = null
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                enabled = busyKey == null && g?.dailyClaimed == false,
+                                colors = ButtonDefaults.buttonColors(containerColor = MainUi.Gold, contentColor = Color(0xFF3C2700)),
+                                shape = RoundedCornerShape(14.dp),
+                            ) {
+                                Text(if (g?.dailyClaimed == true) "✓ ${sh("ALINDI", "CLAIMED")}" else "🎁 +${g?.dailyReward ?: 5} ${goldUnit()}", fontWeight = FontWeight.Black, fontSize = 10.sp)
+                            }
+                            OutlinedButton(
+                                onClick = onDailyChallenge,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, MainUi.Blue.copy(alpha = .38f)),
+                            ) {
+                                Text(sh("GÜNLÜK OYUNLAR", "DAILY GAMES"), color = LobbyPalette.Accent, fontWeight = FontWeight.Black, fontSize = 9.sp)
+                            }
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(sh("3 düello tamamla", "Complete 3 duels"), color = MainUi.Text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("${(g?.matchesToday ?: 0).coerceAtMost(3)}/3", color = LobbyPalette.Accent, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                            }
+                            LinearProgressIndicator(
+                                progress = { ((g?.matchesToday ?: 0).coerceAtMost(3) / 3f) },
+                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                                color = LobbyPalette.SuccessText,
+                                trackColor = MainUi.SurfaceSoft,
+                            )
+                            Button(
+                                onClick = {
+                                    if (busyKey != null) return@Button
+                                    scope.launch {
+                                        busyKey = "daily_challenge"
+                                        val reward = runCatching { backend.claimDailyChallenge() }.getOrDefault(0)
+                                        notice = if (reward > 0) sh("+$reward Altın kazandın.", "You earned +$reward Gold.")
+                                        else sh("Görev henüz tamamlanmadı veya ödül alındı.", "Mission is incomplete or already claimed.")
+                                        reload()
+                                        busyKey = null
+                                    }
+                                },
+                                enabled = busyKey == null && (g?.matchesToday ?: 0) >= 3 && g?.dailyChallengeClaimed != true,
+                                modifier = Modifier.align(Alignment.End),
+                                colors = ButtonDefaults.buttonColors(containerColor = MainUi.Green),
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
+                            ) {
+                                Text(if (g?.dailyChallengeClaimed == true) sh("ALINDI", "CLAIMED") else "+15 ${goldUnit()}", fontSize = 9.sp, fontWeight = FontWeight.Black)
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().clickable(onClick = onPlay),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MainUi.BlueSoft,
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text(sh("YAKIN HEDEF", "NEARBY GOAL"), color = LobbyPalette.Accent, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                        Text(
+                            if (league.nextAt == null) sh("En üst ligdesin", "You are in the top league")
+                            else sh("${league.nextLeagueName} için ${league.pointsToNext} puan", "${league.pointsToNext} points to ${league.nextLeagueName}"),
+                            color = MainUi.Text,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Black,
+                        )
+                        LinearProgressIndicator(
+                            progress = { league.progress },
+                            modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
+                            color = LobbyPalette.Accent,
+                            trackColor = LobbyPalette.Paper,
+                        )
+                        Text(sh("Bir maç daha oynayarak hedefe yaklaş", "Play one more match to move closer"), color = MainUi.Muted, fontSize = 9.sp)
+                    }
+                }
+            }
 
         item { MainSectionTitle(sh("KELİME USTALIĞI", "WORD MASTERY")) }
 
@@ -389,25 +440,6 @@ internal fun MainRetentionScreen(
             }
         }
 
-        notice?.let { message ->
-            item {
-                Surface(shape = RoundedCornerShape(14.dp), color = MainUi.BlueSoft) {
-                    Text(message, Modifier.fillMaxWidth().padding(11.dp), color = MainUi.Text, fontSize = 10.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                }
-            }
-        }
-
-        item {
-            Button(
-                onClick = onPlay,
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-                shape = RoundedCornerShape(17.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MainUi.Blue),
-            ) {
-                Text(sh("BİR MAÇ DAHA OYNA", "PLAY ONE MORE MATCH"), fontWeight = FontWeight.Black)
-                Spacer(Modifier.width(7.dp))
-                Icon(Icons.Rounded.ArrowForward, null)
-            }
         }
         item { Spacer(Modifier.height(8.dp)) }
     }
@@ -416,38 +448,42 @@ internal fun MainRetentionScreen(
 @Composable
 private fun MainUnifiedMissionCard(
     mission: UnifiedMissionDto,
+    path:PlayPath?,
     busy: Boolean,
     onPlay: () -> Unit,
     onClaim: () -> Unit,
 ) {
-    val complete = mission.completed || mission.progress >= mission.target
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MainUi.Surface,
-        border = BorderStroke(1.dp, if (complete) MainUi.Green.copy(alpha = .42f) else MainUi.Border),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (complete) Icons.Rounded.CheckCircle else Icons.Rounded.TrackChanges, null, tint = if (complete) LobbyPalette.SuccessText else LobbyPalette.Accent)
-                Spacer(Modifier.width(9.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(if (SonHarfUiState.isEnglish) mission.titleEn else mission.titleTr, color = MainUi.Text, fontSize = 12.sp, fontWeight = FontWeight.Black)
-                    Text(mission.scope.uppercase(), color = MainUi.Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                }
-                Text("+${mission.rewardCoins} ${goldUnit()}", color = MainUi.Gold, fontSize = 9.sp, fontWeight = FontWeight.Black)
+    val complete=mission.ready()
+    val total=mission.target.coerceAtLeast(1)
+    val progress=mission.progress.coerceIn(0,total)
+    val action=when {
+        complete -> sh("Ödülü al","Claim reward")
+        path==PlayPath.ATELIER -> sh("Günlük yarış","Daily race")
+        path==PlayPath.SIEGE -> sh("Kuşatma","Siege")
+        else -> path?.title ?: sh("Oyunlar","Games")
+    }
+    Surface(shape=RoundedCornerShape(18.dp),color=LobbyPalette.Paper,
+        border=BorderStroke(1.dp,if(complete && !mission.claimed)LobbyBrand.Gold else LobbyPalette.Line)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Text(if(mission.scope=="weekly") sh("Bu hafta","This week") else sh("Bugün","Today"),
+                    Modifier.weight(1f),color=LobbyPalette.Accent,fontSize=13.sp,fontWeight=FontWeight.Bold)
+                if(mission.rewardCoins>0) Text("+${mission.rewardCoins} ${goldUnit()}",color=LobbyPalette.Ink,
+                    fontWeight=FontWeight.Bold,fontSize=14.sp)
             }
-            LinearProgressIndicator(
-                progress = { (mission.progress.toFloat() / mission.target.coerceAtLeast(1)).coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
-                color = if (complete) LobbyPalette.SuccessText else LobbyPalette.Accent,
-                trackColor = MainUi.SurfaceSoft,
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("${mission.progress.coerceAtMost(mission.target)}/${mission.target}", color = MainUi.Muted, fontSize = 9.sp)
-                when {
-                    mission.claimed -> Text(sh("ALINDI", "CLAIMED"), color = LobbyPalette.SuccessText, fontSize = 9.sp, fontWeight = FontWeight.Black)
-                    complete -> Button(onClick = onClaim, enabled = !busy, contentPadding = PaddingValues(horizontal = 13.dp, vertical = 6.dp), shape = RoundedCornerShape(11.dp)) { Text(if (busy) "…" else sh("ÖDÜLÜ AL", "CLAIM"), fontSize = 8.sp, fontWeight = FontWeight.Black) }
-                    else -> TextButton(onClick = onPlay, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text(sh("OYNA", "PLAY"), color = LobbyPalette.Accent, fontSize = 9.sp, fontWeight = FontWeight.Black) }
+            Text(mission.localizedTitle().replace(": "," · "),color=LobbyPalette.Ink,fontWeight=FontWeight.Black,
+                fontSize=17.sp,lineHeight=22.sp)
+            LinearProgressIndicator(progress={progress.toFloat()/total},modifier=Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                color=LobbyPalette.Accent,trackColor=LobbyPalette.Line)
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Text("$progress / $total",Modifier.weight(1f),color=LobbyPalette.Muted,fontSize=14.sp,fontWeight=FontWeight.Bold)
+                if(mission.claimed) Text(sh("Alındı","Claimed"),color=LobbyPalette.SuccessText,fontWeight=FontWeight.Bold)
+                else Button(onClick=if(complete)onClaim else onPlay,enabled=!complete || !busy,
+                    modifier=Modifier.heightIn(min=48.dp).weight(2.8f,fill=false),shape=RoundedCornerShape(13.dp),
+                    colors=ButtonDefaults.buttonColors(containerColor=if(complete)LobbyBrand.Gold else Color(0xFF086559),
+                        contentColor=if(complete)Color(0xFF402500) else Color.White)) {
+                    Text(action,fontWeight=FontWeight.Bold,fontSize=15.sp)
+                    Icon(if(complete)Icons.Rounded.CardGiftcard else Icons.Rounded.ChevronRight,null,Modifier.size(20.dp))
                 }
             }
         }
@@ -480,7 +516,7 @@ private fun MainLegacyGoalCard(
                 when {
                     goal.claimed -> Text(sh("ALINDI", "CLAIMED"), color = LobbyPalette.SuccessText, fontSize = 9.sp, fontWeight = FontWeight.Black)
                     complete -> TextButton(onClick = onClaim, enabled = !busy) { Text(if (busy) "…" else sh("ÖDÜLÜ AL", "CLAIM"), fontSize = 9.sp, fontWeight = FontWeight.Black) }
-                    else -> TextButton(onClick = onPlay) { Text(sh("OYNA", "PLAY"), fontSize = 9.sp, fontWeight = FontWeight.Black) }
+                    else -> TextButton(onClick = onPlay) { Text(sh("Oyunlar", "Games"), fontSize = 14.sp, fontWeight = FontWeight.Black) }
                 }
             }
         }

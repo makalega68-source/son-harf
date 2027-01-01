@@ -268,7 +268,7 @@ internal fun WordSiegeExperienceScreen(directEntry: Boolean = false, onExit: () 
     Surface(Modifier.fillMaxSize(), color = MainUi.Background) {
         if (selectedGameId == null && directEntry) {
             Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
-                Text(notice ?: sh("Maç açılamadı. Oyunlarım'dan yeniden deneyebilirsin.", "Could not open the match. Try again from My games."), color = MainUi.Text)
+                Text(notice ?: sh("Maç açılamadı. Maçlarım’dan yeniden deneyebilirsin.", "Could not open the match. Try again from Matches."), color = MainUi.Text)
                 TextButton(onClick = onExit) { Text(sh("Geri", "Back")) }
             }
         } else if (selectedGameId == null) {

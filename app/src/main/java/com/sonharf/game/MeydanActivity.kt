@@ -126,22 +126,17 @@ class MeydanActivity : GodotActivity() {
     }
 }
 
+internal data class FieldStart(val loading:Boolean, val open:()->Unit)
+
 @Composable
-internal fun MeydanCard(enabled: Boolean = true) {
+internal fun rememberFieldStart():FieldStart {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val owner = LocalView.current.findViewTreeLifecycleOwner()
     var loading by remember { mutableStateOf(false) }
-    val active = enabled && !loading
-    val edge = Color(0xFFEAC47E)
-    val shape = RoundedCornerShape(17.dp)
-    val title = sh("Kale Meydanı", "Castle Field")
-    val start = sh("Savaşa gir", "Play battle")
     val error = sh("Kale açılamadı. Depolama alanını kontrol edip tekrar dene.", "Could not start the battle. Check free space and retry.")
-    Box(Modifier.fillMaxWidth().heightIn(min = 116.dp).clip(shape).background(Color(0xFF061B20))
-        .border(1.dp, Brush.linearGradient(listOf(edge, Color(0xFF846341), edge)), shape)
-        .clickable(enabled = active, role = Role.Button, onClickLabel = start) {
-            if (loading) return@clickable
+    return FieldStart(loading, start@{
+            if (loading) return@start
             loading = true
             scope.launch {
                 try {
@@ -157,6 +152,22 @@ internal fun MeydanCard(enabled: Boolean = true) {
                     Toast.makeText(context, error, Toast.LENGTH_LONG).show()
                 } finally { loading = false }
             }
+    })
+}
+
+@Composable
+internal fun MeydanCard(enabled: Boolean = true) {
+    val field = rememberFieldStart()
+    val loading = field.loading
+    val active = enabled && !loading
+    val edge = Color(0xFFEAC47E)
+    val shape = RoundedCornerShape(17.dp)
+    val title = sh("Kale Meydanı", "Castle Field")
+    val start = sh("Savaşa gir", "Play battle")
+    Box(Modifier.fillMaxWidth().heightIn(min = 116.dp).clip(shape).background(Color(0xFF061B20))
+        .border(1.dp, Brush.linearGradient(listOf(edge, Color(0xFF846341), edge)), shape)
+        .clickable(enabled = active, role = Role.Button, onClickLabel = start) {
+            field.open()
         }, contentAlignment = Alignment.CenterStart) {
         Image(rememberArtPainter(R.drawable.hall_bridge, ArtCache.HERO_MAX_WIDTH_PX), null,
             Modifier.matchParentSize(), contentScale = ContentScale.Crop, alignment = Alignment.Center)

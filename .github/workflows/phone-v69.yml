@@ -1,7 +1,7 @@
-name: Signed V76 ARM64 phone update
+name: Signed V77 ARM64 phone update
 on:
   push:
-    branches: ['codex/kt76-atolye-kulup-ses']
+    branches: ['codex/kt77-oyunlar-gorevler']
     paths:
       - 'app/**'
       - 'kale/**'
@@ -50,24 +50,24 @@ jobs:
           APKSIGNER="${ANDROID_HOME}/build-tools/36.0.0/apksigner"
           "$APKSIGNER" sign --ks "$RUNNER_TEMP/upload.jks" --ks-key-alias "$SIGN_KEY_ALIAS" \
             --ks-pass env:SIGN_STORE_PASSWORD --key-pass env:SIGN_KEY_PASSWORD \
-            --out Kelime-Tahti-v76-ARM64.apk app/build/outputs/apk/releaseCheck/app-releaseCheck.apk
-          "$APKSIGNER" verify --print-certs Kelime-Tahti-v76-ARM64.apk | grep -i "SHA-256"
+            --out Kelime-Tahti-v77-ARM64.apk app/build/outputs/apk/releaseCheck/app-releaseCheck.apk
+          "$APKSIGNER" verify --print-certs Kelime-Tahti-v77-ARM64.apk | grep -i "SHA-256"
           rm -f "$RUNNER_TEMP/upload.jks"
 
-          "$APKSIGNER" verify --verbose Kelime-Tahti-v76-ARM64.apk
-          "${ANDROID_HOME}/build-tools/36.0.0/aapt" dump badging Kelime-Tahti-v76-ARM64.apk | grep "^package: name='com.sonharf.game' versionCode='76'"
-          stat -c "ARM64 bytes %s" Kelime-Tahti-v76-ARM64.apk
-          test "$(stat -c '%s' Kelime-Tahti-v76-ARM64.apk)" -lt 100000000
-          "${ANDROID_HOME}/build-tools/36.0.0/aapt" dump badging Kelime-Tahti-v76-ARM64.apk | grep -E "^native-code: 'arm64-v8a'[[:space:]]*$"
-          "$APKSIGNER" verify --print-certs Kelime-Tahti-v76-ARM64.apk | grep -Fi "certificate SHA-256 digest: faa0dd15d803efc43541af3efed2d5e9ffb9b10fb138d83f36fa1acccfa073ef"
-          unzip -tq Kelime-Tahti-v76-ARM64.apk
-          unzip -p Kelime-Tahti-v76-ARM64.apk assets/meydan.pck | cmp - app/build/generated/kale/assets/meydan.pck
-          sha256sum Kelime-Tahti-v76-ARM64.apk | tee SHA256.txt
+          "$APKSIGNER" verify --verbose Kelime-Tahti-v77-ARM64.apk
+          "${ANDROID_HOME}/build-tools/36.0.0/aapt" dump badging Kelime-Tahti-v77-ARM64.apk | grep "^package: name='com.sonharf.game' versionCode='77'"
+          stat -c "ARM64 bytes %s" Kelime-Tahti-v77-ARM64.apk
+          test "$(stat -c '%s' Kelime-Tahti-v77-ARM64.apk)" -lt 100000000
+          "${ANDROID_HOME}/build-tools/36.0.0/aapt" dump badging Kelime-Tahti-v77-ARM64.apk | grep -E "^native-code: 'arm64-v8a'[[:space:]]*$"
+          "$APKSIGNER" verify --print-certs Kelime-Tahti-v77-ARM64.apk | grep -Fi "certificate SHA-256 digest: faa0dd15d803efc43541af3efed2d5e9ffb9b10fb138d83f36fa1acccfa073ef"
+          unzip -tq Kelime-Tahti-v77-ARM64.apk
+          unzip -p Kelime-Tahti-v77-ARM64.apk assets/meydan.pck | cmp - app/build/generated/kale/assets/meydan.pck
+          sha256sum Kelime-Tahti-v77-ARM64.apk | tee SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Phone-v76
+          name: Phone-v77
           path: |
-            Kelime-Tahti-v76-ARM64.apk
+            Kelime-Tahti-v77-ARM64.apk
             SHA256.txt
           retention-days: 14
           if-no-files-found: error

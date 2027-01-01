@@ -25,18 +25,15 @@ class GameModeBrandingAndVisibleActionContractTest {
         assertTrue(siegeDrawable.readText().contains("<vector"))
         assertFalse(projectFileOrNull("app/src/main/res/drawable/kelime_kusatma_logo_hd.png")?.exists() == true)
         assertFalse(projectFileOrNull("app/src/main/res/drawable/kelime_kusatma_logo_hd.webp")?.exists() == true)
-        assertTrue(games.contains("title = sh(\"KELİME KUŞATMASI\", \"WORD SIEGE\")"))
-        assertTrue(games.contains("title = sh(\"SON HARF\", \"LAST LETTER\")"))
-        assertTrue(games.contains("title = sh(\"KELİME ATÖLYESİ\", \"WORD WORKSHOP\")"))
-        // The fourth lobby tab is Kulüp (coming soon); the games open from the lobby cards and the
-        // game centre stays authored for the three games.
         val lobby = File("src/main/java/com/sonharf/game/HomeLobby.kt").readText()
-        assertTrue(lobby.contains("Icons.Rounded.Groups to sh(\"Arkadaşlar\", \"Friends\")"))
-        assertTrue(games.contains("PremiumDestination.SOCIAL, PremiumDestination.PROFILE,"))
+        assertTrue(lobby.contains("HomeLink(Icons.Rounded.Groups"))
+        assertTrue(games.contains("PremiumDestination.CLUB, PremiumDestination.PROFILE,"))
+        assertEquals(listOf("Kelime Kuşatması","Son Harf","Kelime Atölyesi"),
+            listOf(PlayPath.SIEGE, PlayPath.LAST, PlayPath.ATELIER).map {it.tr})
         assertTrue(lobby.contains("onGameLanguage(if (gameLanguage == \"en\") \"tr\" else \"en\")"))
-        assertTrue(games.contains("onClick = onSiege"))
-        assertTrue(games.contains("onClick = onLastLetter"))
-        assertTrue(games.contains("onClick = onWorkshop"))
+        assertTrue(games.contains("PlayPath.SIEGE -> openGame(PremiumDestination.SIEGE"))
+        assertTrue(games.contains("PlayPath.LAST -> openGame(PremiumDestination.LAST_LETTER"))
+        assertTrue(games.contains("PlayPath.ATELIER -> openGame(PremiumDestination.WORD_WORKSHOP"))
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.sonharf.game
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -81,17 +82,25 @@ internal fun HomeLobbyScreen(
     onLastLetter: () -> Unit,
     gameLanguage: String,
     onGameLanguage: (String) -> Unit,
-    onArena: () -> Unit = {},
+    onGames: () -> Unit,
+    onChoose: (PlayPath) -> Unit,
+    onResume: (TurnTarget) -> Unit,
+    onInvites: () -> Unit,
+    onThrone: () -> Unit,
+    onStore: () -> Unit,
+    socialBadge: Int,
     onClubs: () -> Unit = {},
     onCosmetics: () -> Unit = onShop,
     onMascots: () -> Unit = onShop,
-    onWeekly: () -> Unit = onArena,
+    onWeekly: () -> Unit = onThrone,
     onClubTable: () -> Unit = onClubs,
     onProgress: () -> Unit = {},
 ) {
     val me = backend.currentUserId()
     var profile by remember { mutableStateOf<ProfileDto?>(OwnProfile.snapshot()) }
-    var waitingForMe by remember { mutableIntStateOf(0) }
+    var goals by remember(me) { mutableStateOf<List<UnifiedMissionDto>>(emptyList()) }
+    var queue by remember(me) { mutableStateOf(HomeQueue()) }
+    var waitingForMe by remember(me) { mutableIntStateOf(0) }
     var menuOpen by remember { mutableStateOf(false) }
     var leagueInfo by remember { mutableStateOf(false) }
     var guide by remember { mutableStateOf<LobbyGuideTopic?>(null) }
@@ -119,7 +128,14 @@ internal fun HomeLobbyScreen(
         gameRequestResult { backend.getEquippedCosmetics() }.onSuccess { SonHarfCosmetics.applyAndPersist(lobbyContext, it) }
         runCatching { WordSiegeMascotOwnership.refresh(lobbyContext) }
     }
-    // Only a badge count: open games where it is your turn plus pending invitations.
+    LaunchedEffect(me,foreground) {
+        if (!SupabaseProvider.configured || me.isNullOrBlank() || !foreground) return@LaunchedEffect
+        while(true) {
+            gameRequestResult { backend.getUnifiedMissions() }.onSuccess { goals=it }
+            delay(60_000)
+        }
+    }
+    // Keep the turn target even when its notification has already been read.
     LaunchedEffect(me, foreground) {
         if (me == null || !foreground) return@LaunchedEffect
         while (true) {
@@ -131,7 +147,9 @@ internal fun HomeLobbyScreen(
                 val inv2 = async { gameRequestResult { backend.getIncomingGameInvites().map { "gi:${it.id}" } }.getOrDefault(emptyList()) }
                 val rows = matchListRows(classic.await().orEmpty() + series.await().orEmpty(), rooms.await().orEmpty(), me)
                 // Each waiting turn is keyed by its deadline, so a new turn in the same game counts again.
-                val waiting = rows.filter { !it.finished && it.turn == HomeTurn.YOURS }.map { "${it.kind}:${it.id}:${it.date}" } +
+                val turns = rows.filter { !it.finished && it.turn == HomeTurn.YOURS }
+                queue = HomeQueue(turns.map { TurnTarget(it.kind,it.id) }, inv1.await().size+inv2.await().size)
+                val waiting = turns.map { "${it.kind}:${it.id}:${it.date}" } +
                     inv1.await() + inv2.await()
                 waitingForMe = SeenBadges.report(myGamesBadgeKey(me), waiting.toSet())
             }
@@ -143,7 +161,11 @@ internal fun HomeLobbyScreen(
     val league = ratingLeagueProgress(p?.rating ?: 1000)
     var centre by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
-        LobbyHall(p?.diamonds,isPro,waitingForMe,onShop,onPro,onMascots,onLastLetter,onNewGame,onWorkshop,onArena,
+        val goal=homeGoal(goals)
+        LobbyHall(p?.diamonds,waitingForMe,onShop,onLastLetter,onNewGame,onWorkshop,
+            queue=queue, mission=goal, goalPath=goal?.let{missionPath(it,goals)},player=me?:"guest",
+            onGames=onGames,onChoose=onChoose,onResume=onResume,onInvites=onInvites,
+            onThrone=onThrone,onStore=onStore,onFriends=onFriends,onProgress=onProgress,socialBadge=socialBadge,
             onMyGames={
                             me?.let { SeenBadges.markSeen(myGamesBadgeKey(it)) }
                             waitingForMe=0
@@ -157,8 +179,8 @@ internal fun HomeLobbyScreen(
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
 
                         LobbyMenuItem(Icons.Rounded.Groups, sh("Arkadaşlar", "Friends") + if (isPro) "" else " · PRO") { menuOpen = false; onFriends() }
-                        LobbyMenuItem(Icons.Rounded.Groups, sh("Kulüp Merkezi", "Club Centre")) { menuOpen = false; onClubs() }
-                        LobbyMenuItem(Icons.Rounded.EmojiEvents, sh("Görevler", "Quests")) { menuOpen = false; onProgress() }
+                        LobbyMenuItem(Icons.Rounded.Pets, sh("Maskotlar","Mascots")) { menuOpen = false; onMascots() }
+                        LobbyMenuItem(Icons.Rounded.Diamond, "PRO") { menuOpen = false; onPro() }
                         LobbyMenuItem(Icons.Rounded.WorkspacePremium, sh("Ligim", "My league")) { menuOpen = false; leagueInfo = true }
                         LobbyMenuItem(Icons.Rounded.Person, sh("Oyuncu merkezi", "Player centre")) { menuOpen = false; centre = true }
                         LobbyMenuItem(Icons.Rounded.Translate, if (gameLanguage == "en") "Türkçe" else "English") {
@@ -191,14 +213,14 @@ internal fun HomeLobbyScreen(
             anchors = listOf(Offset(.83f, .70f), Offset(.16f, .58f)),
             mascotSize = 60.dp, positionKey = "home",
             moveId = null, lastMoveMine = false, playerTurn = false,
-            modifier = Modifier.matchParentSize().padding(horizontal=76.dp),
+            modifier = Modifier.matchParentSize(),
             playerName = p?.displayName, playerGender = p?.gender,
             stageY = .5f, greetAloud = true,
         )
             },
             podium={ WeeklyHall(backend,me,foreground,onWeekly,onClubTable) })
-        // A brand-new player is welcomed by Obi once, with a short tour of the game.
-        MascotWelcomeTour(playerName = p?.displayName, accountCreatedAt = p?.createdAt)
+        // A brand-new player is welcomed by Obi once, with a practice turn.
+        MascotWelcomeTour(playerName = p?.displayName, accountCreatedAt = p?.createdAt, onPlay=onLastLetter)
     }
 
     if (centre) androidx.compose.ui.window.Dialog(onDismissRequest={centre=false}) {
@@ -233,26 +255,25 @@ internal fun HomeLobbyScreen(
 }
 
 @Composable
-internal fun LobbyHall(balance:Int?,isPro:Boolean,waitingForMe:Int,
-    onShop:()->Unit,onPro:()->Unit,onMascots:()->Unit,onLastLetter:()->Unit,onNewGame:()->Unit,
-    onWorkshop:()->Unit,onArena:()->Unit,onMyGames:()->Unit,
-    menu:@Composable ()->Unit,companion:@Composable BoxScope.()->Unit,podium:@Composable ()->Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize().background(LobbyBrand.NavBar)) {
-        val compact = maxHeight < 640.dp
-        val stageHeight = (maxHeight - (if(compact) 312.dp else 330.dp)).coerceIn(166.dp, 410.dp)
-        val floor = LobbyBrand.NavBar
-        Image(painterResource(R.drawable.throne_library), null, contentScale=ContentScale.Crop,
-            alignment=Alignment.Center, modifier=Modifier.align(Alignment.TopCenter).widthIn(max=560.dp).fillMaxWidth().height(stageHeight*1.65f))
-        Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
-            0f to Color.Black.copy(alpha=.40f), .17f to Color.Transparent, .32f to Color.Transparent,
-            .49f to floor.copy(alpha=.84f), .64f to floor)))
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp),
+internal fun LobbyHall(balance:Int?,waitingForMe:Int,onShop:()->Unit,onLastLetter:()->Unit,onNewGame:()->Unit,
+    onWorkshop:()->Unit,onMyGames:()->Unit,
+    menu:@Composable ()->Unit,companion:@Composable BoxScope.()->Unit,podium:@Composable ()->Unit,
+    queue:HomeQueue=HomeQueue(),mission:UnifiedMissionDto?=null,goalPath:PlayPath?=null,
+    player:String="guest",onGames:()->Unit=onMyGames,onChoose:(PlayPath)->Unit={onGames()},
+    onResume:(TurnTarget)->Unit={onMyGames()},onInvites:()->Unit=onMyGames,
+    onThrone:()->Unit=onGames,onStore:()->Unit=onShop,onFriends:()->Unit=onGames,
+    onProgress:()->Unit=onGames,socialBadge:Int=0) {
+    val field=rememberFieldStart()
+    val puzzle=rememberPuzzleStep(player)
+    Box(Modifier.fillMaxSize().background(LobbyBrand.NavBar),contentAlignment=Alignment.TopCenter) {
+        Column(Modifier.widthIn(max=560.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=13.dp),
+            verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(vertical=1.dp),
                 verticalAlignment=Alignment.CenterVertically) {
                 menu()
 
                 Image(rememberArtPainter(R.drawable.kelime_tahti_brand_logo), sh("Kelime Tahtı","Word Throne"),
-                    contentScale=ContentScale.Fit, modifier=Modifier.weight(1f).height(if(compact) 52.dp else 66.dp).padding(horizontal=6.dp))
+                    contentScale=ContentScale.Fit, modifier=Modifier.weight(1f).height(54.dp).padding(horizontal=6.dp))
                 Surface(onClick = onShop, shape = RoundedCornerShape(50), color = LobbyBrand.NavBar.copy(alpha=.91f)) {
                     Row(Modifier.padding(start = 6.dp, end = 12.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                         HfCoin(24.dp)
@@ -265,35 +286,40 @@ internal fun LobbyHall(balance:Int?,isPro:Boolean,waitingForMe:Int,
             }
 
 
-            Box(Modifier.fillMaxWidth().height(stageHeight - (if(compact) 60.dp else 74.dp))) {
-                companion()
-                LobbyOffers(isPro,onPro,onMascots)
-
-            }
-            Column(Modifier.widthIn(max=480.dp).fillMaxWidth().align(Alignment.CenterHorizontally)
-                .padding(horizontal=16.dp), verticalArrangement=Arrangement.spacedBy(if(compact) 4.dp else 7.dp)) {
-                RoyalGameButton(sh("Son Harf", "Last Letter"), Icons.Rounded.PlayArrow,
-                    Color(0xFF208859),Color(0xFF094934),Modifier.fillMaxWidth(),true, onLastLetter, enabled = true)
-                Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                    RoyalGameButton(sh("Kuşatma","Siege"),Icons.Rounded.Shield,
-                        Color(0xFF366BA8),Color(0xFF192F60),Modifier.weight(1f),false, onNewGame, enabled = GameAvailability.wordSiege)
-                    RoyalGameButton(sh("Atölye","Workshop"),Icons.Rounded.Build,
-                        Color(0xFF9B5433),Color(0xFF582B23),Modifier.weight(1f),false, onWorkshop, enabled = GameAvailability.wordWorkshop)
-                }
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.weight(1f)) {
-                        LobbyShortcut(Icons.Rounded.GridView,sh("Oyunlarım", "My Games")) {
-                            onMyGames()
-                        }
-                        CornerNotificationBadge(waitingForMe)
-                    }
-                    Box(Modifier.weight(1f)) {
-                        LobbyShortcut(Icons.Rounded.EmojiEvents,sh("Arena","Arena"),onArena)
+            PlayHero(queue,onLastLetter,onResume,onMyGames,onInvites,companion)
+            if(mission!=null || GameAvailability.dailyPuzzles) {
+                GoalStrip(mission,goalPath,puzzle) {
+                    when {
+                        mission==null -> onChoose(puzzle.path)
+                        mission.ready() || goalPath==null -> onProgress()
+                        else -> onChoose(goalPath)
                     }
                 }
-                podium()
             }
-            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                Text(sh("Hızlı seçim","Quick picks"),Modifier.weight(1f),fontWeight=FontWeight.Bold,
+                    fontSize=18.sp,color=Color.White)
+                TextButton(onClick=onGames,contentPadding=PaddingValues(horizontal=4.dp)) {
+                    Text(sh("Tüm oyunlar","All games"),fontWeight=FontWeight.Bold,color=LobbyBrand.Gold)
+                    Icon(Icons.Rounded.ChevronRight,null,tint=LobbyBrand.Gold)
+                }
+            }
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                if(PlayPath.FIELD.available) QuickPlayTile(PlayPath.FIELD.art,PlayPath.FIELD.title,
+                    if(field.loading) sh("Açılıyor…","Loading…") else sh("Kaleyi yık","Storm the keep"),!field.loading,field.open)
+                if(PlayPath.ATELIER.available) QuickPlayTile(PlayPath.ATELIER.art,sh("Atölye","Workshop"),
+                    sh("Kelime üret","Make words"),action=onWorkshop)
+                if(PlayPath.SIEGE.available) QuickPlayTile(PlayPath.SIEGE.art,sh("Kuşatma","Siege"),
+                    sh("Alan kazan","Take territory"),action=onNewGame)
+            }
+            Row(Modifier.fillMaxWidth().background(LobbyBrand.Band,RoundedCornerShape(16.dp))) {
+                HomeLink(Icons.Rounded.SportsEsports,sh("Maçlarım","Matches"),waitingForMe,onMyGames)
+                HomeLink(Icons.Rounded.EmojiEvents,sh("Taht","Throne"),action=onThrone)
+                HomeLink(Icons.Rounded.Groups,sh("Arkadaşlar","Friends"),socialBadge,onFriends)
+                HomeLink(Icons.Rounded.ShoppingCart,sh("Mağaza","Store"),action=onStore)
+            }
+            podium()
+            Spacer(Modifier.height(10.dp))
         }
     }
 }
@@ -345,40 +371,6 @@ private fun HomeSecureAccountBanner(userId: String?) {
     }
 }
 
-@Composable
-private fun RoyalGameButton(label:String, icon:ImageVector, top:Color, bottom:Color, modifier:Modifier,
-    primary:Boolean, action:()->Unit, enabled:Boolean) {
-    val shell=RoundedCornerShape(if(primary) 25.dp else 19.dp)
-    val rim=if(primary) Color(0xFFFFD87E) else Color(0xFFE9C997)
-    val face=if(enabled) top else LobbyBrand.Chip
-    val base=if(enabled) bottom else LobbyBrand.Band
-    Box(modifier.clip(shell).background(base).border(if(primary) 2.dp else 1.dp,rim,shell)
-        .clickable(enabled=enabled, onClickLabel = sh("Yeni Oyun", "New Game"), role=androidx.compose.ui.semantics.Role.Button,onClick=action)
-        .padding(start=2.dp,end=2.dp,top=2.dp,bottom=6.dp)) {
-        Row(Modifier.fillMaxWidth().heightIn(min=if(primary) 49.dp else 42.dp).clip(shell)
-            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(face,base)))
-            .border(1.dp,Color.White.copy(alpha=.22f),shell).padding(horizontal=6.dp,vertical=5.dp),
-            horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) {
-            Icon(icon,null,tint=if(primary) Color.White else rim,modifier=Modifier.size(if(primary) 35.dp else 21.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(if(enabled) label else sh("Yakında","Coming soon"),color=Color.White,
-                fontWeight=FontWeight.Black,fontSize=if(primary) 26.sp else 17.sp,
-                textAlign=TextAlign.Center,modifier=Modifier.weight(1f,fill=false))
-        }
-    }
-}
-
-@Composable
-private fun LobbyShortcut(icon:ImageVector,label:String,action:()->Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clip(RoundedCornerShape(16.dp))
-        .clickable(role=androidx.compose.ui.semantics.Role.Button,onClick=action).padding(horizontal=4.dp),
-        horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) {
-        Icon(icon,null,tint=LobbyBrand.Gold,modifier=Modifier.size(20.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(label,Modifier.weight(1f,fill=false),color=Color.White,fontSize=15.sp,fontWeight=FontWeight.Bold)
-    }
-}
-
 /** Seen-memory key for the My Games badge, per player. */
 internal fun myGamesBadgeKey(userId: String) = "my_games:$userId"
 
@@ -400,41 +392,31 @@ private fun LobbyMenuItem(icon: ImageVector, label: String, onClick: () -> Unit)
     DropdownMenuItem(text = { Text(label, fontSize = 16.sp) }, onClick = onClick, leadingIcon = { Icon(icon, null) })
 }
 
-/** Flat five-tab bar (Mağaza · Taht · Oyna · Arkadaşlar · Profil); Oyna is a green letter-tile. */
+/** Fixed order, labels and targets throughout the lobby. */
 @Composable
 internal fun LobbyBottomBar(selected: Int, badges: Map<Int, Int> = emptyMap(), onSelect: (Int) -> Unit) {
     val items = listOf(
-        Icons.Rounded.ShoppingCart to sh("Mağaza", "Store"),
-        Icons.Rounded.EmojiEvents to sh("Taht", "Throne"),
-        if(selected==2) Icons.Rounded.Shield to sh("Kulüp","Club") else Icons.Rounded.PlayArrow to sh("Oyna", "Play"),
-        Icons.Rounded.Groups to sh("Arkadaşlar", "Friends"),
+        Icons.Rounded.Home to sh("Ana sayfa", "Home"),
+        Icons.Rounded.GridView to sh("Oyunlar", "Games"),
+        Icons.Rounded.Flag to sh("Görevler", "Goals"),
+        Icons.Rounded.Shield to sh("Kulüp", "Club"),
         Icons.Rounded.Person to sh("Profil", "Profile"),
     )
-    Row(Modifier.fillMaxWidth().background(LobbyBrand.NavBar).navigationBarsPadding().height(64.dp),
+    Row(Modifier.fillMaxWidth().background(LobbyBrand.NavBar).navigationBarsPadding().heightIn(min=62.dp),
         verticalAlignment = Alignment.CenterVertically) {
         items.forEachIndexed { index, (icon, label) ->
-
-            val active = selected == index && selected != 2
-            Column(Modifier.weight(1f).fillMaxHeight().clickable(onClickLabel = label) { onSelect(index) },
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                // The badge sits outside the clipped icon plate, so it is never cut off.
+            val active = selected == index
+            Column(Modifier.weight(1f).selectable(active,role=androidx.compose.ui.semantics.Role.Tab){onSelect(index)}
+                .padding(vertical=5.dp),horizontalAlignment = Alignment.CenterHorizontally) {
                 Box {
-                    Box(Modifier.size(width = if (index == 2) 46.dp else 52.dp, height = if (index == 2) 36.dp else 30.dp)
-                        .clip(RoundedCornerShape(if (index == 2) 12.dp else 15.dp))
-                        .background(when {
-                            index == 2 && selected==2 -> LobbyBrand.Gold
-                            index == 2 -> LobbyBrand.Play
-                            active -> LobbyBrand.Gold.copy(alpha = .22f)
-                            else -> Color.Transparent
-                        }), contentAlignment = Alignment.Center) {
-                        Icon(icon, null, tint = if (index==2 && selected==2) Color(0xFF432604) else if (active && index != 2) LobbyBrand.Gold else Color.White,
-                            modifier = Modifier.size(if (index == 2) 30.dp else 26.dp))
+                    Box(Modifier.size(50.dp,30.dp).background(if(active) LobbyBrand.Gold.copy(alpha=.19f) else
+                        Color.Transparent,RoundedCornerShape(16.dp)),contentAlignment=Alignment.Center) {
+                        Icon(icon,null,tint=if(active)LobbyBrand.Gold else Color.White,modifier=Modifier.size(24.dp))
                     }
                     CornerNotificationBadge(badges[index] ?: 0, small = true)
                 }
-                Spacer(Modifier.height(2.dp))
-                Text(label, color = if (active) LobbyBrand.Gold else Color.White.copy(alpha = .85f), fontSize = 11.sp,
-                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                Text(label, color = if (active) LobbyBrand.Gold else Color.White, fontSize = 11.sp,lineHeight=15.sp,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,textAlign=TextAlign.Center)
             }
         }
     }
@@ -450,30 +432,6 @@ private fun lobbyLeagueName(value: String): String = when (value) {
     "ELMAS" -> sh("Elmas", "Diamond")
     "EFSANE" -> sh("Efsane", "Legend")
     else -> value
-}
-
-@Composable
-private fun BoxScope.LobbyOffers(active:Boolean, pro:()->Unit, mascots:()->Unit) {
-    val shell=RoundedCornerShape(20.dp)
-    Row(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal=10.dp),
-        horizontalArrangement=Arrangement.SpaceBetween, verticalAlignment=Alignment.CenterVertically) {
-        listOf(true,false).forEach { gold ->
-            val ink=if(gold) Color(0xFF442200) else Color.White
-            val colors=if(gold) listOf(Color(0xFFFFF3AB),Color(0xFFFFCD56),Color(0xFFE68A17))
-                else listOf(Color(0xFF9752EA),Color(0xFF532AAD),Color(0xFF29105F))
-            Column(Modifier.width(76.dp).clip(shell).background(androidx.compose.ui.graphics.Brush.verticalGradient(colors))
-                .border(1.5.dp,if(gold) Color(0xFFFFEBA2) else Color(0xFFE7C4FF),shell)
-                .clickable(role=androidx.compose.ui.semantics.Role.Button,onClick=if(gold) pro else mascots)
-                .padding(vertical=5.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                if(gold) Icon(if(active) Icons.Rounded.CheckCircle else Icons.Rounded.WorkspacePremium,null,
-                    Modifier.size(38.dp),tint=ink)
-                else WordSiegeMascot(moveId=null,lastMoveMine=false,pendingCells=emptyList(),playerTurn=false,
-                    modifier=Modifier.size(38.dp),skin=WordSiegeMascotSkin.ORB,onTap=mascots)
-                Text(if(gold) "PRO" else sh("Maskot al","Mascots"),color=ink,fontWeight=FontWeight.Black,
-                    fontSize=if(gold) 16.sp else 13.sp,lineHeight=18.sp,textAlign=TextAlign.Center)
-            }
-        }
-    }
 }
 
 internal data class HallScore(val name:String,val score:Long,val mine:Boolean=false)

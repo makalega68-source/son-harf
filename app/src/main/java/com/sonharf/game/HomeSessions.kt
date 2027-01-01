@@ -111,7 +111,7 @@ internal fun HomeSessions(backend: OnlineGameBackend, onOpen: (WordSiegeGameDto)
             horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             Icon(Icons.Rounded.SportsEsports,null,tint=LobbyPalette.Accent,modifier=Modifier.size(32.dp))
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                Text(sh("Oyunlarım","My games"),color=LobbyPalette.Ink,fontSize=18.sp,fontWeight=FontWeight.Bold)
+                Text(sh("Maçlarım","Matches"),color=LobbyPalette.Ink,fontSize=18.sp,fontWeight=FontWeight.Bold)
                 Text(when { !loaded -> sh("Oyunların yükleniyor…","Loading games…")
                     failed -> sh("Yenilemek için aç","Open to refresh")
                     matches.isEmpty() -> sh("Devam eden oyunun yok","No active games")

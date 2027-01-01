@@ -33,9 +33,9 @@ class KelimeKusatmasiMasterGddV3ContractTest {
         val firstRun = File("src/main/java/com/sonharf/game/IntroWelcome.kt").readText()
         val localization = File("src/main/java/com/sonharf/game/SonHarfUiState.kt").readText()
 
-        assertTrue(shell.contains("title = sh(\"KELİME KUŞATMASI\", \"WORD SIEGE\")"))
-        assertTrue(shell.contains("title = sh(\"SON HARF\", \"LAST LETTER\")"))
-        assertTrue(shell.contains("title = sh(\"KELİME ATÖLYESİ\", \"WORD WORKSHOP\")"))
+        assertTrue(shell.contains("PremiumDestination.GAMES -> GameLibrary("))
+        assertEquals(listOf("Word Siege","Last Letter","Word Workshop"),
+            listOf(PlayPath.SIEGE,PlayPath.LAST,PlayPath.ATELIER).map{it.en})
         assertTrue(firstRun.contains("\"tr\" to \"TÜRKÇE\""))
         assertTrue(firstRun.contains("selected == \"en\""))
         assertFalse(firstRun.contains("selected == \"es\""))
@@ -70,13 +70,12 @@ class KelimeKusatmasiMasterGddV3ContractTest {
     }
 
     @Test
-    fun clubSurfaceStaysAuthoredButNeverReachesUsers() {
+    fun clubIsReachableWithReportingAndBlocking() {
         val shell = File("src/main/java/com/sonharf/game/PremiumUnifiedProApp.kt").readText()
         val social = File("src/main/java/com/sonharf/game/data/CompetitionSocial.kt").readText()
 
-        // The Kulüp tab shows a coming-soon page; the old club hub never renders for users.
-        assertFalse(shell.contains("PremiumDestination.CLUB -> CompetitionHubScreen("))
-        // The Kulüp page is gone; its tab is Arkadaşlar now.
+        assertTrue(shell.contains("clubEntry = destination == PremiumDestination.CLUB"))
+        assertTrue(shell.contains("PremiumDestination.CLUB, PremiumDestination.PROFILE,"))
         assertFalse(shell.contains("ClubComingSoonScreen"))
         assertTrue(shell.contains("destination = PremiumDestination.HOME"))
 
@@ -86,15 +85,15 @@ class KelimeKusatmasiMasterGddV3ContractTest {
     }
 
     @Test
-    fun gameExitReturnsHomeAndPracticeMoveStatusKeepsFixedHeight() {
+    fun gameExitReturnsToOriginAndPracticeMoveStatusKeepsFixedHeight() {
         val shell = File("src/main/java/com/sonharf/game/PremiumUnifiedProApp.kt").readText()
         val practice = File("src/main/java/com/sonharf/game/WordSiegePracticeScreen.kt").readText()
 
-        // A game returns to where it was opened from: My Games when started there, otherwise Home.
+        // The library, matches, goals and events are preserved across a game.
         assertTrue(shell.contains("var gameReturn by remember { mutableStateOf(PremiumDestination.HOME) }"))
-        assertTrue(shell.contains("gameReturn = if (destination == PremiumDestination.MY_GAMES) PremiumDestination.MY_GAMES else PremiumDestination.HOME"))
+        assertTrue(shell.contains("PremiumDestination.MY_GAMES, PremiumDestination.GAMES, PremiumDestination.PROGRESS,"))
         assertTrue(shell.contains("fun leaveGame(target: PremiumDestination = gameReturn)"))
-        assertTrue(shell.contains("PremiumDestination.LAST_LETTER, PremiumDestination.SIEGE, PremiumDestination.WORD_WORKSHOP ->"))
+        assertTrue(shell.contains("PremiumDestination.LAST_LETTER, PremiumDestination.SIEGE, PremiumDestination.WORD_WORKSHOP,"))
         assertTrue(shell.contains("gameReturn\n            }"))
         assertTrue(practice.contains("Modifier.fillMaxWidth().height(16.dp)"))
         assertTrue(practice.contains("readyFeedback.message"))

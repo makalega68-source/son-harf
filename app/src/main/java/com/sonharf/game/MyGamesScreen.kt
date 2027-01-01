@@ -92,7 +92,7 @@ internal fun MyGamesScreen(backend: OnlineGameBackend, onOpen: (String, String) 
     val matches=matchListRows(games,rooms,me)
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.padding(horizontal=16.dp,vertical=10.dp)) {
-            MainScreenHeader(sh("Oyunlarım","My games"), "",onBack=onBack, actionIcon=Icons.Rounded.Refresh,
+            MainScreenHeader(sh("Maçlarım","Matches"), "",onBack=onBack, actionIcon=Icons.Rounded.Refresh,
                 actionDescription=sh("Yenile","Refresh"),onAction={retry++})
         }
         LobbyTabs(listOf(sh("Aktif","Active"),sh("Biten","Finished"),sh("Davet","Invites")),tab,{tab=it},Modifier.padding(horizontal=16.dp))

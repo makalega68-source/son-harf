@@ -45,16 +45,15 @@ class KelimeKusatmasiPrimaryProductContractTest {
         assertTrue(home.contains("ThroneBackend.week().rows"))
         assertTrue(home.contains("GameWeeklyPodium(players)"))
         assertTrue(File("src/main/java/com/sonharf/game/ThroneExperience.kt").readText().contains("sh(\"Kelime Atölyesi\",\"Word Workshop\")"))
-        // Lobby with a five-tab bar: Mağaza · Taht · Oyna · Arkadaşlar · Profil.
+        // Stable tabs and home shortcuts.
         assertFalse(shell.contains("PremiumBottomBar("))
-        assertTrue(shell.contains("if (tab >= 0) LobbyBottomBar(selected = tab"))
+        assertTrue(shell.contains("LobbyBottomBar(selected = tab"))
         assertTrue(shell.contains("PremiumDestination.HOME -> HomeLobbyScreen("))
         assertTrue(shell.contains("onNewGame = { openGame(PremiumDestination.SIEGE, siegeLanguage) },"))
         assertTrue(home.contains("ratingLeagueProgress(it.rating)"))
-        assertTrue(shell.contains("title = sh(\"KELİME KUŞATMASI\", \"WORD SIEGE\")"))
-        assertTrue(shell.contains("title = sh(\"SON HARF\", \"LAST LETTER\")"))
-        assertTrue(shell.contains("title = sh(\"KELİME ATÖLYESİ\", \"WORD WORKSHOP\")"))
-
+        assertTrue(shell.contains("PremiumDestination.GAMES -> GameLibrary("))
+        assertTrue(shell.contains("onChoose=::openPath"))
+        assertTrue(shell.contains("onThrone = { destination = PremiumDestination.COMPETE }"))
         assertTrue(shell.contains("PremiumDestination.HOME"))
         assertTrue(shell.contains("PremiumDestination.GAMES"))
         assertTrue(shell.contains("PremiumDestination.COMPETE"))
@@ -64,21 +63,18 @@ class KelimeKusatmasiPrimaryProductContractTest {
         assertFalse(shell.contains("PremiumDestination.COMPETITION"))
         assertTrue(shell.contains("PremiumDestination.SHOP -> EconomyShopScreen"))
 
-        val topLevel = shell.substringAfter("val topLevel =").substringBefore("val scheme =")
-        assertTrue(topLevel.contains("PremiumDestination.HOME"))
-        assertFalse("Club is retired and must not appear in the top-level bar", topLevel.contains("PremiumDestination.CLUB"))
-        assertTrue(topLevel.contains("PremiumDestination.MY_GAMES"))
-        assertTrue(topLevel.contains("PremiumDestination.SHOP"))
-        assertTrue(topLevel.contains("PremiumDestination.PROFILE"))
-        assertFalse(topLevel.contains("PremiumDestination.GAMES"))
-        assertTrue(topLevel.contains("PremiumDestination.EVENTS"))
-        assertFalse("Club never surfaces", shell.contains("sh(\"KULÜP\", \"CLUB\")"))
+        val tabs=shell.substringAfter("val lobbyTabs = listOf(").substringBefore(")")
+        assertEquals(listOf("HOME","GAMES","PROGRESS","CLUB","PROFILE"),
+            Regex("PremiumDestination[.]([A-Z_]+)").findAll(tabs).map{it.groupValues[1]}.toList())
+        val topLevel=shell.substringAfter("val topLevel =").substringBefore("val scheme =")
+        listOf("destination in lobbyTabs","PremiumDestination.EVENTS","PremiumDestination.MY_GAMES",
+            "PremiumDestination.SHOP").forEach {assertTrue(it, topLevel.contains(it))}
         val lobby = File("src/main/java/com/sonharf/game/HomeLobby.kt").readText()
-        listOf("sh(\"Yeni Oyun\", \"New Game\")", "sh(\"Oyunlarım\", \"My Games\")", "R.drawable.kelime_tahti_brand_logo",
-            "sh(\"Mağaza\", \"Store\")", "sh(\"Taht\", \"Throne\")", "sh(\"Oyna\", \"Play\")", "sh(\"Arkadaşlar\", \"Friends\")",
-            "sh(\"Profil\", \"Profile\")", "if (GameAvailability.wordWorkshop) rememberWorkshopStatus()", "enabled = GameAvailability.wordWorkshop)", "sh(\"Son Harf\", \"Last Letter\")").forEach { assertTrue(it, lobby.contains(it)) }
-        // Game lists live in Oyunlarım, not on the lobby.
-        assertFalse(lobby.contains("SIRA SENDE"))
+        listOf("Maçlarım", "R.drawable.kelime_tahti_brand_logo", "Mağaza","Taht", "Arkadaşlar",
+            "Profil","if (GameAvailability.wordWorkshop) rememberWorkshopStatus()", "PlayPath.ATELIER.available",
+            "PlayHero(queue,onLastLetter", "GoalStrip(mission,goalPath", "Tüm oyunlar").forEach { assertTrue(it,lobby.contains(it)) }
+        assertFalse(lobby.contains("if(selected==2)"))
+        assertTrue(File("src/main/java/com/sonharf/game/LobbyPlay.kt").readText().contains("SIRA SENDE"))
         assertFalse(shell.contains("PremiumDestination.TASKS"))
     }
 

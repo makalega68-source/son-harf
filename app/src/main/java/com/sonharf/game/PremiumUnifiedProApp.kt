@@ -33,7 +33,7 @@ import kotlinx.coroutines.delay
 
 private enum class PremiumDestination {
     HOME, CLUB, CLUB_TABLE, WEEKLY, PROGRESS, MY_GAMES, GAMES, COMPETE, PROFILE, COLLECTION,
-    LAST_LETTER, SIEGE, WORD_WORKSHOP, CIRCUIT,
+    LAST_LETTER, SIEGE, WORD_WORKSHOP, CIRCUIT, HUNT, CHAIN, PUZZLE,
     ACTIVITY, EVENTS, RIVALS, SOCIAL, SETTINGS, ACCOUNT, PROFILE_DETAILS, SHOP, PRO, PRIVATE_ROOM, MASCOT_CHAT
 }
 
@@ -44,6 +44,26 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
     var arenaInvitation by rememberSaveable { mutableStateOf("") }
 
     var gameReturn by remember { mutableStateOf(PremiumDestination.HOME) }
+    var selectedCircuit by remember { mutableStateOf("clubs") }
+    var puzzleEvent by remember { mutableStateOf(DailyWordEvent.MISSING) }
+    var guideTab by remember { mutableIntStateOf(0) }
+    var guideReturn by remember { mutableStateOf(PremiumDestination.HOME) }
+    var secondaryReturn by remember { mutableStateOf(PremiumDestination.HOME) }
+    var gamesFilter by rememberSaveable { mutableStateOf(PlayFilter.ALL) }
+    var gamesQuery by rememberSaveable { mutableStateOf("") }
+    val libraryList=androidx.compose.foundation.lazy.rememberLazyListState()
+    val inGame = destination in setOf(PremiumDestination.LAST_LETTER, PremiumDestination.SIEGE,
+        PremiumDestination.WORD_WORKSHOP, PremiumDestination.CIRCUIT, PremiumDestination.HUNT,
+        PremiumDestination.CHAIN, PremiumDestination.PUZZLE)
+    fun openGuide(tab:Int=0) {
+        guideTab=tab
+        guideReturn=if(tab==1) PremiumDestination.GAMES else PremiumDestination.HOME
+        destination=PremiumDestination.PROGRESS
+    }
+    fun secondary(target:PremiumDestination) {
+        secondaryReturn=destination
+        destination=target
+    }
     var gamesTab by remember { mutableIntStateOf(0) }
     var shopInitialTab by rememberSaveable { mutableIntStateOf(0) }
     var proReturn by remember { mutableStateOf(PremiumDestination.PROFILE) }
@@ -89,7 +109,11 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
             unavailableGame = closedTitle
             return
         }
-        gameReturn = if (destination == PremiumDestination.MY_GAMES) PremiumDestination.MY_GAMES else PremiumDestination.HOME
+        gameReturn = when(destination) {
+            PremiumDestination.MY_GAMES, PremiumDestination.GAMES, PremiumDestination.PROGRESS,
+            PremiumDestination.EVENTS -> destination
+            else -> PremiumDestination.HOME
+        }
         gameLaunchRevision++
         startQuickDuel = quickDuel
         if (uiLanguageBeforeGame == null) uiLanguageBeforeGame = SonHarfUiState.language
@@ -103,6 +127,26 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
         destination = target
     }
 
+    fun openPath(path:PlayPath) {
+        if(!path.available) { unavailableGame=path.title; return }
+        when(path) {
+            PlayPath.LAST -> openGame(PremiumDestination.LAST_LETTER,lastLetterLanguage)
+            PlayPath.SIEGE -> openGame(PremiumDestination.SIEGE,siegeLanguage)
+            PlayPath.ATELIER -> openGame(PremiumDestination.WORD_WORKSHOP,workshopLanguage)
+            PlayPath.HUNT -> openGame(PremiumDestination.HUNT,defaultGameLanguage)
+            PlayPath.CHAIN -> openGame(PremiumDestination.CHAIN,defaultGameLanguage)
+            PlayPath.MISSING, PlayPath.MIX, PlayPath.MEMORY -> {
+                puzzleEvent=requireNotNull(path.daily)
+                openGame(PremiumDestination.PUZZLE,defaultGameLanguage)
+            }
+            PlayPath.FIELD -> Unit // Each field card starts its own native Activity via rememberFieldStart.
+            PlayPath.WAR,PlayPath.MIND,PlayPath.CASTLES,PlayPath.SUDDEN,PlayPath.SERIES -> {
+                selectedCircuit=requireNotNull(path.circuit)
+                openGame(PremiumDestination.CIRCUIT,defaultGameLanguage)
+            }
+        }
+    }
+
     fun openPlayerTarget(kind: String, id: String?) {
         scope.launch {
             try {
@@ -114,8 +158,7 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                     }
                     "arena" -> {
                         arenaInvitation = requireNotNull(id)
-                        if (destination !in setOf(PremiumDestination.LAST_LETTER, PremiumDestination.SIEGE, PremiumDestination.WORD_WORKSHOP))
-                            destination = PremiumDestination.CIRCUIT
+                        if (!inGame) openPath(PlayPath.WAR)
                         else android.widget.Toast.makeText(shellContext, sh("Davetin Taht Arenası’nda bekliyor","Your invitation is waiting in Throne Arena"), android.widget.Toast.LENGTH_SHORT).show()
                     }
                     "social" -> destination = PremiumDestination.SOCIAL
@@ -141,8 +184,15 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                 }
             } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
             catch (_: Exception) {
-                android.widget.Toast.makeText(shellContext, sh("Bağlantı açılamadı. Aktivite ekranından tekrar dene.", "Could not open. Try again from Activity."), android.widget.Toast.LENGTH_LONG).show()
-                destination = PremiumDestination.ACTIVITY
+                val match=kind in setOf("siege","series","son_harf")
+                val error=if(match) sh("Maç açılamadı. Maçlarım’dan tekrar dene.","Try opening it again from Matches.")
+                    else sh("Bağlantı açılamadı. Lütfen tekrar dene.","Could not open. Please retry.")
+                android.widget.Toast.makeText(shellContext,error,android.widget.Toast.LENGTH_LONG).show()
+                if(match && !inGame && destination!=PremiumDestination.MY_GAMES) {
+                    gamesTab=0
+                    secondaryReturn=PremiumDestination.HOME
+                    destination=PremiumDestination.MY_GAMES
+                }
             }
         }
     }
@@ -186,7 +236,11 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
             PremiumDestination.RIVALS -> PremiumDestination.PROFILE
             PremiumDestination.SOCIAL, PremiumDestination.SHOP -> PremiumDestination.HOME
             PremiumDestination.ACCOUNT -> PremiumDestination.SETTINGS
-            PremiumDestination.LAST_LETTER, PremiumDestination.SIEGE, PremiumDestination.WORD_WORKSHOP -> {
+            PremiumDestination.PROGRESS -> guideReturn
+            PremiumDestination.MY_GAMES, PremiumDestination.EVENTS -> secondaryReturn
+            PremiumDestination.LAST_LETTER, PremiumDestination.SIEGE, PremiumDestination.WORD_WORKSHOP,
+            PremiumDestination.CIRCUIT, PremiumDestination.HUNT, PremiumDestination.CHAIN, PremiumDestination.PUZZLE -> {
+                if(destination==PremiumDestination.CIRCUIT) arenaInvitation=""
                 uiLanguageBeforeGame?.let { SonHarfUiState.language = it }
                 uiLanguageBeforeGame = null
                 gameReturn
@@ -195,14 +249,12 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
         }
     }
 
-    // Lobby home with a five-tab bar; other pages open from the lobby and
-    // the back button always returns there. topLevel only decides where invitation toasts show.
     val lobbyTabs = listOf(
-        PremiumDestination.SHOP, PremiumDestination.COMPETE, PremiumDestination.HOME,
-        PremiumDestination.SOCIAL, PremiumDestination.PROFILE,
+        PremiumDestination.HOME, PremiumDestination.GAMES, PremiumDestination.PROGRESS,
+        PremiumDestination.CLUB, PremiumDestination.PROFILE,
     )
-    val topLevel = destination in setOf(
-        PremiumDestination.HOME, PremiumDestination.MY_GAMES, PremiumDestination.EVENTS,
+    val topLevel = destination in lobbyTabs || destination in setOf(
+        PremiumDestination.MY_GAMES, PremiumDestination.EVENTS,
         PremiumDestination.SHOP, PremiumDestination.PROFILE, PremiumDestination.SOCIAL, PremiumDestination.RIVALS,
     )
     var incomingSocialCount by remember { mutableIntStateOf(0) }
@@ -248,7 +300,6 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
         )
     }
 
-    val inGame = destination in setOf(PremiumDestination.LAST_LETTER, PremiumDestination.SIEGE, PremiumDestination.WORD_WORKSHOP, PremiumDestination.CIRCUIT)
     GameFrameProfile(destination.name, inGame && foregroundSession)
     val pageScheme = if (inGame) scheme else scheme.copy(
         primary = LobbyPalette.Accent, onPrimary = if (SonHarfTheme.IsDark) Color(0xFF193523) else Color.White,
@@ -281,20 +332,14 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                     }
                 }
             },
-            // Home opens clubs in the central slot. Other tabs use it to return to play.
-            // (Mağaza · Taht · Oyna · Arkadaşlar · Profil) on the main pages.
             bottomBar = {
-                val tab = if (destination in setOf(PremiumDestination.CLUB,PremiumDestination.CLUB_TABLE,PremiumDestination.WEEKLY)) 1 else lobbyTabs.indexOf(destination)
-                if (!inGame) Column {
-
-                    // The Arkadaşlar tab carries the count of new friend requests and invitations.
-                    if (tab >= 0) LobbyBottomBar(selected = tab, badges = mapOf(3 to incomingSocialCount)) { index ->
-                        if (index == 2 && destination == PremiumDestination.HOME) {
-                            destination = PremiumDestination.CLUB
-                            return@LobbyBottomBar
+                val tab = if(destination==PremiumDestination.CLUB_TABLE) 3 else lobbyTabs.indexOf(destination)
+                if (!inGame) {
+                    if (tab>=0 || topLevel || destination in setOf(PremiumDestination.COMPETE,PremiumDestination.WEEKLY)) {
+                        LobbyBottomBar(selected = tab, badges = mapOf(0 to incomingSocialCount)) { index ->
+                            if(index==2) openGuide()
+                            else destination = lobbyTabs[index]
                         }
-                        if (index == 0) shopInitialTab = 0
-                        destination = lobbyTabs[index]
                     } else Spacer(Modifier.navigationBarsPadding())
                 }
             },
@@ -316,13 +361,18 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                         onPro = { proReturn = PremiumDestination.HOME; destination = PremiumDestination.PRO },
                         onSettings = { settingsReturn = PremiumDestination.HOME; destination = PremiumDestination.SETTINGS },
                         onNewGame = { openGame(PremiumDestination.SIEGE, siegeLanguage) },
-                        onMyGames = { gamesTab = 0; destination = PremiumDestination.MY_GAMES },
+                        onMyGames = { gamesTab = 0; secondary(PremiumDestination.MY_GAMES) },
                         onFriends = { destination = PremiumDestination.SOCIAL },
-                        onEvents = { destination = PremiumDestination.EVENTS },
+                        onEvents = { secondary(PremiumDestination.EVENTS) },
                         onWorkshop = { openGame(PremiumDestination.WORD_WORKSHOP, workshopLanguage) },
                         onLastLetter = { openGame(PremiumDestination.LAST_LETTER, lastLetterLanguage) },
-                        onProgress = { destination = PremiumDestination.PROGRESS },
-                        onArena = { destination = PremiumDestination.CIRCUIT },
+                        onProgress = { openGuide() },
+                        onGames = { destination=PremiumDestination.GAMES },
+                        onChoose = ::openPath, onResume = { openPlayerTarget(it.kind,it.id) },
+                        onInvites = { gamesTab=2; secondary(PremiumDestination.MY_GAMES) },
+                        onThrone = { destination = PremiumDestination.COMPETE },
+                        onStore = { shopInitialTab=0; destination=PremiumDestination.SHOP },
+                        socialBadge = incomingSocialCount,
                         onClubs = { destination = PremiumDestination.CLUB },
                         onMascots = { shopInitialTab = 4; destination = PremiumDestination.SHOP },
                         onClubTable = { destination = PremiumDestination.CLUB_TABLE },
@@ -335,18 +385,14 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                             siegeLanguage = it; lastLetterLanguage = it; workshopLanguage = it
                         },
                     )
-                    PremiumDestination.MY_GAMES -> MyGamesScreen(backend, onOpen = { kind, id -> openPlayerTarget(kind, id) }, initialTab = gamesTab, onBack = { destination = PremiumDestination.HOME })
-                    PremiumDestination.GAMES -> PremiumGameCenter(
-                        siegeLanguage = siegeLanguage,
-                        lastLetterLanguage = lastLetterLanguage,
-                        workshopLanguage = workshopLanguage,
-                        onSiegeLanguage = { siegeLanguage = it },
-                        onLastLetterLanguage = { lastLetterLanguage = it },
-                        onWorkshopLanguage = { workshopLanguage = it },
-                        onSiege = { openGame(PremiumDestination.SIEGE, siegeLanguage) },
-                        onLastLetter = { openGame(PremiumDestination.LAST_LETTER, lastLetterLanguage) },
-                        onWorkshop = { openGame(PremiumDestination.WORD_WORKSHOP, workshopLanguage) },
-                    )
+                    PremiumDestination.MY_GAMES -> MyGamesScreen(backend, onOpen = { kind, id -> openPlayerTarget(kind, id) }, initialTab = gamesTab, onBack = { destination = secondaryReturn })
+                    PremiumDestination.GAMES -> GameLibrary(gamesFilter,gamesQuery,libraryList,
+                        setFilter={ gamesFilter=it; scope.launch { libraryList.scrollToItem(0) } },
+                        setQuery={ gamesQuery=it; scope.launch { libraryList.scrollToItem(0) } },
+                        onChoose=::openPath,
+                        onMatches={ gamesTab=0; secondary(PremiumDestination.MY_GAMES) },
+                        onEvents={ secondary(PremiumDestination.EVENTS) },onTraining={openGuide(1)},
+                        onClubs={destination=PremiumDestination.CLUB},onBack={destination=PremiumDestination.HOME})
                     PremiumDestination.COMPETE, PremiumDestination.CLUB, PremiumDestination.CLUB_TABLE, PremiumDestination.WEEKLY ->
                         CompetitionHubScreen(
                             clubEntry = destination == PremiumDestination.CLUB || destination == PremiumDestination.CLUB_TABLE,
@@ -355,11 +401,19 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                             onBack = { destination = PremiumDestination.HOME },
                         )
                     PremiumDestination.PROGRESS -> PlayerJourney(backend,
-                        onBack = { destination = PremiumDestination.HOME },
-                        onPlay = { openGame(PremiumDestination.LAST_LETTER,lastLetterLanguage) },
-                        onEvents = { destination = PremiumDestination.EVENTS },
-                        onArena = { destination = PremiumDestination.CIRCUIT })
-                    PremiumDestination.CIRCUIT -> CompetitionCircuitScreen(initialCode = arenaInvitation, onBack = { arenaInvitation = ""; destination = PremiumDestination.HOME })
+                        onBack = { destination=guideReturn },tab=guideTab,selectTab={guideTab=it},
+                        onPlay = { openPath(PlayPath.LAST) },onChoose=::openPath,
+                        onGames={destination=PremiumDestination.GAMES},
+                        onEvents = { secondary(PremiumDestination.EVENTS) })
+                    PremiumDestination.CIRCUIT -> CompetitionCircuitScreen(initialMode=selectedCircuit,
+                        initialCode=arenaInvitation,onBack={arenaInvitation=""; leaveGame()})
+                    PremiumDestination.HUNT -> Box(Modifier.fillMaxSize().systemBarsPadding()) {
+                        DailyCipherScreen { leaveGame() }
+                    }
+                    PremiumDestination.CHAIN -> DailyLastLetterScreen(SonHarfUiState.language) { leaveGame() }
+                    PremiumDestination.PUZZLE -> Box(Modifier.fillMaxSize().systemBarsPadding()) {
+                        DailyWordEventScreen(puzzleEvent,backend.currentUserId()?:"guest") { leaveGame() }
+                    }
                     PremiumDestination.PROFILE -> MainPlayerProfileScreen(
                         backend,
                         { destination = PremiumDestination.PROFILE_DETAILS },
@@ -408,7 +462,7 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                             openGame(PremiumDestination.SIEGE, game.language)
                         })
                     PremiumDestination.EVENTS -> EventsCalendarScreen(
-                        onBack = { destination = PremiumDestination.HOME },
+                        onBack = { destination = secondaryReturn },
                         onAtelier = { openGame(PremiumDestination.WORD_WORKSHOP, workshopLanguage) },
                         onThrone = { destination = PremiumDestination.COMPETE })
                     PremiumDestination.SOCIAL, PremiumDestination.RIVALS -> MainSocialScreen(
@@ -468,183 +522,5 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun PremiumGameCenter(
-    siegeLanguage: String,
-    lastLetterLanguage: String,
-    workshopLanguage: String,
-    onSiegeLanguage: (String) -> Unit,
-    onLastLetterLanguage: (String) -> Unit,
-    onWorkshopLanguage: (String) -> Unit,
-    onSiege: () -> Unit,
-    onLastLetter: () -> Unit,
-    onWorkshop: () -> Unit,
-) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    sh("OYUN MODLARI", "GAME MODES"),
-                    color = SonHarfTheme.TextPrimary,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Black,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-                Text(
-                    sh(
-                        "Modunu seç, dilini ayarla ve doğrudan arenaya gir.",
-                        "Pick a mode, set your language, and enter the arena.",
-                    ),
-                    color = SonHarfTheme.TextSecondary,
-                    fontSize = 12.sp,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-        }
-        item {
-            PremiumGameCard(
-                icon = Icons.Rounded.Bolt,
-                title = sh("SON HARF", "LAST LETTER"),
-                artRes = R.drawable.son_harf_game_icon,
-                subtitle = sh("Ana oyun • hızlı kelime düellosu", "Main game • fast word duel"),
-                language = lastLetterLanguage,
-                onLanguageChange = onLastLetterLanguage,
-                primary = true,
-                onClick = onLastLetter,
-            )
-        }
-        item {
-            PremiumGameCard(
-                icon = Icons.Rounded.GridView,
-                title = sh("KELİME KUŞATMASI", "WORD SIEGE"),
-                artRes = R.drawable.kelime_tahti_game_icon,
-                subtitle = sh("Taktik alan savaşı", "Tactical territory battle"),
-                language = siegeLanguage,
-                onLanguageChange = onSiegeLanguage,
-                available = GameAvailability.wordSiege,
-                onClick = onSiege,
-            )
-        }
-        if (GameAvailability.wordSiege) item(key = "meydan") { MeydanCard() }
-        item {
-            PremiumGameCard(
-                icon = Icons.Rounded.Route,
-                title = sh("KELİME ATÖLYESİ", "WORD WORKSHOP"),
-                artRes = R.drawable.kelime_atolyesi_game_icon,
-                subtitle = sh("7 harf, 3 görev, 60 saniye", "7 letters, 3 tasks, 60 seconds"),
-                language = workshopLanguage,
-                onLanguageChange = onWorkshopLanguage,
-                available = GameAvailability.wordWorkshop,
-                onClick = onWorkshop,
-            )
-        }
-    }
-}
-
-@Composable
-private fun PremiumGameCard(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    title: String,
-    subtitle: String,
-    language: String,
-    artRes: Int? = null,
-    onLanguageChange: (String) -> Unit,
-    primary: Boolean = false,
-    available: Boolean = true,
-    onClick: () -> Unit,
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = if (primary) SonHarfTheme.Primary.copy(alpha = .12f) else SonHarfTheme.Surface.copy(alpha = .98f),
-        border = BorderStroke(1.dp, if (primary) SonHarfTheme.Primary.copy(alpha = .34f) else SonHarfTheme.Border),
-        shadowElevation = if (primary) 5.dp else 1.dp,
-    ) {
-        Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
-            if (primary) {
-                Surface(
-                    shape = RoundedCornerShape(99.dp),
-                    color = SonHarfTheme.PremiumGold.copy(alpha = .16f),
-                ) {
-                    Text(
-                        sh("ANA ARENA", "MAIN ARENA"),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        color = SonHarfTheme.TextPrimary,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Black,
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (artRes != null) HfGameArt(artRes, 58.dp, 58.dp) else HfGameIconSlot(50.dp)
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(title, color = SonHarfTheme.TextPrimary, fontWeight = FontWeight.Black, fontSize = 14.sp)
-                    Spacer(Modifier.height(4.dp))
-                    Text(subtitle, color = SonHarfTheme.TextSecondary, fontSize = 10.sp)
-                }
-            }
-            Spacer(Modifier.height(13.dp))
-            if (available) Row(verticalAlignment = Alignment.CenterVertically) {
-                PremiumLanguageChoice(
-                    language = language,
-                    onLanguageChange = onLanguageChange,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(12.dp))
-                Button(
-                    onClick = onClick,
-                    shape = RoundedCornerShape(14.dp),
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (primary) SonHarfTheme.Primary else SonHarfTheme.Forest,
-                        contentColor = SonHarfTheme.OnPrimary,
-                    ),
-                ) {
-                    Text(sh("ARENA'YA GİR", "ENTER"), fontWeight = FontWeight.Black, fontSize = 10.sp)
-                }
-            } else {
-                Text(sh("YAKINDA", "COMING SOON"), color = SonHarfTheme.PremiumGold,
-                    fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            }
-        }
-    }
-}
-
-@Composable
-private fun PremiumLanguageChoice(
-    language: String,
-    onLanguageChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(
-            selected = language == "tr",
-            onClick = { onLanguageChange("tr") },
-            label = { Text("TR", fontWeight = FontWeight.Bold, fontSize = 10.sp) },
-            leadingIcon = if (language == "tr") {
-                { Icon(Icons.Rounded.Check, null, Modifier.size(15.dp)) }
-            } else null,
-        )
-        FilterChip(
-            selected = language == "en",
-            onClick = { onLanguageChange("en") },
-            label = { Text("EN", fontWeight = FontWeight.Bold, fontSize = 10.sp) },
-            leadingIcon = if (language == "en") {
-                { Icon(Icons.Rounded.Check, null, Modifier.size(15.dp)) }
-            } else null,
-        )
     }
 }

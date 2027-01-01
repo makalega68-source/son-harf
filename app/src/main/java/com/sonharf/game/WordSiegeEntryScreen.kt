@@ -209,12 +209,12 @@ internal fun WordSiegeEntryScreen(
 
             item(key = "castle") {
                 RealmBanner(true, sh("Kelime Kuşatması", "Word Siege"),
-                    sh("Kelimeni kur, komşu taşları ele geçir.", "Build words and capture nearby tiles."))
+                    sh("Tahtaya kelime yerleştir, komşu taşları al. Hamle süreni seç.", "Place words to take nearby tiles. Choose a turn length."))
             }
             if (starting) item { androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth()) }
             launchError?.let { item { Text(it, color = SonHarfTheme.Error) } }
 
-            item(key = "meydan") { MeydanCard(enabled = !starting) }
+
             item(key = "classic_modes") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SiegeModeCard(

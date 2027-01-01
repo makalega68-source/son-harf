@@ -6,9 +6,8 @@ class ThroneIntegrationTest {
  private fun source(n:String)=File("src/main/java/com/sonharf/game/$n").readText()
  @Test fun liveShellRoutesTheThroneAndCountdown(){
   val shell=source("PremiumUnifiedProApp.kt")
-  // Taht is a tab of the lobby's bottom bar.
-  assertTrue(source("HomeLobby.kt").contains("Icons.Rounded.EmojiEvents to sh(\"Taht\", \"Throne\")"))
-  assertTrue(shell.contains("PremiumDestination.SHOP, PremiumDestination.COMPETE, PremiumDestination.HOME,"))
+  assertTrue(source("HomeLobby.kt").contains("HomeLink(Icons.Rounded.EmojiEvents,sh(\"Taht\",\"Throne\"),action=onThrone)"))
+  assertTrue(shell.contains("PremiumDestination.HOME, PremiumDestination.GAMES, PremiumDestination.PROGRESS,"))
   assertTrue(shell.contains("onThrone = { destination = PremiumDestination.COMPETE }"))
   assertTrue(source("CompetitionHubScreen.kt").contains("ThroneScreen(onBack = onBack"))
   val home=source("PremiumHomeV3.kt")

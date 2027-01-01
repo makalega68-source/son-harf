@@ -65,30 +65,30 @@ internal fun nextJourneyMission(all: List<UnifiedMissionDto>) =
 }
 
 @Composable internal fun PlayerJourney(backend: OnlineGameBackend, onBack: () -> Unit, onPlay: () -> Unit,
-    onEvents: () -> Unit, onArena: () -> Unit) {
-    var tab by remember { mutableIntStateOf(0) }
-    BackHandler { if (tab != 0) tab = 0 else onBack() }
+    onEvents: () -> Unit, onChoose:(PlayPath)->Unit, onGames:()->Unit,
+    tab:Int, selectTab:(Int)->Unit) {
+    BackHandler(onBack=onBack)
     Column(Modifier.fillMaxSize().background(if (tab == 0) LobbyPalette.Paper else CircuitInk)) {
         Row(Modifier.fillMaxWidth().background(CircuitBackground).horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),
             horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
             TextButton(onClick=onBack) { Text(sh("Geri","Back"),color=CircuitText) }
             listOf(sh("Görevler","Goals"),sh("Hızlı eğitim","Training"),sh("Sezon","Season")).forEachIndexed { index, label ->
-                TextButton(onClick={tab=index},contentPadding=PaddingValues(5.dp)) {
+                TextButton(onClick={selectTab(index)},contentPadding=PaddingValues(5.dp)) {
                     Text(label,color=if(tab==index) CircuitHeading else CircuitPlayer,fontWeight=FontWeight.Bold)
                 }
             }
         }
         Box(Modifier.fillMaxWidth().weight(1f)) {
             when(tab) {
-                0 -> MainRetentionScreen(backend,onBack,onPlay,onEvents)
-                1 -> QuickTraining(onArena)
+                0 -> MainRetentionScreen(backend,onBack,onPlay,onEvents,onChoose,onGames,embedded=true)
+                1 -> QuickTraining { onChoose(PlayPath.LAST) }
                 else -> MetaProgressV2Screen()
             }
         }
     }
 }
 
-@Composable internal fun QuickTraining(onArena: () -> Unit) {
+@Composable internal fun QuickTraining(onPlay: () -> Unit) {
     val en = SonHarfUiState.isEnglish
     var step by remember(en) { mutableIntStateOf(0) }
     var word by remember(en) { mutableStateOf("") }
@@ -109,19 +109,19 @@ internal fun nextJourneyMission(all: List<UnifiedMissionDto>) =
             }
             1 -> {
                 Text(sh("ATÖLYE   ·   ELMA","WORKSHOP   ·   TEAM"),color=CircuitText,fontWeight=FontWeight.Bold,fontSize=22.sp)
-                Text(sh("Alttaki taşlarla ELMA yaz ve gönder. Ortak kelime sıfır, sadece sende varsa 40 puan.",
-                    "Build TEAM and send it. Shared words score zero. If only you found it, score 40."),color=CircuitPlayer)
+                Text(sh("Taşlara sırayla dokunarak ELMA yaz. Ardından KELİMEYİ BAS’a dokun.",
+                    "Tap the tiles to spell TEAM. Then tap PRINT WORD."),color=CircuitPlayer)
                 WorkshopLetterComposer(if(en) "maetird" else "alemktr",word,if(en)"en" else "tr",true,
                     onWord={word=it;retry=false},onSubmit={
                         retry=word!=sh("ELMA","TEAM")
                         if(!retry){ step=2; SonHarfSoundFx.streak() }
-                    })
+                    },press=PressReceipt(),practice=true)
             }
             else -> {
                 Text(sh("Hazırsın!","You’re ready!"),color=CircuitHeading,fontWeight=FontWeight.Black,fontSize=28.sp)
-                Text(sh("Taht Savaşı’nda aynı rakibe karşı iki oyun kazan. İlk durak Son Harf.",
-                    "Win two games against the same rival in Throne War. Start with Last Letter."),color=CircuitText)
-                Button(onClick=onArena,modifier=Modifier.fillMaxWidth()) { Text(sh("Taht Arenası’na git","Open Throne Arena")) }
+                Text(sh("İki denemeyi de tamamladın. Şimdi Son Harf’te bir rakiple oyna.",
+                    "You finished both exercises. Play Last Letter against an opponent."),color=CircuitText)
+                Button(onClick=onPlay,modifier=Modifier.fillMaxWidth()) { Text(sh("Son Harf oyna","Play Last Letter")) }
                 TextButton(onClick={step=0;word=""}) { Text(sh("Yeniden dene","Try again"),color=CircuitPlayer) }
             }
         }

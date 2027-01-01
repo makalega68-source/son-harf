@@ -115,6 +115,18 @@ internal fun AtelierLobby(
     leaderboard: @Composable () -> Unit = {},
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val mins=seconds/60
+        var confirmDaily by androidx.compose.runtime.remember(seconds){androidx.compose.runtime.mutableStateOf(false)}
+        notice?.let { Text(it,color=LobbyPalette.Ink,fontSize=14.sp,fontWeight=FontWeight.Bold,
+            modifier=Modifier.fillMaxWidth(),textAlign=TextAlign.Center) }
+        if(online && confirmDaily) androidx.compose.material3.AlertDialog(
+            onDismissRequest={confirmDaily=false},
+            title={Text(sh("Günlük yarış · $mins dk","Daily race · $mins min"))},
+            text={Text(sh("Bu süre için bugün bir hakkın var. Başlayınca süre işler. Görevi ilerletmek için yarışı bitir.",
+                "You have one attempt today at this duration. The timer starts right away. Finish the race for mission credit."))},
+            confirmButton={androidx.compose.material3.TextButton(enabled=!starting,onClick={confirmDaily=false;onDaily()}) {
+                Text(sh("Yarışı başlat","Start race")) }},
+            dismissButton={androidx.compose.material3.TextButton(onClick={confirmDaily=false}){Text(sh("Vazgeç","Cancel"))}})
         DuelAction(onAi, color = CompUi.Night,
             modifier = Modifier.fillMaxWidth().height(65.dp), enabled = !starting) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -174,7 +186,19 @@ internal fun AtelierLobby(
         }
         Text(lengths.firstOrNull { it.first == seconds }?.second.orEmpty(), color = LobbyPalette.Muted, fontSize = 12.sp)
 
-        // 2. Play: the big obvious button.
+        if(online) DuelAction({confirmDaily=true},color=Color(0xFF145D59),
+            modifier=Modifier.fillMaxWidth().heightIn(min=68.dp),enabled=!starting) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Flag,null,Modifier.size(27.dp),tint=Color(0xFFFFDB82))
+                Spacer(Modifier.width(9.dp))
+                Column {
+                    Text(sh("Günlük yarış · $mins dk","Daily race · $mins min"),color=Color.White,fontSize=18.sp,fontWeight=FontWeight.Black)
+                    Text(sh("Atölye görevi için yarışı bitir.","Finish for workshop mission credit."),color=Color.White,fontSize=13.sp)
+                }
+            }
+        } else Text(sh("Günlük yarış için bağlantı gerekiyor.","Connect to play the daily race."),
+            color=LobbyPalette.Muted,fontSize=14.sp)
+
         DuelAction(onPractice, color = CompUi.Action,
             modifier = Modifier.fillMaxWidth().height(65.dp), enabled = !starting) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -182,8 +206,8 @@ internal fun AtelierLobby(
                 else Icon(Icons.Rounded.PlayArrow, null, Modifier.size(28.dp), tint=Color.White)
                 Spacer(Modifier.width(8.dp))
                 Column(horizontalAlignment = Alignment.Start) {
-                    Text(sh("OYNA", "PLAY"), fontSize=19.sp, fontWeight=FontWeight.Black, color=Color.White)
-                    Text(sh("Serbest Antrenman", "Free Practice"), fontSize=12.sp, fontWeight=FontWeight.Medium, color=Color.White.copy(.92f))
+                    Text(sh("Serbest antrenman", "Free practice"), fontSize=18.sp, fontWeight=FontWeight.Black, color=Color.White)
+                    Text(sh("Yarış hakkını kullanmadan dene.","Practise without using a daily try."), fontSize=12.sp, fontWeight=FontWeight.Medium, color=Color.White.copy(.92f))
                 }
             }
         }
@@ -193,7 +217,7 @@ internal fun AtelierLobby(
         // 4. The tournament leaderboard (top 100, new every 2 hours).
         leaderboard()
 
-        notice?.let { Text(it, color = CompUi.Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
+
 
     }
 }
