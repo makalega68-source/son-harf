@@ -1,8 +1,8 @@
-name: Verify signed V75 cold startup
+name: Verify signed ARM64 V75 to V76 update
 on:
   push:
-    branches: [codex/kt75-kale-meydani-hd]
-    paths: ['.github/workflows/verify-signed-startup.yml', 'scripts/verify_signed_startup.py']
+    branches: [codex/kt76-atolye-kulup-ses]
+    paths: ['.github/workflows/verify-signed-startup.yml', 'scripts/verify_arm64_upgrade.py']
 permissions:
   contents: read
   actions: read
@@ -17,11 +17,19 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 53084224600
-          name: Phone-v75
-          path: phone
-      - name: Check exact build
-        run: echo 'fffde15b2dffe461b3515ffb7b140edfa10e89125a14c1cb52b03614871b7534  phone/Kelime-Tahti-v75.apk' | sha256sum -c -
+          run-id: 53136382816
+          name: Android-ARM64-75
+          path: old
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 53167797223
+          name: Phone-v76
+          path: new
+      - name: Verify both artifacts
+        run: |
+          echo '7ae276a782d5739334eeee78acaac5014cde939b948a912f860c05fc0975a2cb  old/Kelime-Tahti-v75-ARM64.apk' | sha256sum -c -
+          (cd new && sha256sum -c SHA256.txt)
       - name: Enable emulator hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -31,15 +39,16 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
+          target: google_apis
           arch: x86_64
           profile: pixel_6
           ram-size: 3072M
           emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
           script: |
-            python3 scripts/verify_signed_startup.py
+            python3 scripts/verify_arm64_upgrade.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Startup-75
+          name: Upgrade-76
           path: startup/*.png
           retention-days: 3
