@@ -89,7 +89,7 @@ internal fun IntroWelcomeScreen(onContinue: (String) -> Unit) {
                 color = Pearl, fontWeight = FontWeight.Black, fontSize = 26.sp, lineHeight = 32.sp,
                 textAlign = TextAlign.Center)
             Spacer(Modifier.height(6.dp))
-            Text(if (english) "Word Siege  ·  Last Letter  ·  Word Workshop" else "Kelime Kuşatması  ·  Son Harf  ·  Kelime Atölyesi",
+            Text(if (english) "Start with Last Letter. Win two rounds to take the match." else "Son Harf ile başla. İki raundu kazan, maçı al.",
                 color = Color(0xFFC0DCE2), textAlign = TextAlign.Center, fontSize = 13.sp, lineHeight = 19.sp)
             Spacer(Modifier.height(24.dp))
             Text(if (english) "CHOOSE YOUR LANGUAGE" else "DİLİNİ SEÇ", color = Gilt, fontSize = 11.sp,

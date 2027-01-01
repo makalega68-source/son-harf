@@ -61,7 +61,7 @@ internal data class PuzzleStep(val path:PlayPath, val answered:Int)
         done -> sh("Sonucu gör","Results")
         m==null -> if(current>0)sh("Sürdür","Resume") else sh("Çöz","Solve")
         path==null -> sh("Görevler","Goals")
-        else -> sh("Oyna","Play")
+        else -> path.missionAction()
     }
     val edge=if(claim) LobbyBrand.Gold else Color(0xFF7EDACE)
     Surface(onClick=onClick,shape=RoundedCornerShape(18.dp),color=LobbyPalette.Paper,
@@ -87,9 +87,9 @@ internal data class PuzzleStep(val path:PlayPath, val answered:Int)
                 }
             }
             Spacer(Modifier.width(10.dp))
-            Row(Modifier.background(LobbyPalette.Soft,RoundedCornerShape(13.dp))
+            Row(Modifier.widthIn(max=115.dp).background(LobbyPalette.Soft,RoundedCornerShape(13.dp))
                 .padding(start=11.dp,end=4.dp,top=9.dp,bottom=9.dp),verticalAlignment=Alignment.CenterVertically) {
-                Text(action,color=LobbyPalette.Ink,fontSize=12.sp,fontWeight=FontWeight.Bold)
+                Text(action,Modifier.weight(1f,fill=false),color=LobbyPalette.Ink,fontSize=12.sp,lineHeight=15.sp,fontWeight=FontWeight.Bold)
                 Icon(Icons.Rounded.ChevronRight,null,tint=LobbyPalette.Accent,modifier=Modifier.size(18.dp))
             }
         }
@@ -103,16 +103,15 @@ internal data class PuzzleStep(val path:PlayPath, val answered:Int)
 ) {
     val field=rememberFieldStart()
     val matches=remember(filter,query) { gameChoices(filter,query) }
-    val en=SonHarfUiState.isEnglish
     var editing by rememberSaveable { mutableStateOf(query.isNotEmpty()) }
     fun closeSearch() { setQuery("");editing=false }
     BackHandler(enabled=editing || filter!=PlayFilter.ALL) {
         if(editing) closeSearch() else setFilter(PlayFilter.ALL)
     }
     val filters=listOf(sh("Tümü","All"),sh("Tek kişi","Solo"),sh("Düello","Duel"),sh("Takım","Team"),sh("Hızlı","Quick"))
-    Column(Modifier.fillMaxSize().background(LobbyPalette.Ground)) {
+    Column(Modifier.fillMaxSize().background(LobbyPalette.Ground).imePadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically) {
-            IconButton(onClick=onBack){ Icon(Icons.Rounded.ArrowBack,sh("Geri","Back"),tint=LobbyPalette.Ink) }
+            IconButton(onClick={ if(editing) closeSearch() else if(filter!=PlayFilter.ALL) setFilter(PlayFilter.ALL) else onBack() }){ Icon(Icons.Rounded.ArrowBack,sh("Geri","Back"),tint=LobbyPalette.Ink) }
             Text(sh("Oyunlar","Games"),Modifier.weight(1f),fontSize=22.sp,color=LobbyPalette.Ink,fontWeight=FontWeight.Black)
             TextButton(onClick=onMatches) { Text(sh("Maçlarım","Matches"),color=LobbyPalette.Accent,fontWeight=FontWeight.Bold) }
             IconButton(onClick={if(editing)closeSearch() else editing=true}) {
@@ -180,7 +179,7 @@ internal data class PuzzleStep(val path:PlayPath, val answered:Int)
                     }
                 }
             }
-            if(filter==PlayFilter.TEAM) item { HomeDiscoveryCard(sh("Kulübüm","My club"),
+            if(query.isEmpty() && filter==PlayFilter.TEAM) item { HomeDiscoveryCard(sh("Kulübüm","My club"),
                 sh("Kulüp bul, kaleni ve evini gör.","Find a club and view your castle and home."),onClubs) }
             if(query.isEmpty() && filter in listOf(PlayFilter.SOLO,PlayFilter.ALL)) {
                 item { HomeDiscoveryCard(sh("Hızlı eğitim","Training"),sh("Son Harf ve Atölye’yi puan kaybetmeden dene.","Practise the chain and the press without losing points."),onTraining) }

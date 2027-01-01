@@ -18,6 +18,24 @@ import androidx.compose.ui.unit.sp
 internal data class LobbyGuideTopic(val id: String, val icon: ImageVector, val title: String, val paragraphs: List<String>)
 
 internal fun lobbyGuideTopics(): List<LobbyGuideTopic> = listOf(
+    LobbyGuideTopic("start", Icons.Rounded.Explore, sh("Nereden başlamalıyım?","Where do I start?"), listOf(
+        sh("İlk maçın için ana sayfada Son Harf oyna’ya dokun. Kuralı önce denemek istersen Nasıl oynanır? düğmesini kullan.",
+            "Choose Play Last Letter on Home, or try one move first with How to play."),
+        sh("Oyunlar’da tek başına oynayabilir, düello yapabilir veya takımını seçebilirsin. İki dakikan varsa Hızlı’ya dokun.",
+            "Use Games to choose solo, duel or team play. With only two minutes to spare, try Quick."),
+        sh("Görevler’de istediğin hedefin altındaki oyun adına dokun. Görev bittiğinde aynı yere dönüp ödülünü al.",
+            "Tap the game under a goal to start it. Return to Goals to claim your reward."),
+        sh("Maçlarım’da sıranı ve davetlerini, Taht’ta sıralamanı, Kulüp’te takımını bulursun.",
+            "Find turns and invites under Matches, rankings under Throne and teammates under Club.")
+    )),
+    LobbyGuideTopic("castles", Icons.Rounded.Castle, sh("Hangi kale oyunu?","Which castle game?"), listOf(
+        sh("Kale Meydanı’nda iki dakika boyunca tek başına oynarsın. Kelime kurup asker gönder, savun veya köprünü onar.",
+            "Play Castle Field solo for two minutes. Build words to attack, defend or repair your bridge."),
+        sh("Üç Kale bir düello. 90 saniye içinde rakibinin kalelerini ele geçir.",
+            "Three Castles is a duel. Take the opponent’s castles in 90 seconds."),
+        sh("Kulüp Savaşı’nda beş kişilik takımlar bölge için yarışır. Kelime Kuşatması’nda ise taşlarını tahtaya koyarak alan kazanırsın.",
+            "Fight for territory in teams of five in Club War. In Word Siege, place tiles on the board to claim ground.")
+    )),
     LobbyGuideTopic("last_letter", Icons.Rounded.Link, sh("Son Harf", "Last Letter"), listOf(
         sh("Sırayla kelime söylenir; her yeni kelime bir önceki kelimenin son harfiyle başlamalıdır. Örnek: KALEM → MASA → ARI. Maçta bir kez kullanılan kelime tekrar edilemez.",
             "Players take turns; each new word must start with the last letter of the previous one. Example: APPLE → EAGLE → EARTH. A word used once in the match cannot be repeated."),
@@ -40,6 +58,8 @@ internal fun lobbyGuideTopics(): List<LobbyGuideTopic> = listOf(
             "Highest word plus territory total wins. A player who runs out of time or resigns loses by forfeit."),
     )),
     LobbyGuideTopic("workshop", Icons.Rounded.Construction, sh("Kelime Atölyesi", "Word Workshop"), listOf(
+        sh("Taşları seçip KELİMEYİ BAS’a dokun. Serbest antrenmanda dilediğin kadar dene. Atölye görevi için Günlük yarış’ı bitir.",
+            "Select letters and tap PRINT WORD. Practise as often as you like. Finish a Daily race for workshop mission credit."),
         sh("Sana verilen 7 harften süre bitmeden en az 3 harfli kelimeler kur. Her harf 10 puan, tamamlanan her görev 50 puan değerindedir.",
             "Build words of at least 3 letters from the 7 letters you get before time runs out. Each letter is worth 10 points and each completed task 50."),
         sh("Görevler üçerli setler hâlinde gelir; bir kelime uyduğu bütün görevleri aynı anda tamamlar.",

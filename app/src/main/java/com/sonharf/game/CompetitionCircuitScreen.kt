@@ -64,7 +64,7 @@ internal enum class CircuitMode(val key: String, val icon: ImageVector) {
         MIND -> sh("Akıl Savaşı", "Battle of Wits")
         CASTLES -> sh("Üç Kale", "Three Castles")
         THRONE -> sh("Üçlü Düello", "Triple Duel")
-        CLUBS -> sh("Taht Savaşı · Kulüpler", "Throne War · Clubs")
+        CLUBS -> sh("Kulüp Savaşı", "Club War")
     }
     val detail get() = when(this) {
         DEATHMATCH -> sh("İki raund kazan. 1–1’de aynı anda 10 saniyelik final.", "Win two rounds. At 1–1, play the same ten-second final.")
@@ -277,9 +277,6 @@ private fun circuitError(error: Throwable): String {
                 }
                 if(notice.isNotBlank())item { CircuitNotice(notice) }
 
-                if (!enterCode && initialCode.isBlank() && mode in listOf(CircuitMode.CASTLES, CircuitMode.CLUBS)) {
-                    item(key = "meydan") { MeydanCard(enabled = !busy) }
-                }
                 if(mode==CircuitMode.CLUBS) item { CircuitWarMapCard(map,region){region=it} }
                 item { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     Button(onClick={request{CompetitionCircuit.open(mode.key,SonHarfUiState.language,true,region)}},enabled=!busy,

@@ -102,6 +102,7 @@ internal fun HomeLobbyScreen(
     var queue by remember(me) { mutableStateOf(HomeQueue()) }
     var waitingForMe by remember(me) { mutableIntStateOf(0) }
     var menuOpen by remember { mutableStateOf(false) }
+    var helpOpen by remember { mutableStateOf(false) }
     var leagueInfo by remember { mutableStateOf(false) }
     var guide by remember { mutableStateOf<LobbyGuideTopic?>(null) }
     var adminOpen by remember { mutableStateOf(false) }
@@ -193,10 +194,10 @@ internal fun HomeLobbyScreen(
                         // Only admins see this; every admin action is also checked on the server.
                         if (isAdmin(p?.id)) LobbyMenuItem(Icons.Rounded.AdminPanelSettings, sh("Yönetim Paneli", "Admin Panel")) { menuOpen = false; adminOpen = true }
                         HorizontalDivider()
-                        Text(sh("REHBER", "GUIDE"), Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                            fontSize = 12.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        lobbyGuideTopics().forEach { topic ->
-                            LobbyMenuItem(topic.icon, topic.title) { menuOpen = false; guide = topic }
+                        LobbyMenuItem(if(helpOpen)Icons.Rounded.ExpandLess else Icons.Rounded.HelpOutline,
+                            sh("Oyun rehberi","How to play")) { helpOpen = !helpOpen }
+                        if(helpOpen) lobbyGuideTopics().forEach { topic ->
+                            LobbyMenuItem(topic.icon, topic.title) { helpOpen=false;menuOpen = false; guide = topic }
                         }
                     }
                 }
@@ -463,7 +464,7 @@ private fun WeeklyHall(backend:OnlineGameBackend,me:String?,foreground:Boolean,p
             delay(60_000L)
         }
     }
-    WeeklyHallPanel(people,teams,points,loading,players,clubs)
+    if(loading || people!=null || teams!=null) WeeklyHallPanel(people,teams,points,loading,players,clubs)
 }
 
 @Composable

@@ -16,7 +16,7 @@ internal enum class PlayPath(
         "Hamle başına 15 sn","15 s per turn","zincir düello lig puan klasik çevrimiçi online"),
     FIELD(PlayKind.SOLO,R.drawable.hall_bridge,"Kale Meydanı","Castle Field",
         "Kelime kur, asker gönder ve rakip kaleyi yık.","Build words, send troops and destroy the rival keep.",
-        "2 dk · Çevrim dışı","2 min · Offline","asker mancınık köprü ok atış savaş 3d battle",true),
+        "2 dk · Çevrim dışı","2 min · Offline","asker mancınık köprü ok atış savaş 3d battle solo tek kişi",true),
     ATELIER(PlayKind.SOLO,R.drawable.hall_press,"Kelime Atölyesi","Word Workshop",
         "7 harften kelime üret, presle görevleri tamamla.","Use seven letters and the press to finish tasks.",
         "1–5 dk · Antrenman ve yarış","1–5 min · Practice and race","makine makina harf presi günlük yarış turnuva practice"),
@@ -25,7 +25,7 @@ internal enum class PlayPath(
         "Hızlı veya 12/24 saatlik hamle","Quick or 12/24 h turns","strateji tahta küp taktik seri klasik arkadaş"),
     HUNT(PlayKind.SOLO,R.drawable.hall_map,"Kelime Avı","Word Hunt",
         "Renkli ipuçlarıyla gizli 5 harfli kelimeyi bul.","Use colour clues to guess the hidden five-letter word.",
-        "Günlük · 6 deneme","Daily · 6 tries","şifre tahmin bulmaca cipher"),
+        "Günlük · 6 deneme · Çevrim içi","Daily · 6 tries · Online","şifre tahmin bulmaca cipher"),
     MIND(PlayKind.DUEL,R.drawable.royal_duel,"Akıl Savaşı","Battle of Wits",
         "Aynı 7 harfle rakibinin bulamadığı kelimeleri yaz.","Find words your rival misses from the same seven tiles.",
         "60 sn · Rakip veya yapay zekâ","60 s · Rival or AI","arena atölye bot ai hız",true),
@@ -41,9 +41,9 @@ internal enum class PlayPath(
     WAR(PlayKind.TEAM,R.drawable.kt76_keep_crown,"Kulüp Savaşı","Club War",
         "Takımınla bölge fethet, kulüp kaleni geliştir.","Take territory as a team and upgrade your club keep.",
         "5’e 5 · 2 dk","5v5 · 2 min","taht savaşı kale arena takım",true),
-    CHAIN(PlayKind.SOLO,R.drawable.hall_duel,"Günlük Zincir","Daily Chain",
+    CHAIN(PlayKind.SOLO,R.drawable.hall_duel,"Günün Zinciri","Daily Chain",
         "Son harften yeni kelimeler türet. Lig puanın değişmez.","Chain words without affecting your rating.",
-        "60 sn · Son Harf","60 s · Last Letter","alıştırma practice günlük",true),
+        "60 sn · Günde 1 hak","60 s · Once a day","alıştırma practice günlük zincir",true),
     MISSING(PlayKind.SOLO,R.drawable.obi_royal_library,"Kayıp Harf","Missing Letter",
         "Eksik harfi seçip beş kelimeyi tamamla.","Pick the missing letter in five words.",
         "Günlük · 5 bulmaca","Daily · 5 puzzles","kolay kısa çevrim dışı offline"),
@@ -93,6 +93,12 @@ internal fun gameChoices(filter: PlayFilter, text:String):List<PlayPath> {
         } && (words.isEmpty() || searchKey("${p.tr} ${p.en} ${p.tags} ${p.paceTr} ${p.paceEn} ${p.goalTr} ${p.goalEn}")
             .let { haystack -> words.all { it in haystack } })
     }
+}
+
+internal fun PlayPath.missionAction():String = when(this) {
+    PlayPath.ATELIER -> sh("Günlük yarış","Daily race")
+    PlayPath.SIEGE -> sh("Kuşatma","Siege")
+    else -> title
 }
 
 internal fun UnifiedMissionDto.ready() = completed || (target>0 && progress>=target)

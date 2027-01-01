@@ -79,6 +79,12 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
     var workshopLanguage by rememberSaveable { mutableStateOf(defaultGameLanguage) }
     var uiLanguageBeforeGame by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    fun showAllGames() {
+        gamesFilter=PlayFilter.ALL
+        gamesQuery=""
+        destination=PremiumDestination.GAMES
+        scope.launch { libraryList.scrollToItem(0) }
+    }
     val shellContext = androidx.compose.ui.platform.LocalContext.current
     val foregroundSession = rememberAppForeground()
     LaunchedEffect(foregroundSession) {
@@ -367,7 +373,7 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                         onWorkshop = { openGame(PremiumDestination.WORD_WORKSHOP, workshopLanguage) },
                         onLastLetter = { openGame(PremiumDestination.LAST_LETTER, lastLetterLanguage) },
                         onProgress = { openGuide() },
-                        onGames = { destination=PremiumDestination.GAMES },
+                        onGames = ::showAllGames,
                         onChoose = ::openPath, onResume = { openPlayerTarget(it.kind,it.id) },
                         onInvites = { gamesTab=2; secondary(PremiumDestination.MY_GAMES) },
                         onThrone = { destination = PremiumDestination.COMPETE },
@@ -403,7 +409,7 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                     PremiumDestination.PROGRESS -> PlayerJourney(backend,
                         onBack = { destination=guideReturn },tab=guideTab,selectTab={guideTab=it},
                         onPlay = { openPath(PlayPath.LAST) },onChoose=::openPath,
-                        onGames={destination=PremiumDestination.GAMES},
+                        onGames=::showAllGames,
                         onEvents = { secondary(PremiumDestination.EVENTS) })
                     PremiumDestination.CIRCUIT -> CompetitionCircuitScreen(initialMode=selectedCircuit,
                         initialCode=arenaInvitation,onBack={arenaInvitation=""; leaveGame()})
@@ -412,7 +418,12 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                     }
                     PremiumDestination.CHAIN -> DailyLastLetterScreen(SonHarfUiState.language) { leaveGame() }
                     PremiumDestination.PUZZLE -> Box(Modifier.fillMaxSize().systemBarsPadding()) {
-                        DailyWordEventScreen(puzzleEvent,backend.currentUserId()?:"guest") { leaveGame() }
+                        val backLabel=when(gameReturn) {
+                            PremiumDestination.GAMES -> sh("Oyunlara dön","Back to games")
+                            PremiumDestination.PROGRESS -> sh("Görevlere dön","Back to goals")
+                            else -> sh("Ana sayfaya dön","Return home")
+                        }
+                        DailyWordEventScreen(puzzleEvent,backend.currentUserId()?:"guest",exitLabel=backLabel) { leaveGame() }
                     }
                     PremiumDestination.PROFILE -> MainPlayerProfileScreen(
                         backend,

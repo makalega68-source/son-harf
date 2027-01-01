@@ -54,16 +54,15 @@ internal fun MainRetentionScreen(
             loading=false
             return@coroutineScope
         }
-        val profileTask = async { id?.let { runCatching { backend.getProfile(it) }.getOrNull() } }
+        val profileTask = async { runCatching { backend.getProfile(id) }.getOrNull() }
         val growthTask = async { runCatching { backend.getGrowthDashboard() }.getOrNull() }
         val metaTask = async { runCatching { backend.getMetaProgressV2() }.getOrNull() }
         val missionTask = async { runCatching { backend.getUnifiedMissions() }.getOrDefault(emptyList()) }
-        val goalTask = async { runCatching { backend.getGoals() }.getOrDefault(emptyList()) }
         val achievementTask = async { runCatching { backend.getAchievements() }.getOrDefault(emptyList()) }
         val masteryTask = async { runCatching { backend.getMasteryPath() }.getOrDefault(emptyList()) }
         val recordTask = async { runCatching { backend.getPersonalRecords() }.getOrNull() }
         missions = missionTask.await()
-        goals = if(missions.isEmpty()) goalTask.await() else emptyList()
+        goals = if(missions.isEmpty()) runCatching { backend.getGoals() }.getOrDefault(emptyList()) else emptyList()
         profile = profileTask.await()
         growth = growthTask.await()
         meta = metaTask.await()
@@ -127,8 +126,8 @@ internal fun MainRetentionScreen(
                 GoalStrip(null,null,puzzle) { onChoose(puzzle.path) }
             }
             item {
-                Text(sh("Çevrim içi görevler yüklenemedi. Bağlandığında yenile.",
-                    "Online goals are unavailable. Refresh when connected."),
+                Text(sh("Çevrim içi görevler için bağlanıp yenile. Bu bulmacayı çevrim dışı da çözebilirsin.",
+                    "Connect and refresh to see online goals. You can play this puzzle offline."),
                     color=LobbyPalette.Muted,fontSize=14.sp)
             }
         }
@@ -244,7 +243,7 @@ internal fun MainRetentionScreen(
                 }
             }
 
-            item {
+            if(g!=null) item {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
@@ -458,9 +457,7 @@ private fun MainUnifiedMissionCard(
     val progress=mission.progress.coerceIn(0,total)
     val action=when {
         complete -> sh("Ödülü al","Claim reward")
-        path==PlayPath.ATELIER -> sh("Günlük yarış","Daily race")
-        path==PlayPath.SIEGE -> sh("Kuşatma","Siege")
-        else -> path?.title ?: sh("Oyunlar","Games")
+        else -> path?.missionAction() ?: sh("Oyunlar","Games")
     }
     Surface(shape=RoundedCornerShape(18.dp),color=LobbyPalette.Paper,
         border=BorderStroke(1.dp,if(complete && !mission.claimed)LobbyBrand.Gold else LobbyPalette.Line)) {

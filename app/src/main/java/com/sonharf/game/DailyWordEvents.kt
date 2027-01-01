@@ -58,7 +58,8 @@ internal fun eventProgressKey(user:String,day:String,english:Boolean,event:Daily
 internal fun eventScore(answers:String)=answers.take(5).count { it=='1' }*20
 
 @Composable
-internal fun DailyWordEventScreen(event:DailyWordEvent,user:String,archiveDay:String?=null,special:SpecialDayWindow?=null,onExit:()->Unit) {
+internal fun DailyWordEventScreen(event:DailyWordEvent,user:String,archiveDay:String?=null,special:SpecialDayWindow?=null,
+    exitLabel:String=sh("Etkinliklere dön","Back to events"),onExit:()->Unit) {
     val context=LocalContext.current
     val english=SonHarfUiState.isEnglish
     val day=remember(archiveDay) { archiveDay ?: dailyEventDay() }
@@ -106,7 +107,7 @@ internal fun DailyWordEventScreen(event:DailyWordEvent,user:String,archiveDay:St
                 }
             }
             if(archiveDay==null && special==null) ShareScoreButton(dailyEventTitle(event), "${eventScore(answers)} / 100", day)
-            Button(onClick=onExit,modifier=Modifier.fillMaxWidth()) { Text(sh("Etkinliklere dön","Back to events")) }
+            Button(onClick=onExit,modifier=Modifier.fillMaxWidth()) { Text(exitLabel) }
         } else {
             Text("${round+1} / 5",color=LobbyPalette.Muted,fontWeight=FontWeight.Bold)
             LinearProgressIndicator(progress={round/5f},modifier=Modifier.fillMaxWidth())

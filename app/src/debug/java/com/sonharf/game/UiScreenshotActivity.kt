@@ -164,6 +164,29 @@ private fun WalnutIvoryScreenshotFixture() {
  val players=listOf(ThroneRow(1,"preview-1","Ümit",1189,gender="erkek"),ThroneRow(2,"preview-2","Selin",357,gender="kadın"),ThroneRow(3,"preview-3","Arda",120,gender="erkek"))
  val me=ProfileDto("preview-1","Ümit",gender="erkek",rating=617)
  when(stage) {
+  "navigation-scenarios" -> {
+      // Only the debug APK has this activity. Never claim a live reward or open a live room here.
+      var phase by remember { mutableStateOf(0) }
+      val pending=TurnTarget("series","test-room")
+      val queue=when(phase) {
+          0 -> HomeQueue(listOf(pending),1)
+          1 -> HomeQueue(invites=1)
+          2 -> HomeQueue(listOf(pending,TurnTarget("son_harf","test-two")))
+          else -> HomeQueue()
+      }
+      val goal=com.sonharf.game.data.UnifiedMissionDto("daily_featured","daily","2027-01-02",
+          "Atölye · Günün yarışını tamamla","Workshop · Finish the daily race","atelier",1,
+          if(phase>=4)1 else 0,5,phase>=4,false,20)
+      Box(Modifier.fillMaxSize().background(LobbyBrand.NavBar).statusBarsPadding().navigationBarsPadding()) {
+          if(phase==5) Text("QA passed",color=Color.White) else
+          LobbyHall(1240,1,{},{},{},{},{ check(phase==2); phase++ },menu={},companion={},podium={},
+              queue=queue,mission=goal,goalPath=missionPath(goal,listOf(goal)),
+              onResume={check(it==pending && phase==0); phase++},
+              onInvites={check(phase==1);phase++},
+              onChoose={check(it==PlayPath.ATELIER && phase==3);phase++},
+              onProgress={check(phase==4);phase++})
+      }
+  }
   "kale-atelier" -> KelimeAtolyesiScreen(onExit = {})
   "practice-gallery" -> PracticeWarScreen(CircuitMode.CLUBS){}
   "fort-playable" -> {
