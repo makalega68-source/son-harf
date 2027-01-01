@@ -90,7 +90,8 @@ def play():
             shell("input","keyevent","4")
         until(lambda:"UiScreenshotActivity" in resumed(),"Did not return")
         assert main==shell("pidof",APP).strip(),"Lost main process"
-        time.sleep(2)
+        # Wait for the composited activity transition as well as the activity state.
+        time.sleep(7)
         shot("return"+str(attempt))
         (OUT/("session%d.log"%attempt)).write_text(log())
     print("PASS - two entries, command, pause, resume host with unchanged PID",flush=True)

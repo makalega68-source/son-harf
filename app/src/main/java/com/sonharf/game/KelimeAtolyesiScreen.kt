@@ -638,8 +638,7 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
                         Text(sh("KELİME ATÖLYESİ","WORD WORKSHOP"),color=AtelierUi.Ink,fontSize=21.sp,fontWeight=FontWeight.Black)
                     }
                 }
-                RealmBanner(false, sh("Harf presi", "Letter press"),
-                    sh("Yedi harften kelimeler üret, görevleri tamamla.", "Make words from seven letters and complete tasks."))
+                WorkshopHeader()
             } else {
             AtelierMascotRow(
                 eveOwned = eveOwned,

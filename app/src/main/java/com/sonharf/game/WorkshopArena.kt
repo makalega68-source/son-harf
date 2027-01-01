@@ -133,7 +133,7 @@ internal fun workshopPaceShare(mine: Int, rival: Int?): Float {
                     drawCircle(CircuitText, size.height*.5f, Offset(x.coerceIn(size.height/2,size.width-size.height/2),center.y))
                 }
                 if (!tiny) {
-                    ForgeStage(accepted, event, run.count, light, Modifier.fillMaxWidth()
+                    ForgeStage(circuitUpper(room.letters,room.language), accepted, event, run.count, light, Modifier.fillMaxWidth()
                         .height((space * (if (compact) .216f else .37f)).coerceIn(94.dp,305.dp)))
                 }
                 Text(when {
@@ -177,13 +177,13 @@ internal fun workshopPaceShare(mine: Int, rival: Int?): Float {
     }
 }
 
-@Composable private fun ForgeStage(accepted: String, event: Long, combo: Int, light: Boolean, modifier: Modifier) {
+@Composable private fun ForgeStage(letters: String, accepted: String, event: Long, combo: Int, light: Boolean, modifier: Modifier) {
     val progress = remember { Animatable(1f) }
     LaunchedEffect(event) {
         if (event > 0 && !light) { progress.snapTo(0f); progress.animateTo(1f, tween(940)) }
     }
     Box(modifier.clip(RoundedCornerShape(20.dp)).border(1.dp, CircuitBorder,RoundedCornerShape(20.dp))) {
-        CircuitStudio("press", if (event > 0) "Press" else "Idle", event, modifier = Modifier.fillMaxSize())
+        WorkshopMachine(letters,event,light)
         if(!light) ArenaEmbers(Modifier.matchParentSize(),combo>=3)
         Canvas(Modifier.fillMaxSize()) {
             val p = progress.value
