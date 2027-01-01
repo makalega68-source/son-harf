@@ -72,11 +72,14 @@ def play():
     tap('Çöz')
     get('1 / 5')
     shot('puzzle')
-    buttons=[n for n in nodes() if len(n.get('text',''))==1 and n.get('class','')=='android.widget.Button']
-    if not buttons:
-        buttons=[n for n in nodes() if len(n.get('text',''))==1 and n.get('text','').isalpha()]
-    assert buttons
-    touch(buttons[-1])
+    # The tile glyphs are painted on canvas. Use the four actual same-row button bounds.
+    rows={}
+    for n in nodes():
+        if n.get('clickable')!='true' or n.get('enabled')!='true': continue
+        x,y,r,b=map(int,re.findall(r'\d+',n.get('bounds')))
+        rows.setdefault((y,b),[]).append(n)
+    buttons=next(row for row in rows.values() if len(row)==4)
+    touch(buttons[2])
     tap('Kontrol et')
     time.sleep(1)
     back()

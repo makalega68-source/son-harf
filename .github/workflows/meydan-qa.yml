@@ -2,10 +2,12 @@ name: V77 navigation and first move Android QA
 on:
   push:
     branches: [codex/kt77-oyunlar-gorevler]
-    paths: ['app/**', 'kale/**', 'scripts/export_kale.py', 'scripts/verify_navigation.py', '.github/workflows/meydan-qa.yml']
+    paths: ['scripts/verify_navigation.py', 'app/**', 'kale/**', 'scripts/export_kale.py', '.github/workflows/meydan-qa.yml']
   workflow_dispatch:
+  # A script-only follow-up can check the exact previous debug build on this revision.
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: hd-device-${{ github.ref }}
   cancel-in-progress: true
@@ -15,6 +17,24 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 15
+          persist-credentials: false
+      - name: Check the exact APK under review
+        id: build
+        run: |
+          if git diff --quiet 2338c38be94601668020b3be98922a504ed62a2d HEAD -- app kale scripts/export_kale.py; then
+            echo 'reuse=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@v4
+        id: cached
+        continue-on-error: true
+        if: steps.build.outputs.reuse == 'true'
+        with:
+          github-token: ${{ github.token }}
+          run-id: 53211326453
+          name: Navigation-debug-77
+          path: app/build/outputs/apk/debug
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -28,6 +48,7 @@ jobs:
         with:
           validate-wrappers: false
       - name: Compile test-only debug APK
+        if: steps.cached.outcome != 'success'
         run: ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
       - name: Prepare visual checks
         run: |
@@ -35,7 +56,10 @@ jobs:
           python3 - <<'PY'
           import glob, xml.etree.ElementTree as ET
           roots=[ET.parse(p).getroot() for p in glob.glob('app/build/test-results/testDebugUnitTest/*.xml')]
-          assert roots
+          if not roots:
+              assert "${{ steps.cached.outcome }}"=="success"
+              print("Testing the already compiled debug artifact")
+              exit(0)
           print({k:sum(int(r.get(k,0)) for r in roots) for k in ('tests','skipped','failures','errors')})
           PY
       - name: Enable emulator hardware acceleration
@@ -69,7 +93,7 @@ jobs:
       - name: Review navigation captures
         if: always()
         run: |
-          for file in device/{home,obi,progress,puzzle,games,goals,team,duel,fast,search,workshop,race,training,arena,small,black,walnut,failed}.png; do
+          for file in device/{turn,home,obi,progress,puzzle,games,goals,team,duel,fast,search,workshop,race,training,arena,small,black,walnut,failed}.png; do
             if [ -s "$file" ]; then
               convert "$file" -resize 528x1200 -quality 88 jpg:- | base64 -w 2048 | sed "s|^|REVIEW $(basename "$file" .png) |"
             fi
