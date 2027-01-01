@@ -50,7 +50,11 @@ class GameModeBrandingAndVisibleActionContractTest {
         assertTrue(screen.contains("state = current.pick(tileId)"))
         assertTrue(screen.contains("state = current.unpickAt(index)"))
         assertTrue(screen.contains("sh(\"Temizle\", \"Clear\")"))
-        assertTrue(screen.contains("sh(\"Gönder\", \"Submit\")"))
+        assertTrue(screen.contains("sh(\"Kelimeyi bas\", \"Print word\")"))
+        assertTrue(screen.contains("onClick = onSubmit"))
+        assertTrue(screen.contains("enabled = canSubmit"))
+        assertTrue(screen.contains("onSubmit = { flight.cancel(); submit() }"))
+        assertTrue(screen.contains("WorkshopMachine(chosen,PressReceipt("))
         // The existing mascot, as a visual companion only.
         assertTrue(screen.contains("WordSiegeMascot("))
         assertFalse(screen.contains("speaking = true"))
