@@ -8,7 +8,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 
-/** Playback of the bundled v70 action-specific feedback palette (18 short PCM cues).
+/** Playback of the remixed v76 action-specific feedback palette (18 short PCM cues).
  * The older 44.1 kHz generation scripts are not the source of the current 24 kHz files.
  * scripts/verify_game_audio.py checks the shipped bytes; it does not replace listening QA.
  */
@@ -88,16 +88,19 @@ object SonHarfSoundFx {
 
 
     fun tap() = play(R.raw.sfx_ui_tap, .18f)
-    fun tileLand() = play(R.raw.sfx_tile_land, .32f)
-    fun pressStrike() { buzz(23L, 90); play(R.raw.sfx_forge, .39f) }
+    fun tileLand() = play(R.raw.sfx_tile_land, .28f)
+    fun pressStrike() { buzz(19L, 76); play(R.raw.sfx_forge, .39f) }
     fun castleCapture() { buzz(32L, 115); play(R.raw.sfx_capture, .38f) }
-    private var alternateKey = false
+    private val keyRates = floatArrayOf(1f, .964f, 1.035f, .989f, 1.019f, .952f)
+    private var keyIndex = 0
     fun typingClick() {
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - lastKeyAt < 35L) return
         lastKeyAt = now
-        alternateKey = !alternateKey
-        buzz(10L, 40); play(R.raw.sfx_key_click, .28f, if (alternateKey) 1.025f else .98f)
+        val rate = keyRates[keyIndex]
+        keyIndex = (keyIndex + 1) % keyRates.size
+        buzz(8L, 34)
+        play(R.raw.sfx_key_click, .225f, rate)
     }
     fun scoreTick() = play(R.raw.sfx_ui_tap, .16f, 1.02f)
     fun leadChange() = play(R.raw.sfx_word_accepted, .28f, 1.02f)
@@ -107,7 +110,7 @@ object SonHarfSoundFx {
     fun wordAccepted() { buzz(28L, 110); play(R.raw.sfx_word_accepted, .30f) }
     fun warning() { buzz(45L, 140); play(R.raw.sfx_warning, .20f) }
     fun bonus() { buzz(30L, 120); play(R.raw.sfx_bonus, .32f) }
-    fun victory() { buzz(90L, 180); play(R.raw.sfx_victory, .33f) }
+    fun victory() { buzz(90L, 180); play(R.raw.sfx_victory, .265f) }
     fun defeat() { buzz(120L, 120); play(R.raw.sfx_defeat, .27f) }
     fun countdown() { /* countdown uses heartbeat/haptic only; no beep */ }
 
@@ -117,7 +120,7 @@ object SonHarfSoundFx {
     fun wrongWord() { buzz(60L, 160); play(R.raw.sfx_warning, .26f) }
     fun clockTick() = play(R.raw.sfx_countdown, .22f)
     fun streak() { buzz(35L, 130); play(R.raw.sfx_streak, .36f) }
-    fun roundWon() { buzz(70L, 170); play(R.raw.sfx_round_win, .40f) }
+    fun roundWon() { buzz(70L, 170); play(R.raw.sfx_round_win, .31f) }
     fun roundLost() { buzz(90L, 110); play(R.raw.sfx_round_lost, .32f) }
     fun heartbeat() { buzz(18L, 80); play(R.raw.sfx_heartbeat, .24f) }
     fun explosion() { /* intentionally disabled */ }
@@ -127,7 +130,7 @@ object SonHarfSoundFx {
     fun puzzleKey() = typingClick()
     fun puzzleTap() = play(R.raw.sfx_ui_tap, .22f)
     fun puzzleHint() = play(R.raw.sfx_soft_notify, .25f)
-    fun puzzleError() { buzz(50L, 140); play(R.raw.sfx_warning, .24f) }
+    fun puzzleError() { buzz(24L, 82); play(R.raw.sfx_warning, .25f) }
     fun puzzleSuccess() = pressStrike()
 
     /** A short vibration for a game cue; follows the Settings switch, independent of sound. */
@@ -165,11 +168,18 @@ object SonHarfSoundFx {
                 else -> 82L
             }
             if (now - (lastCue[resId] ?: -1000L) < gap) return
+            // A score refresh and the press may be dispatched by the same tap.
+            // Leave the confirmation audible, without piling extra ticks onto it.
+            val lastPrint = lastCue[R.raw.sfx_forge] ?: -1000L
+            if (resId == R.raw.sfx_ui_tap && now-lastPrint < 170L) return
+            val feedback = resId == R.raw.sfx_forge || resId == R.raw.sfx_word_accepted ||
+                resId == R.raw.sfx_bonus || resId == R.raw.sfx_victory || resId == R.raw.sfx_defeat
+            val quiet = !feedback && now-lastPrint < 200L
+            val gain = (if(quiet) volume*.68f else volume).coerceIn(0f,1f)
             val stream = soundPool.play(
                 soundId,
-                volume.coerceIn(0f, 1f),
-                volume.coerceIn(0f, 1f),
-                1,
+                gain, gain,
+                if (feedback) 2 else 1,
                 0,
                 rate.coerceIn(.5f, 2f),
             )

@@ -40,6 +40,14 @@ var note_time = 0.0
 var hints = 0
 var demo = false
 var sound = []
+# Alternate identical events between two independent emitters, so a second hit
+# does not change the pitch or direction of a sample still ringing out.
+const CUE_GAP := [0.030, 0.095, 0.230, 0.23, 0.105, 0.105, 0.235, 0.093]
+const CUE_DB := [-4.0, -3.2, -4.0, -2.4, -5.5, -5.5, -4.4, -5.3]
+const CUE_RATE := [1.0, 0.969, 1.038, 0.987, 1.017]
+var cue_last := [-2.,-2.,-2.,-2.,-2.,-2.,-2.,-2.]
+var cue_step := [0,0,0,0,0,0,0,0]
+var cue_mask_until := -1.0
 var field = preload("res://world.gd").new()
 var height = 960.
 var pad = 0.
@@ -88,10 +96,13 @@ func _ready():
 	lex = JSON.parse_string(FileAccess.get_file_as_string(loc("res://words.txt", "res://words_en.txt")))
 	racks = lex.keys()
 	demo = "--film" in OS.get_cmdline_user_args()
-	for idx in 8:
-		var player = AudioStreamPlayer.new()
-		player.stream = load("res://%d.wav" % idx)
-		player.max_polyphony = 3
+	for idx in 16:
+		var player = AudioStreamPlayer2D.new()
+		player.stream = load("res://%d.wav" % (idx % 8))
+		player.max_distance = 2700.0
+		player.attenuation = 1.0
+		player.panning_strength = 0.64
+		player.max_polyphony = 1
 		add_child(player)
 		sound.append(player)
 	reset()
@@ -102,7 +113,39 @@ func _ready():
 		checks()
 
 
+func silence_field():
+	for emitter in sound:
+		emitter.stop()
+	cue_mask_until = -1.
+	cue_last.fill(-2.)
+
+
+func play_field_cue(idx: int, x: float = 270., gain_db: float = 0.):
+	if frozen or sound.size() < 16 or AudioServer.is_bus_mute(0):
+		return
+	if t - cue_last[idx] < CUE_GAP[idx]:
+		return
+	cue_last[idx] = t
+	var step: int = cue_step[idx]
+	cue_step[idx] = (step + 1) % 10
+	var emitter: AudioStreamPlayer2D = sound[idx + 8 * (step % 2)]
+	var crowd := 0
+	for other in sound:
+		if other.playing:
+			crowd += 1
+	if idx == 2 or idx == 6:
+		cue_mask_until = t + .20
+	var overlap := -minf(6., maxf(0., float(crowd - 1)) * 1.65)
+	if idx in [4,5,7] and t < cue_mask_until:
+		overlap -= 4.0
+	emitter.position = Vector2(270.0 + clampf(x - 270., -220., 220.) * .69, get_viewport_rect().size.y * .5)
+	emitter.volume_db = CUE_DB[idx] + gain_db + overlap
+	emitter.pitch_scale = CUE_RATE[step % 5]
+	emitter.play()
+
+
 func reset():
+	silence_field()
 	serial = 0
 	victory_delay = 0
 	forts = [
@@ -336,11 +379,11 @@ func submit():
 		burst(P[goal], B, 14)
 		label(P[goal], "+%d" % power, B)
 		tell(NAME[goal] + loc(" onarıldı", " repaired"))
-		sound[3].play()
+		play_field_cue(3)
 	else:
 		add_unit(1, k, command, goal)
 		tell(w + "  •  " + U[k] + (loc(" savunmada", " defending") if command == 1 else loc(" yolda", " deployed")))
-		sound[1].play()
+		play_field_cue(1)
 	played.append(w)
 	hints += 1
 	rack = racks[hints % racks.size()]
@@ -391,6 +434,7 @@ func tap(p):
 		return
 	if p.y < 61 + top_inset and p.x > 463:
 		frozen = true
+		silence_field()
 		return
 	note_time = 0
 	if p.y < 642 + pad:
@@ -446,7 +490,7 @@ func tap(p):
 			chosen.erase(idx)
 		else:
 			chosen.append(idx)
-		sound[0].play()
+		play_field_cue(0, p.x)
 	else:
 		if p.x < 100:
 			if not chosen.is_empty():
@@ -461,8 +505,11 @@ func _notification(what):
 			get_tree().quit()
 		else:
 			frozen = true
+			silence_field()
 			queue_redraw()
 		return
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		silence_field()
 	if what == NOTIFICATION_APPLICATION_PAUSED and started and end == "":
 		frozen = true
 		queue_redraw()
@@ -550,14 +597,14 @@ func impact(o):
 				tell(loc("Köprü sende! Rakip kaleye ilerle", "Bridge captured! Attack their keep") if o.side == 1 else loc("Köprü düştü! Geri al", "Bridge lost! Take it back"))
 				label(P[i] - Vector2(0, 65), loc("FETİH", "CAPTURE"), col)
 				burst(P[i], G, 26)
-				sound[3].play()
+				play_field_cue(3)
 			else:
 				victory_delay = 1.25
 				burst(P[i] - Vector2(0, 45), G, 50)
 				end = loc("ZAFER", "VICTORY") if i == 0 else loc("YENİLGİ", "DEFEAT")
 		else:
 			label(P[i] + Vector2(65, -45), "−%d" % o.damage, col)
-		sound[2 if o.k == 4 or end != "" else 7].play()
+		play_field_cue(2 if o.k == 4 or end != "" else 7, o.dst.x)
 	else:
 		if not o.b.alive:
 			return
@@ -569,7 +616,7 @@ func impact(o):
 		if o.b.hp <= 0:
 			o.b.alive = false
 			burst(o.b.pos, col, 10)
-		sound[2 if o.k == 4 else (7 if o.k == 2 else 4)].play()
+		play_field_cue(2 if o.k == 4 else (7 if o.k == 2 else 4), o.dst.x, -1.7 if o.side < 0 else 0.)
 	burst(o.dst, G, 8)
 
 
@@ -590,8 +637,8 @@ func step_game(dt):
 	for o in shots.duplicate():
 		var firing = o.age < 0.
 		o.age += dt
-		if firing and o.age >= 0. and o.k in [2, 4]:
-			sound[5 if o.k == 2 else 6].play()
+		if firing and o.a.alive and o.age >= 0. and o.k in [2, 4]:
+			play_field_cue(5 if o.k == 2 else 6, o["from"].x, -1.7 if o.side < 0 else 0.)
 		if firing and not o.a.alive:
 			shots.erase(o)
 			continue

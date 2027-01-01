@@ -44,6 +44,21 @@ def main():
     for name in sorted(expected):
         verify(args.dir / name)
     print(f"PASS: {len(expected)} game cues, PCM/headroom/quiet-tail checks.")
+    battlefield = Path(__file__).resolve().parents[1] / "kale/game"
+    if battlefield.is_dir():
+        fingerprints = set()
+        for idx in range(8):
+            path = battlefield / f"{idx}.wav"
+            with wave.open(str(path), "rb") as handle:
+                assert (handle.getnchannels(),handle.getframerate(),handle.getsampwidth()) == (1,44100,2)
+                frames = handle.getnframes()
+                assert 3500 < frames < 66000
+                signal = struct.unpack("<%dh" % frames,handle.readframes(frames))
+            assert max(map(abs,signal[-220:])) == 0 and signal[0] == 0
+            assert 0.24 < max(map(abs,signal))/32768.0 < 0.80
+            fingerprints.add(hashlib.sha256(path.read_bytes()).digest())
+        assert len(fingerprints)==8
+        print("PASS: 8 distinct battle cues, mono PCM, headroom, fades.")
 
 if __name__ == "__main__":
     main()

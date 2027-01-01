@@ -54,7 +54,7 @@ def launch(label):
 if __name__ == '__main__':
     OUTPUT.mkdir(exist_ok=True)
     adb('wait-for-device')
-    adb('install','-r','phone/Kelime-Tahti-v75.apk',timeout=180)
+    adb('install','-r','Kelime-Tahti-v76-ARM64.apk',timeout=180)
     adb('logcat','-b','crash','-c')
     adb('shell','input','keyevent','KEYCODE_WAKEUP')
     adb('shell','wm','dismiss-keyguard')
