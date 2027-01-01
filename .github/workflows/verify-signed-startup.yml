@@ -1,7 +1,7 @@
-name: Verify signed ARM64 V75 to V76 update
+name: Verify signed ARM64 V76 to V77 update
 on:
   push:
-    branches: [codex/kt76-atolye-kulup-ses]
+    branches: [codex/kt77-oyunlar-gorevler]
     paths: ['.github/workflows/verify-signed-startup.yml', 'scripts/verify_arm64_upgrade.py']
 permissions:
   contents: read
@@ -17,18 +17,18 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 53136382816
-          name: Android-ARM64-75
+          run-id: 53169713077
+          name: Phone-v76
           path: old
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 53169713077
-          name: Phone-v76
+          run-id: 53211326456
+          name: Phone-v77
           path: new
       - name: Verify both artifacts
         run: |
-          echo '7ae276a782d5739334eeee78acaac5014cde939b948a912f860c05fc0975a2cb  old/Kelime-Tahti-v75-ARM64.apk' | sha256sum -c -
+          echo '871044e3e2e22834c37acedc5c5386a44362585ae72e50e80f7712b14966cecc  old/Kelime-Tahti-v76-ARM64.apk' | sha256sum -c -
           (cd new && sha256sum -c SHA256.txt)
       - name: Enable emulator hardware acceleration
         run: |
@@ -49,69 +49,71 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Upgrade-76
+          name: Upgrade-77
           path: startup/*.png
           retention-days: 3
       - name: Make the APK downloadable without a ZIP
         uses: actions/upload-artifact@v7
         id: direct
         with:
-          path: new/Kelime-Tahti-v76-ARM64.apk
+          path: new/Kelime-Tahti-v77-ARM64.apk
           archive: false
           retention-days: 14
           if-no-files-found: error
       - name: Retrieve the unarchived APK and verify every byte
         uses: actions/download-artifact@v8
         with:
-          name: Kelime-Tahti-v76-ARM64.apk
+          name: Kelime-Tahti-v77-ARM64.apk
           path: roundtrip
       - name: Check unarchived download
         run: |
-          cmp new/Kelime-Tahti-v76-ARM64.apk roundtrip/Kelime-Tahti-v76-ARM64.apk
-          sha256sum roundtrip/Kelime-Tahti-v76-ARM64.apk
-          stat -c "direct bytes %s" roundtrip/Kelime-Tahti-v76-ARM64.apk
+          cmp new/Kelime-Tahti-v77-ARM64.apk roundtrip/Kelime-Tahti-v77-ARM64.apk
+          sha256sum roundtrip/Kelime-Tahti-v77-ARM64.apk
+          stat -c "direct bytes %s" roundtrip/Kelime-Tahti-v77-ARM64.apk
           echo "PASS APK download ${{ steps.direct.outputs.artifact-url }}"
   preview:
+    needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 9
     steps:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 53169712841
-          name: Android-76-check
+          run-id: 53212418801
+          name: Android-77-check
           path: qa
       - name: Assemble Android screen captures
         run: |
           command -v montage >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y imagemagick)
           cd qa/device
-          if [ -s press-failure.png ]; then
-            convert press-failure.png -resize 528x1200 -quality 90 jpg:- | base64 -w 2048 | sed 's|^|REVIEW duplicate |'
-          fi
           if grep -Fq com.sonharf.game crash.log; then grep com.sonharf.game crash.log | head -6 ; exit 1 ; fi
-          for f in guild-76 styled typed saved; do
+          for f in home games obi puzzle; do
             test -s "$f.png"
           done
-          montage guild-76.png styled.png typed.png saved.png -tile 2x2 -geometry '900x2000+5+5' -background '#06262c' -quality 94 ../../Kelime-Tahti-v76-Ekranlar.jpg
-          identify ../../Kelime-Tahti-v76-Ekranlar.jpg
+          # Show the game surfaces, without the emulator clock or Android navigation keys.
+          for f in home games obi puzzle; do
+            convert "$f.png" -crop 1080x2211+0+63 +repage "$f-frame.png"
+          done
+          montage home-frame.png games-frame.png obi-frame.png puzzle-frame.png -tile 2x2 -geometry '900x2000+5+5' -background '#06262c' -quality 94 ../../Kelime-Tahti-v77-Ekranlar.jpg
+          identify ../../Kelime-Tahti-v77-Ekranlar.jpg
           cd ../..
-          sha256sum Kelime-Tahti-v76-Ekranlar.jpg
+          sha256sum Kelime-Tahti-v77-Ekranlar.jpg
       - name: Make the image downloadable without a ZIP
         uses: actions/upload-artifact@v7
         id: direct
         with:
-          path: Kelime-Tahti-v76-Ekranlar.jpg
+          path: Kelime-Tahti-v77-Ekranlar.jpg
           archive: false
           retention-days: 14
           if-no-files-found: error
       - name: Retrieve the unarchived image and verify every byte
         uses: actions/download-artifact@v8
         with:
-          name: Kelime-Tahti-v76-Ekranlar.jpg
+          name: Kelime-Tahti-v77-Ekranlar.jpg
           path: roundtrip
       - name: Check unarchived download
         run: |
-          cmp Kelime-Tahti-v76-Ekranlar.jpg roundtrip/Kelime-Tahti-v76-Ekranlar.jpg
-          sha256sum roundtrip/Kelime-Tahti-v76-Ekranlar.jpg
-          stat -c "direct bytes %s" roundtrip/Kelime-Tahti-v76-Ekranlar.jpg
+          cmp Kelime-Tahti-v77-Ekranlar.jpg roundtrip/Kelime-Tahti-v77-Ekranlar.jpg
+          sha256sum roundtrip/Kelime-Tahti-v77-Ekranlar.jpg
+          stat -c "direct bytes %s" roundtrip/Kelime-Tahti-v77-Ekranlar.jpg
           echo "PASS image download ${{ steps.direct.outputs.artifact-url }}"

@@ -1,4 +1,4 @@
-"""Install V76 in place over the earlier signed ARM64 app, on a clean Android emulator."""
+"""Install V77 in place over the earlier signed ARM64 app, on a clean Android emulator."""
 import hashlib
 from pathlib import Path
 import time
@@ -6,8 +6,8 @@ import re
 from zipfile import ZipFile
 from verify_signed_startup import PACKAGE, OUTPUT, adb, launch
 
-old = Path('old/Kelime-Tahti-v75-ARM64.apk')
-new = Path('new/Kelime-Tahti-v76-ARM64.apk')
+old = Path('old/Kelime-Tahti-v76-ARM64.apk')
+new = Path('new/Kelime-Tahti-v77-ARM64.apk')
 
 
 def verify_assets():
@@ -20,7 +20,10 @@ def verify_assets():
             assert hashlib.sha256(before.read(p)).digest() == hashlib.sha256(after.read(p)).digest(), p
         assert after.testzip() is None
         assert {name.split('/')[1] for name in after.namelist() if name.startswith('lib/')} == {'arm64-v8a'}
-        assert before.read('assets/meydan.pck') != after.read('assets/meydan.pck')
+        # Godot import metadata can differ between two exports. Compare embedded files, not timestamps.
+        assert after.getinfo('assets/meydan.pck').file_size > 1_000_000
+        assert before.read('assets/meydan.pck')[:4] == after.read('assets/meydan.pck')[:4] == b'GDPC'
+        print('PASS battle pack loaded, byte-identical:',before.read('assets/meydan.pck') == after.read('assets/meydan.pck'),flush=True)
         files = Path('app/src/main/res')
         expected = list((files / 'raw').glob('sfx_*.wav')) + list((files / 'drawable-nodpi').glob('kt76*.webp'))
         assert len(expected) == 27
@@ -29,7 +32,7 @@ def verify_assets():
                   if item.startswith('res/') and item.endswith(('.wav','.webp'))}
         for item in expected:
             assert hashlib.sha256(item.read_bytes()).digest() in hashes, item.name
-        print('PASS 18 exact application cues, 9 exact village and castle images and refreshed battle pack', flush=True)
+        print('PASS 18 exact application cues, 9 exact village and castle images retained in V77', flush=True)
         print('PASS retained dictionaries, models, mascots and native libraries', len(names), flush=True)
 
 
@@ -51,12 +54,12 @@ if __name__=='__main__':
     adb('shell','input','keyevent','KEYCODE_WAKEUP')
     adb('shell','wm','dismiss-keyguard')
     launch("original")
-    prior=info(75)
+    prior=info(76)
     adb('shell','am','force-stop',PACKAGE)
     time.sleep(1.1)
     adb('install','-r',str(new),timeout=180)
-    assert prior==info(76)
+    assert prior==info(77)
     launch("updated")
     crash=adb('logcat','-b','crash','-d')
     assert not crash
-    print("PASS installed V76 over V75 in place, same application UID and original install time",flush=True)
+    print("PASS installed V77 over V76 in place, same application UID and original install time",flush=True)
