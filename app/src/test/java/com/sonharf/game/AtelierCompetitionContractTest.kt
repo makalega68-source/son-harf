@@ -19,9 +19,14 @@ class AtelierCompetitionContractTest {
         assertTrue(screen.contains("AtelierCompetitionBackend.startDaily(language, roundSeconds)"))
         assertTrue(screen.contains("AtelierCompetitionBackend.finishDaily(lang, duration, day, finished.score, finished.words, finished.completedTasks)"))
         assertTrue(screen.contains("if (mode == AtelierMode.DAILY) AtelierRivalStrip(raceBoard, current.score)"))
-        // The workshop lobby no longer offers the daily race: only practice and the tournament.
-        assertFalse(comp.contains("sh(\"Günlük Yarışa Başla\", \"Start the Daily Race\")"))
-        assertTrue(comp.contains("sh(\"Serbest Antrenman\", \"Free Practice\")"))
+        // The lobby must expose the official race, without consuming an attempt on the initial tap.
+        assertTrue(comp.contains("DuelAction({confirmDaily=true}"))
+        assertTrue(comp.contains("if(online && confirmDaily)"))
+        assertTrue(comp.contains("onClick={confirmDaily=false;onDaily()}"))
+        assertTrue(comp.contains("onClick={confirmDaily=false}"))
+        assertTrue(comp.contains("DuelAction(onPractice"))
+        assertTrue(comp.contains("Serbest antrenman"))
+        assertTrue(comp.contains("Free practice"))
         val proof = source("../supabase/migrations/20261228017000_atelier_daily_transcript_v3.sql")
         listOf("start_atelier_daily_v3", "finish_atelier_daily_v3").forEach {
             assertTrue(backend.contains("\"$it\""))

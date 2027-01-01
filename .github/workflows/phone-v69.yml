@@ -10,6 +10,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: signed-kt77-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   phone:
     runs-on: ubuntu-latest
