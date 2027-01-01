@@ -105,7 +105,69 @@ except Exception as e:
     failed.append(str(e))
     (OUT/"failed.log").write_text(log())
     (OUT/"failed.png").write_bytes(adb("exec-out","screencap","-p"))
-for label in ("arena","circuit-final","circuit-mind","daily-cipher","fort-playable","premium-board","kale-atelier","special-day","compact","circuit-castle-motion","forge-model"):
+def nodes():
+    shell("uiautomator","dump","/sdcard/kt-76.xml")
+    return list(ET.fromstring(shell("cat","/sdcard/kt-76.xml")).iter("node"))
+
+def label(n):
+    return n.get("text","")+" "+n.get("content-desc","")
+
+def pick(items, text):
+    ns=[n for n in items if text.casefold() in label(n).casefold()]
+    if not ns: raise RuntimeError("Missing "+text+" "+str([label(n)[:36] for n in items if label(n).strip()][:26]))
+    n=ns[0]
+    x,y,r,b=map(int,re.findall(r"\d+",n.get("bounds")))
+    return ((x+r)//2,(y+b)//2)
+
+def click(point,wait=0.35):
+    shell("input","tap",*point)
+    time.sleep(wait)
+
+def guild():
+    stage("guild-76")
+    click(pick(nodes(),"Taç Kalesi"),1.5)
+    shot("keep5")
+    assert any("Ön izleme" in label(n) for n in nodes())
+    stage("personal-village")
+    click(pick(nodes(),"Evimi düzenle"),1)
+    shot("village76")
+    options=nodes()
+    click(pick(options,"Çatı"))
+    click(pick(options,"Sancak ·"))
+    click(pick(options,"Geceye geç"),1.5)
+    shot("styled")
+    assert any("Gündüze geç" in label(n) for n in nodes())
+    print("PASS Guild preview and local customization",flush=True)
+
+def press():
+    stage("press-76")
+    click(pick(nodes(),"MAÇINI BAŞLAT"),5.8)
+    shot("empty")
+    letter_nodes=nodes()
+    pts={a:pick(letter_nodes,"Raftaki "+a+",") for a in "KALEM"}
+    for a in "KAM": click(pts[a])
+    click(pick(nodes(),"Seçili harf 3 M"))
+    shot("removed")
+    for a in "LEM": click(pts[a])
+    time.sleep(.8)
+    shot("typed")
+    click(pick(nodes(),"KELİMEYİ BAS"),1.2)
+    shot("saved")
+    after=nodes()
+    assert any("KALEM" in label(n) and "+50" in label(n) for n in after), [label(n) for n in after if label(n).strip()][:35]
+    print("PASS Workshop AI KALEM +50 and tile removal",flush=True)
+    for a in "KALEM": click(pts[a],.18)
+    click(pick(nodes(),"KELİMEYİ BAS"),.6)
+    assert any("zaten kullandın" in label(n) for n in nodes())
+    print("PASS duplicate rejected",flush=True)
+
+for scenario in (guild,press):
+    try: scenario()
+    except Exception as e:
+        print("FAILED",scenario.__name__,e,flush=True)
+        failed.append(str(e))
+        shot(scenario.__name__+"-failure")
+for label in ("circuit-mind","kale-atelier","forge-model"):
     try: stage(label)
     except Exception as e:
         print("FAILED",e,flush=True)

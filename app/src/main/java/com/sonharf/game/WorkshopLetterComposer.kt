@@ -53,9 +53,10 @@ internal fun workshopSelectionWord(letters: String, slots: List<Int>, language: 
         if (language == "en") java.util.Locale.ENGLISH else java.util.Locale.forLanguageTag("tr"))
 
 @Composable internal fun WorkshopLetterComposer(letters: String, word: String, language: String,
-    enabled: Boolean, onWord: (String) -> Unit, onSubmit: () -> Unit, compact: Boolean = false) {
+    enabled: Boolean, onWord: (String) -> Unit, onSubmit: () -> Unit, compact: Boolean = false,
+    press: PressReceipt? = null, practice: Boolean = false) {
     var order by remember(letters) { mutableStateOf(letters.indices.toList()) }
-    val gap = if (compact) 5.dp else 9.dp
+    val gap = if (compact) 4.dp else if (press!=null) 7.dp else 9.dp
     var selection by remember(letters, language) { mutableStateOf(workshopSelectionFor(letters, word, emptyList(), language)) }
     var emittedWord by remember(letters, language) { mutableStateOf(word) }
     // Reset/reconcile only when the parent changes the word (e.g. after a successful submit).
@@ -74,26 +75,48 @@ internal fun workshopSelectionWord(letters: String, slots: List<Int>, language: 
     Surface(color = CircuitSurface, shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
         border = BorderStroke(1.dp, CircuitGold.copy(alpha = .35f))) {
         Column(Modifier.fillMaxWidth().padding(horizontal=13.dp, vertical=gap), verticalArrangement = Arrangement.spacedBy(gap)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(visibleWord.ifBlank { sh("KELİMENİ KUR", "BUILD YOUR WORD") }, color = CircuitHeading,
-                fontWeight = FontWeight.Black, fontSize = 16.sp, modifier = Modifier.weight(1f), maxLines = 1)
-            Text(if (visibleWord.length >= 3) sh("Olası +${visibleWord.length*10}", "Up to +${visibleWord.length*10}") else sh("En az 3 harf", "3+ letters"),
-                fontSize = 12.sp, fontWeight = FontWeight.Bold, color = CircuitPlayer)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                repeat(7) { index ->
-                    val glyph = visibleWord.getOrNull(index)?.toString().orEmpty()
-                    Box(Modifier.weight(1f).heightIn(max = if (compact) 42.dp else 56.dp).aspectRatio(1f).clickable(enabled = enabled && glyph.isNotEmpty()) {
-                        if (index in visibleSelection.indices) { update(visibleSelection.filterIndexed { i, _ -> i != index }); SonHarfSoundFx.typingClick() }
-                    }, contentAlignment = Alignment.Center) {
-                        if (glyph.isEmpty()) Surface(Modifier.fillMaxSize().padding(2.dp), shape = RoundedCornerShape(10.dp),
-                            color = CircuitRaised, border = BorderStroke(1.dp, CircuitBorder)) {}
-                        else DuelDie(glyph, CircuitBlue, CircuitInk, Modifier.fillMaxSize(), gold = false,
-                            large = false, description = sh("Seçili harf ${index + 1} $glyph", "Selected letter ${index + 1} $glyph"), pitch = { 6f }, yaw = { 0f })
+            if (press != null) {
+                WorkshopMachine(visibleWord,press,enabled,compact) { index ->
+                    if (index in visibleSelection.indices) {
+                        update(visibleSelection.filterIndexed { i, _ -> i != index })
+                        SonHarfSoundFx.puzzleTap()
                     }
                 }
+                val caption = when {
+                    visibleWord.isEmpty() && press.sequence>0L && press.word.isNotEmpty() ->
+                        press.word + sh(" basıldı", " printed")
+                    visibleWord.isEmpty() -> sh("Alttan en az 3 harf seç","Choose 3 or more tiles below")
+                    visibleWord.length<3 -> sh("${3-visibleWord.length} harf daha seç", "Pick ${3-visibleWord.length} more")
+                    else -> sh("Üstteki harfe dokunarak sil","Tap a letter above to remove it")
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal=2.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Text(caption,Modifier.weight(1f),color=CircuitText,fontSize=12.sp,fontWeight=FontWeight.SemiBold,
+                        maxLines=2,overflow=TextOverflow.Ellipsis)
+                    if (!practice && visibleWord.length>=3) Text(sh("Olası +${visibleWord.length*10}","Up to +${visibleWord.length*10}"),
+                        color=CircuitPlayer,fontWeight=FontWeight.Black,fontSize=13.sp)
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(visibleWord.ifBlank { sh("KELİMENİ KUR", "BUILD YOUR WORD") }, color = CircuitHeading,
+                    fontWeight = FontWeight.Black, fontSize = 16.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                Text(if (visibleWord.length >= 3) sh("Olası +${visibleWord.length*10}", "Up to +${visibleWord.length*10}") else sh("En az 3 harf", "3+ letters"),
+                    fontSize = 12.sp, fontWeight = FontWeight.Bold, color = CircuitPlayer)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    repeat(7) { index ->
+                        val glyph = visibleWord.getOrNull(index)?.toString().orEmpty()
+                        Box(Modifier.weight(1f).heightIn(max = if (compact) 42.dp else 56.dp).aspectRatio(1f).clickable(enabled = enabled && glyph.isNotEmpty()) {
+                            if (index in visibleSelection.indices) { update(visibleSelection.filterIndexed { i, _ -> i != index }); SonHarfSoundFx.typingClick() }
+                        }, contentAlignment = Alignment.Center) {
+                            if (glyph.isEmpty()) Surface(Modifier.fillMaxSize().padding(2.dp), shape = RoundedCornerShape(10.dp),
+                                color = CircuitRaised, border = BorderStroke(1.dp, CircuitBorder)) {}
+                            else DuelDie(glyph, CircuitBlue, CircuitInk, Modifier.fillMaxSize(), gold = false,
+                                large = false, description = sh("Seçili harf ${index + 1} $glyph", "Selected letter ${index + 1} $glyph"), pitch = { 6f }, yaw = { 0f })
+                        }
+                    }
+                }
+                Text(sh("Silmek için üstteki harfe dokun", "Tap a selected letter to remove it"), color = CircuitMuted, fontSize = 11.sp)
             }
-            Text(sh("Silmek için üstteki harfe dokun", "Tap a selected letter to remove it"), color = CircuitMuted, fontSize = 11.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 order.forEach { index ->
                     val ch = letters[index]
@@ -116,12 +139,12 @@ internal fun workshopSelectionWord(letters: String, slots: List<Int>, language: 
                 },enabled = enabled,modifier = Modifier.clip(CircleShape).background(CircuitRaised)) {
                     Icon(Icons.Rounded.Shuffle, sh("Harfleri karıştır","Shuffle tiles"), tint = CircuitPlayer)
                 }
-                OutlinedButton(onClick = { update(emptyList()) }, enabled = enabled && visibleWord.isNotEmpty(), modifier = Modifier.weight(1f).height(48.dp), contentPadding = PaddingValues(horizontal=2.dp)) {
+                OutlinedButton(onClick = { update(emptyList()); SonHarfSoundFx.puzzleTap() }, enabled = enabled && visibleWord.isNotEmpty(), modifier = Modifier.weight(1f).height(48.dp), contentPadding = PaddingValues(horizontal=2.dp)) {
                     Text(sh("TEMİZLE", "CLEAR"), color = CircuitHeading, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Button(onClick = onSubmit, enabled = enabled && visibleWord.length >= 3 && CircuitRules.fits(visibleWord, letters, language),
                     modifier = Modifier.weight(1.51f).height(48.dp), contentPadding = PaddingValues(horizontal=3.dp), colors = ButtonDefaults.buttonColors(containerColor = CircuitGold, contentColor = CircuitInk)) {
-                    Text(sh("GÖNDER", "SEND"), fontWeight = FontWeight.Black, fontSize=15.sp, maxLines=1)
+                    Text(if(press!=null)sh("KELİMEYİ BAS","PRINT WORD") else sh("GÖNDER", "SEND"), fontWeight = FontWeight.Black, fontSize=if(press==null)15.sp else 13.sp, maxLines=1)
                 }
             }
         }

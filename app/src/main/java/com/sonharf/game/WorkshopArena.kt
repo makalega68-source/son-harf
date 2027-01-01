@@ -1,7 +1,5 @@
 package com.sonharf.game
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -24,8 +22,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sonharf.game.data.*
-import kotlin.math.cos
-import kotlin.math.sin
 
 internal data class WorkshopRun(val count: Int = 0, val at: Long = -1L) {
     fun accept(now: Long) = WorkshopRun(if (at >= 0 && now - at in 0L..6_000L) count + 1 else 1, now)
@@ -48,7 +44,6 @@ internal fun workshopPaceShare(mine: Int, rival: Int?): Float {
     }
     val rival = room.rivalCount
     var run by remember { mutableStateOf(WorkshopRun()) }
-    val light = arenaLightEffects()
     val last = seconds in 1..10 && countdown == 0
     var previousRival by remember { mutableStateOf(rival) }
     LaunchedEffect(rival) {
@@ -65,8 +60,8 @@ internal fun workshopPaceShare(mine: Int, rival: Int?): Float {
     }
     val accent = if (last) CircuitOpponent else CircuitHeading
     BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(CircuitBackground, CircuitRaised, CircuitBackground)))) {
-        val space = maxHeight
-        val compact = maxHeight < 605.dp
+        val short = maxHeight < 530.dp
+        val compact = maxHeight < 640.dp || maxWidth > 440.dp
         val tiny = maxHeight < 485.dp
         val gap = if (compact) 4.dp else 8.dp
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -132,91 +127,59 @@ internal fun workshopPaceShare(mine: Int, rival: Int?): Float {
                     drawLine(CircuitRed, Offset(x,center.y), Offset(size.width,center.y), size.height*.72f)
                     drawCircle(CircuitText, size.height*.5f, Offset(x.coerceIn(size.height/2,size.width-size.height/2),center.y))
                 }
-                if (!tiny) {
-                    ForgeStage(circuitUpper(room.letters,room.language), accepted, event, run.count, light, Modifier.fillMaxWidth()
-                        .height((space * (if (compact) .216f else .37f)).coerceIn(94.dp,305.dp)))
+                val receipt = mine.firstOrNull { event > 0L && accepted.isNotBlank() &&
+                    CircuitRules.normalize(it.word,room.language)==CircuitRules.normalize(accepted,room.language) }
+                val issue = notice.isNotBlank()
+                val message = when {
+                    issue -> notice
+                    countdown > 0 -> sh("Aynı 7 harf. Farklı kelimeler bul.","Same 7 tiles. Find different words.")
+                    seconds == 0 -> sh("Süre doldu · Sonuç doğrulanıyor","Time's up · Checking scores")
+                    else -> sh("Harf başına 10 puan. Ortak kelimeler 0 puan.",
+                        "10 points per letter. Shared words score zero.")
                 }
-                Text(when {
-                    notice.isNotBlank() -> notice
-                    countdown > 0 -> sh("Aynı 7 harf. Ortak kelimeler sıfır puan.", "Same 7 letters. Shared words score zero.")
-                    seconds == 0 -> sh("Süre doldu · Sonuç doğrulanıyor","Time's up · Verifying the result")
-                    else -> sh("Kelimeler süre bitene kadar gizli.","Words stay hidden until time is up.")
-                }, color = if (notice.isNotEmpty() && word.isNotEmpty()) CircuitOpponent else CircuitMuted,
-                    fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 15.sp,
-                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                if (!short || issue) Text(message, color = if (issue) CircuitOpponent else CircuitMuted,
+                    fontWeight=FontWeight.SemiBold,fontSize=12.sp,lineHeight=16.sp,
+                    textAlign=TextAlign.Center,modifier=Modifier.fillMaxWidth())
                 if (mine.isNotEmpty()) {
-                    val wordList = rememberLazyListState()
-                    LaunchedEffect(mine.size) {
-                        if (mine.isNotEmpty()) {
-                            if (light) wordList.scrollToItem(mine.lastIndex)
-                            else wordList.animateScrollToItem(mine.lastIndex)
+                    val ordered = if(receipt==null) mine else listOf(receipt) + mine.filterNot { it == receipt }
+                    val list = rememberLazyListState()
+                    LaunchedEffect(mine.size) { list.scrollToItem(0) }
+                    if (!compact) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                        Text(sh("Bastığın kelimeler","Your printed words"),Modifier.weight(1f),color=CircuitText,
+                            fontWeight=FontWeight.Bold,fontSize=13.sp)
+                        if(run.count>=2) Text(sh("${run.count} kelimelik seri","${run.count} in a row"),color=CircuitHeading,
+                            fontSize=12.sp,fontWeight=FontWeight.Black)
+                    }
+                    LazyRow(Modifier.fillMaxWidth(),state=list,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                        items(ordered.size) { i ->
+                            val move = ordered[i]
+                            val hit = move == receipt
+                            Row(Modifier.clip(RoundedCornerShape(11.dp))
+                                .background(if(hit) CircuitGold else CircuitRaised)
+                                .padding(horizontal=10.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
+                                if(hit) Icon(Icons.Rounded.Check,null,Modifier.size(17.dp),tint=CircuitInk)
+                                Text(circuitUpper(move.word,room.language) + if(move.points >= 0) "  +${move.points}" else "",
+                                    color=if(hit) CircuitInk else CircuitPlayer,fontWeight=FontWeight.Black,fontSize=13.sp)
+                            }
                         }
                     }
-                    LazyRow(Modifier.fillMaxWidth(), state = wordList,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(mine.size) { index ->
-                            val move = mine[index]
-                            Text(circuitUpper(move.word, room.language) + "  +${move.points}", color = CircuitPlayer,
-                                fontWeight = FontWeight.Bold, fontSize = 12.sp,
-                                modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(CircuitRaised).padding(horizontal=11.dp,vertical=7.dp))
-                        }
-                    }
-                } else if (!compact) {
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(CircuitSurface)
-                        .padding(10.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.AutoAwesome, null, tint = CircuitHeading, modifier = Modifier.size(16.dp))
-                        Text(sh("  Harf başına 10  ·  Ortak kelime 0","  Unique words +10 per letter  ·  Shared 0"),
-                            color = CircuitHeading, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
+                } else if (!compact && !issue) {
+                    Text(sh("Taşları dizip kelimeyi bas. Kabul edilirse burada görünecek.",
+                        "Build and print a word. Accepted words appear here."),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(CircuitSurface)
+                            .padding(horizontal=15.dp,vertical=10.dp),color=CircuitHeading,
+                        textAlign=TextAlign.Center,lineHeight=18.sp,fontSize=13.sp,fontWeight=FontWeight.Bold)
                 }
                 if (word.length >= 3 && notice.contains(sh("sözlüğ","dictionary"), ignoreCase = true))
                     WordReviewButton(word,room.language)
             }
-            WorkshopLetterComposer(room.letters, word, room.language, enabled, onWord, onSubmit, compact)
-        }
-    }
-}
-
-@Composable private fun ForgeStage(letters: String, accepted: String, event: Long, combo: Int, light: Boolean, modifier: Modifier) {
-    val progress = remember { Animatable(1f) }
-    LaunchedEffect(event) {
-        if (event > 0 && !light) { progress.snapTo(0f); progress.animateTo(1f, tween(940)) }
-    }
-    Box(modifier.clip(RoundedCornerShape(20.dp)).border(1.dp, CircuitBorder,RoundedCornerShape(20.dp))) {
-        WorkshopMachine(letters,event,light)
-        if(!light) ArenaEmbers(Modifier.matchParentSize(),combo>=3)
-        Canvas(Modifier.fillMaxSize()) {
-            val p = progress.value
-            val cx = center.x
-            val cy = size.height*.68f
-            for (sign in listOf(-1,1)) {
-                val c = if (sign < 0) CircuitBlue else CircuitRed
-                val edge = cx + sign*size.width*.42f
-                for (n in -2..2) {
-                    val y = center.y + n * size.height*.095f
-                    drawLine(c.copy(.16f), Offset(edge-sign*6.dp.toPx(), y-4.dp.toPx()),Offset(edge,y),2.dp.toPx())
-                    drawLine(c.copy(.16f), Offset(edge, y), Offset(edge-sign*6.dp.toPx(),y+4.dp.toPx()),2.dp.toPx())
+            val stamped = if (event>0 && accepted.isNotBlank()) circuitUpper(accepted,room.language) else ""
+            Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
+                Box(Modifier.widthIn(max=if(short) 330.dp else 452.dp)) {
+                    WorkshopLetterComposer(room.letters,word,room.language,enabled,onWord,onSubmit,compact,
+                        press=PressReceipt(stamped,event))
                 }
             }
-            if (p > .1f && p < 1f) {
-                val t = (p-.1f)/.9f
-                drawCircle(Brush.radialGradient(listOf(CircuitGold.copy((1f-t)*.66f), Color.Transparent),Offset(cx,cy), size.height*.6f),
-                    size.height*.6f,Offset(cx,cy))
-                for (i in 0 until 18) {
-                    val a = i*2.4f
-                    val v = Offset(cos(a)*size.width*.38f, sin(a)*size.height*.46f)
-                    val tip = Offset(cx,cy)+v*t+Offset(0f, size.height*(.29f*t*t-.26f*t))
-                    drawLine((if(i%3==0) CircuitBlue else CircuitGold).copy(1f-t), tip, tip+v*.044f, 2.dp.toPx(), StrokeCap.Round)
-                }
-            }
-        }
-        if (event > 0 && accepted.isNotEmpty() && combo > 0) {
-            Text(if (combo >= 2) sh("SERİ · $combo","STREAK · $combo") else "+${accepted.length * 10}",
-                color = CircuitInk, fontWeight = FontWeight.Black, fontSize = 12.sp,
-                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).graphicsLayer {
-                    val scale = 1f + .18f*sin(progress.value*Math.PI).toFloat()
-                    scaleX = scale; scaleY = scale
-                }.clip(RoundedCornerShape(10.dp)).background(CircuitGold).padding(horizontal=9.dp,vertical=4.dp))
         }
     }
 }

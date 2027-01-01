@@ -162,15 +162,18 @@ private fun WorkshopAiLevel.label() = when (this) {
                         val rejected = current.submit(word, SystemClock.elapsedRealtime() - startClock)
                         view = current.view()
                         if (rejected == null) {
-                            accepted = word; word = ""; burst++; notice = sh("Kelime kabul edildi", "Word accepted")
+                            accepted = word; word = ""; burst++; notice = ""
                             SonHarfSoundFx.pressStrike()
-                        } else notice = when (rejected) {
+                        } else {
+                            SonHarfSoundFx.puzzleError()
+                            notice = when (rejected) {
                             WorkshopAiReject.NOT_STARTED -> sh("Ortak başlangıcı bekle.", "Wait for the shared start.")
                             WorkshopAiReject.ROUND_OVER -> ""
                             WorkshopAiReject.TOO_SHORT -> sh("En az 3 harfli kelime kur.", "Build a word of at least 3 letters.")
                             WorkshopAiReject.LETTERS -> sh("Yalnız raftaki harfleri verilen sayıda kullan.", "Use only the available rack letters and counts.")
                             WorkshopAiReject.DICTIONARY -> sh("Kelime oyun sözlüğünde bulunamadı.", "Word not found in the game dictionary.")
                             WorkshopAiReject.DUPLICATE -> sh("Bu kelimeyi zaten kullandın.", "You already used this word.")
+                        }
                         }
                     })
             }

@@ -24,8 +24,11 @@ android {
         applicationId = "com.sonharf.game"
         minSdk = 26
         targetSdk = 36
-        versionCode = 75
-        versionName = "1.0.38"
+        if (providers.gradleProperty("ktPhoneArm64").orNull == "true") {
+            ndk { abiFilters.add("arm64-v8a") }
+        }
+        versionCode = 76
+        versionName = "1.0.39"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         val supabaseUrl = providers.gradleProperty("SON_HARF_SUPABASE_URL")

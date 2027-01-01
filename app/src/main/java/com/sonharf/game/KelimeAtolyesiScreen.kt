@@ -655,7 +655,7 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
                     mode == AtelierMode.LOBBY -> sh("Bugünün yarışına hazır mısın? Herkes aynı harflerle!", "Ready for today's race? Same letters for everyone!")
                     current?.over == true -> sh("Tur bitti.", "Round over.")
                     hintText != null -> hintText!!
-                    else -> sh("Harflere dokun, kelimeni kur.", "Tap letters to build your word.")
+                    else -> sh("En az 3 harf seç, kelimeni bas.", "Choose 3 or more letters and print.")
                 },
                 hintsLeft = if (current != null && !current.over) hintsLeft + bankedHints else 0,
                 canBuyHint = atelierAllowsPurchasedHints(mode == AtelierMode.PRACTICE) && current != null && !current.over && !hintBought,
@@ -758,7 +758,7 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
                     }
                     AtelierActions(
                         canClear = current.picked.isNotEmpty() && !busy && !hintLoading,
-                        canSubmit = current.picked.isNotEmpty() && !busy && !hintLoading,
+                        canSubmit = current.picked.size >= KelimeAtolyesiEngine.MIN_WORD && !busy && !hintLoading,
                         onClear = { if (!busy && !hintLoading) { flight.cancel(); state = state?.clearPicks() } },
                         onShuffle = {
                             SonHarfSoundFx.puzzleTap()
@@ -1063,57 +1063,16 @@ private fun AtelierSlot(state: AtelierState, language: String, flight: WorkshopF
     LaunchedEffect(shakeNonce) {
         if (shakeNonce > 0) for (x in listOf(7f, -6f, 4f, -2f, 0f)) shake.animateTo(x, tween(45))
     }
-    Column(Modifier.fillMaxWidth().graphicsLayer { translationX = shake.value }, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Box(Modifier.fillMaxWidth()) {
-            AtelierPressRail(gainNonce)
-            if(!arenaLightEffects()) DuelSparks(if(gainNonce>0)gainNonce.toLong() else null,Color(0xFFFFBE52),Modifier.matchParentSize(),landing=true)
-        }
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val gap = 6.dp
-            val cell = min(46.dp, (maxWidth - gap * 6) / 7)
-            val letters = state.picked.mapNotNull { id -> state.pool.firstOrNull { it.id == id }?.letter }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally)) {
-                for (i in 0 until KelimeAtolyesiEngine.POOL_SIZE) {
-                    val letter = letters.getOrNull(i)
-                    Box(
-                        Modifier
-                            .size(cell).then(flight.target(i, source = false))
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(arenaTileBrush(if (letter != null) AtelierUi.Cream else AtelierUi.WoodTop.copy(alpha = .7f)))
-                            .arenaTileFinish()
-                            .border(
-                                1.dp,
-                                if (letter != null) AtelierUi.Green.copy(alpha = .75f) else AtelierUi.TileEdge.copy(alpha = .55f),
-                                RoundedCornerShape(10.dp),
-                            )
-                            .then(if (letter != null) Modifier.clickable { onUnpick(i) } else Modifier),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (letter != null && !flight.moving(state.picked[i])) {
-                            val glyph = KelimeAtolyesiEngine.display(letter, language)
-                            DuelDie(glyph, AtelierUi.Gold, Color(0xFF39200C), Modifier.fillMaxSize(),
-                                gold = true, large = true, description = sh("Seçili $glyph", "Selected $glyph"),
-                                pitch = { 10f }, yaw = { 0f })
-                        }
-                    }
-                }
-            }
-            // The score float: drawn above the slot, never intercepts touches.
-            if (gainNonce > 0) {
-                val rise = remember(gainNonce) { Animatable(0f) }
-                LaunchedEffect(gainNonce) { rise.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
-                Text(
-                    "+$gain",
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .graphicsLayer {
-                            translationY = -rise.value * 46f
-                            alpha = (1f - rise.value).coerceIn(0f, 1f)
-                        },
-                    color = AtelierUi.Green,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                )
+    val chosen = state.picked.mapNotNull { id -> state.pool.firstOrNull { it.id == id }?.letter }
+        .joinToString("") { KelimeAtolyesiEngine.display(it,language) }
+    val last = state.words.lastOrNull()?.let { KelimeAtolyesiEngine.display(it,language) }.orEmpty()
+    Box(Modifier.fillMaxWidth().graphicsLayer { translationX = shake.value },contentAlignment=Alignment.Center) {
+        Box(Modifier.widthIn(max=460.dp)) {
+            WorkshopMachine(chosen,PressReceipt(last,gainNonce.toLong()),true,true,flight,state.picked,onUnpick)
+            if(gainNonce > 0 && last.isNotBlank() && chosen.isEmpty()) {
+                Text("$last  +$gain",modifier=Modifier.align(Alignment.TopCenter).padding(top=3.dp)
+                    .clip(RoundedCornerShape(8.dp)).background(Color(0xF3142E30)).padding(horizontal=9.dp,vertical=2.dp),
+                    color=Color(0xFFFFEBC3),fontSize=13.sp,fontWeight=FontWeight.Black)
             }
         }
     }
@@ -1170,7 +1129,7 @@ private fun AtelierActions(canClear: Boolean, canSubmit: Boolean, onClear: () ->
                 disabledContentColor = Color.White.copy(alpha = .85f),
             ),
         ) {
-            Text(sh("Gönder", "Submit"), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(sh("Kelimeyi bas", "Print word"), fontSize = 14.sp, fontWeight = FontWeight.Bold,maxLines=1)
         }
     }
 }

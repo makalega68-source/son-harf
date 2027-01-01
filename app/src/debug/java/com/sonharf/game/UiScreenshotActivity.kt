@@ -257,6 +257,11 @@ private fun WalnutIvoryScreenshotFixture() {
   "club-prestige" -> Column(Modifier.fillMaxSize().background(SonHarfTheme.Background).statusBarsPadding().navigationBarsPadding().padding(12.dp)) {
       ClubProfilePrestigeCard(MyClubDto("club-fixture","Kuzey Kalesi","KK",memberCount=10),ClubEmblem("club-fixture","castle","forest"),ClubThroneState("w","w","end","now","club-fixture",ClubThroneOwner("club-fixture","Kuzey Kalesi"),"crowned")){}
   }
+  "guild-76" -> Column(Modifier.fillMaxSize().background(SonHarfTheme.Background).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+      ClubKeepCard(0,"shield","gold")
+      PersonalVillage("fixture","guild-76",0,listOf(100L,200L,300L))
+  }
+  "press-76" -> WorkshopAiScreen(onBack = {},rackFactory = { _, _ -> "kalemir" })
   "personal-village" -> Column(Modifier.fillMaxSize().background(SonHarfTheme.Background).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(12.dp)) {
       PersonalVillage("fixture","village",100,listOf(50L,100L))
   }
