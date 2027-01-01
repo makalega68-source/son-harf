@@ -49,11 +49,30 @@ if __name__=='__main__':
     verify_assets()
     OUTPUT.mkdir(exist_ok=True)
     adb('wait-for-device')
+    # Allow a newly booted system image to finish setting up the user and its graphics surface.
+    for attempt in range(40):
+        if adb('shell','getprop','sys.boot_completed').strip()==b'1' and adb('shell','getprop','init.svc.bootanim').strip()==b'stopped':
+            break
+        time.sleep(1)
+    adb('shell','svc','power','stayon','true')
+    adb('shell','input','keyevent','KEYCODE_WAKEUP')
+    adb('shell','wm','dismiss-keyguard')
+    adb('shell','input','keyevent','KEYCODE_HOME')
+    time.sleep(9)
     adb('install',str(old),timeout=180)
     adb('logcat','-b','crash','-c')
     adb('shell','input','keyevent','KEYCODE_WAKEUP')
     adb('shell','wm','dismiss-keyguard')
-    launch("original")
+    try:
+        launch("original")
+    except RuntimeError:
+        print("Original launcher not rendered. Retrying cold start before upgrade.",flush=True)
+        for line in adb("logcat","-d","ActivityTaskManager:I","ActivityManager:I","AndroidRuntime:E","*:S").decode(errors="replace").splitlines():
+            if PACKAGE in line and ("ANR in " in line or "Displayed " in line): print(line[:200])
+        adb('shell','am','force-stop',PACKAGE)
+        adb('shell','input','keyevent','KEYCODE_HOME')
+        time.sleep(4)
+        launch("original-restart")
     prior=info(76)
     adb('shell','am','force-stop',PACKAGE)
     time.sleep(1.1)

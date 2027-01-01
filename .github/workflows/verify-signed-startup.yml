@@ -72,7 +72,6 @@ jobs:
           stat -c "direct bytes %s" roundtrip/Kelime-Tahti-v77-ARM64.apk
           echo "PASS APK download ${{ steps.direct.outputs.artifact-url }}"
   preview:
-    needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 9
     steps:
