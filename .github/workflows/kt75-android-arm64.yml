@@ -1,0 +1,147 @@
+name: Kelime Tahti V75 private ARM64 download
+on:
+  push:
+    branches: ['codex/kt75-android-arm64-download']
+    paths: ['.github/workflows/kt75-android-arm64.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 53084224600
+          name: Phone-v75
+          path: universal
+      - name: Verify original signed V75 and prepare the Android build tools
+        run: |
+          set -euo pipefail
+          echo 'fffde15b2dffe461b3515ffb7b140edfa10e89125a14c1cb52b03614871b7534  universal/Kelime-Tahti-v75.apk' | sha256sum -c -
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          if [ ! -x "$BT/apksigner" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "build-tools;36.0.0"
+          fi
+          "$BT/apksigner" verify --verbose --print-certs universal/Kelime-Tahti-v75.apk > original-verification.txt
+          grep -Fi 'certificate SHA-256 digest: faa0dd15d803efc43541af3efed2d5e9ffb9b10fb138d83f36fa1acccfa073ef' original-verification.txt
+      - name: Package V75 application files for ARM64 phones
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import zipfile, hashlib
+          from pathlib import Path
+          with zipfile.ZipFile('universal/Kelime-Tahti-v75.apk') as source, zipfile.ZipFile('arm64-contents.apk','x') as out:
+              def include(n):
+                  if n in ['META-INF/MANIFEST.MF','META-INF/KELIMETA.SF','META-INF/KELIMETA.RSA']:
+                      return False
+                  return not n.startswith('lib/') or n.startswith('lib/arm64-v8a/')
+              content = {n:hashlib.sha256(source.read(n)).hexdigest() for n in source.namelist() if include(n)}
+              assert sum(n.startswith('lib/') for n in content) == 6
+              assert 'lib/arm64-v8a/libgodot_android.so' in content and 'assets/meydan.pck' in content
+              for n in content:
+                  original = source.getinfo(n)
+                  dest = zipfile.ZipInfo(n, original.date_time)
+                  dest.compress_type = original.compress_type
+                  dest.external_attr = original.external_attr
+                  out.writestr(dest, source.read(n), compresslevel=6)
+              import json
+              Path('content.json').write_text(json.dumps(content))
+          PY
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -P 16 -f 4 arm64-contents.apk aligned.apk
+      - name: Sign test build using existing project key
+        env:
+          RELEASE_KEYSTORE_B64: ${{ secrets.SON_HARF_RELEASE_KEYSTORE_B64 }}
+          SIGN_STORE_PASSWORD: ${{ secrets.SON_HARF_RELEASE_STORE_PASSWORD }}
+          SIGN_KEY_ALIAS: ${{ secrets.SON_HARF_RELEASE_KEY_ALIAS }}
+          SIGN_KEY_PASSWORD: ${{ secrets.SON_HARF_RELEASE_KEY_PASSWORD }}
+        run: |
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/upload.jks"' EXIT
+          printf '%s' "$RELEASE_KEYSTORE_B64" | tr -d ' \r\n' | base64 --decode > "$RUNNER_TEMP/upload.jks"
+          APKSIGNER="${ANDROID_HOME}/build-tools/36.0.0/apksigner"
+          "$APKSIGNER" sign --ks "$RUNNER_TEMP/upload.jks" --ks-key-alias "$SIGN_KEY_ALIAS" \
+            --ks-pass env:SIGN_STORE_PASSWORD --key-pass env:SIGN_KEY_PASSWORD \
+            --out Kelime-Tahti-v75-ARM64.apk aligned.apk
+          "$APKSIGNER" verify --print-certs Kelime-Tahti-v75-ARM64.apk | grep -i "SHA-256"
+          rm -f "$RUNNER_TEMP/upload.jks"
+
+          "$APKSIGNER" verify --verbose Kelime-Tahti-v75-ARM64.apk
+          "${ANDROID_HOME}/build-tools/36.0.0/aapt" dump badging Kelime-Tahti-v75-ARM64.apk | grep "^package: name='com.sonharf.game' versionCode='75'"
+          unzip -tq Kelime-Tahti-v75-ARM64.apk
+      - name: Verify signer, alignment, architecture, all assets and compiled code
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          APK=Kelime-Tahti-v75-ARM64.apk
+          "$BT/zipalign" -c -P 16 4 "$APK"
+          "$BT/apksigner" verify --verbose --print-certs "$APK" > phone-verification.txt
+          grep -Fi 'certificate SHA-256 digest: faa0dd15d803efc43541af3efed2d5e9ffb9b10fb138d83f36fa1acccfa073ef' phone-verification.txt
+          "$BT/aapt" dump badging "$APK" | grep -E "^native-code: 'arm64-v8a'[[:space:]]*$"
+          python3 - <<'PY'
+          import zipfile,json,hashlib
+          from pathlib import Path
+          p = Path('Kelime-Tahti-v75-ARM64.apk')
+          assert 0 < p.stat().st_size < 100000000
+          expected = json.loads(Path('content.json').read_text())
+          with zipfile.ZipFile(p) as apk:
+              assert len(apk.namelist()) == len(set(apk.namelist()))
+              actual = {n:hashlib.sha256(apk.read(n)).hexdigest() for n in apk.namelist() if n not in ['META-INF/MANIFEST.MF','META-INF/KELIMETA.SF','META-INF/KELIMETA.RSA']}
+              assert actual == expected
+              print("PASS - verified every file",len(actual),"APK bytes",p.stat().st_size)
+          PY
+          sha256sum "$APK" | tee SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Android-ARM64-75
+          path: |
+            Kelime-Tahti-v75-ARM64.apk
+            SHA256.txt
+            phone-verification.txt
+          retention-days: 3
+          if-no-files-found: error
+  startup:
+    needs: phone
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: Android-ARM64-75
+          path: phone
+      - name: Prepare signed APK for launcher tests
+        run: |
+          cd phone
+          sha256sum -c SHA256.txt
+          cp Kelime-Tahti-v75-ARM64.apk Kelime-Tahti-v75.apk
+      - name: Enable emulator hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Launch the exact signed APK on Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: |
+            adb wait-for-device
+            adb shell getprop ro.product.cpu.abilist
+            adb shell getprop ro.product.cpu.abilist | grep -F arm64-v8a
+            python3 scripts/verify_signed_startup.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Android-ARM64-Startup
+          path: startup/*.png
+          retention-days: 3
