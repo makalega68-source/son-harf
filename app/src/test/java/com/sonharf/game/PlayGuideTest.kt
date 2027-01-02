@@ -57,6 +57,22 @@ class PlayGuideTest {
             assertTrue(gameChoices(PlayFilter.valueOf(it.kind.name),"").contains(it))
         }
     }
+    @Test fun catalogueSectionsAndRewardLabelsNeverInventProgress() {
+        val all=gameChoices(PlayFilter.ALL,"")
+        assertEquals(listOf(5,5,4),PlaySection.entries.map { section -> all.count { it.section==section } })
+        assertEquals(PlaySection.CORE,PlayPath.HUNT.section)
+        assertEquals(PlaySection.ARENA,PlayPath.WAR.section)
+        assertEquals(PlaySection.DAILY,PlayPath.CHAIN.section)
+        val direct=mission("atelier").copy(target=4,progress=2,rewardCoins=12)
+        val other=mission("duel").copy(rewardCoins=90)
+        val route=mission("route").copy(rewardCoins=100)
+        assertEquals(direct,nextGameMission(PlayPath.ATELIER,listOf(route,other,direct)))
+        assertNull(nextGameMission(PlayPath.ATELIER,listOf(route,other,direct.copy(claimed=true))))
+        assertNull(nextGameMission(PlayPath.ATELIER,listOf(direct.copy(completed=true))))
+        assertNull(nextGameMission(PlayPath.ATELIER,listOf(direct.copy(rewardCoins=0))))
+        assertNull(nextGameMission(PlayPath.MIND,listOf(direct)))
+        assertNull(nextGameMission(PlayPath.LAST,emptyList()))
+    }
     @Test fun pendingMatchesKeepModeAndRoom() {
         val turns=HomeQueue(listOf(TurnTarget("son_harf","a"),TurnTarget("series","b"),TurnTarget("siege","c")),1)
         assertEquals(listOf(PlayPath.LAST, PlayPath.SIEGE, PlayPath.SIEGE),turns.turns.map{it.path()})

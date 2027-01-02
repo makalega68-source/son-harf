@@ -398,7 +398,7 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                         onChoose=::openPath,
                         onMatches={ gamesTab=0; secondary(PremiumDestination.MY_GAMES) },
                         onEvents={ secondary(PremiumDestination.EVENTS) },onTraining={openGuide(1)},
-                        onClubs={destination=PremiumDestination.CLUB},onBack={destination=PremiumDestination.HOME})
+                        onClubs={destination=PremiumDestination.CLUB},onBack={destination=PremiumDestination.HOME},backend=backend)
                     PremiumDestination.COMPETE, PremiumDestination.CLUB, PremiumDestination.CLUB_TABLE, PremiumDestination.WEEKLY ->
                         CompetitionHubScreen(
                             clubEntry = destination == PremiumDestination.CLUB || destination == PremiumDestination.CLUB_TABLE,

@@ -2,7 +2,7 @@
 from pathlib import Path
 import sys
 from verify_signed_startup import adb, launch, OUTPUT
-from verify_son_harf import await_ui, capture
+from verify_son_harf import await_ui, capture, tap
 
 PACKAGE = "com.sonharf.game"
 
@@ -29,6 +29,13 @@ if __name__ == "__main__":
         launch("debug-cold-restart")
         open_review("obi-materials", "GPU", "Uyumlu çizim")
         open_review("home-light", "Yeni Oyun", "Oyunlarım", "Kulüp Merkezi")
+        tap(await_ui("Tüm oyunlar", timeout=40), "Tüm oyunlar")
+        catalogue = await_ui("Ana oyunlar", "Son Harf", "Takım", timeout=45)
+        capture("restoration-game-catalogue")
+        tap(catalogue, "Takım")
+        await_ui("Kulüp Savaşı", timeout=40)
+        capture("restoration-team-filter")
+        print("PASS catalogue section and working team filter", flush=True)
     finally:
         crash = adb("logcat", "-b", "crash", "-d")
         Path("restoration-runtime-crash.log").write_bytes(crash)

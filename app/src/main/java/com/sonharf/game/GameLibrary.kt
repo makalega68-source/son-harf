@@ -23,6 +23,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sonharf.game.data.UnifiedMissionDto
+import com.sonharf.game.data.OnlineGameBackend
+import com.sonharf.game.data.SupabaseProvider
+import com.sonharf.game.data.getUnifiedMissions
 import kotlinx.coroutines.delay
 
 internal data class PuzzleStep(val path:PlayPath, val answered:Int)
@@ -99,10 +102,25 @@ internal data class PuzzleStep(val path:PlayPath, val answered:Int)
 @Composable internal fun GameLibrary(
     filter:PlayFilter,query:String,list:LazyListState,setFilter:(PlayFilter)->Unit,setQuery:(String)->Unit,
     onChoose:(PlayPath)->Unit,onMatches:()->Unit,onEvents:()->Unit,onTraining:()->Unit,onClubs:()->Unit,
-    onBack:()->Unit
+    onBack:()->Unit,
+    backend: OnlineGameBackend,
 ) {
     val field=rememberFieldStart()
     val matches=remember(filter,query) { gameChoices(filter,query) }
+    val firstInSection=remember(matches) { matches.groupBy { it.section }.mapValues { it.value.first() } }
+    val showSections=filter==PlayFilter.ALL && query.isBlank()
+    val me=backend.currentUserId()
+    val foreground=rememberAppForeground()
+    var missions by remember(me) { mutableStateOf<List<UnifiedMissionDto>>(emptyList()) }
+    var rewardUnavailable by remember(me) { mutableStateOf(false) }
+    var reloadRewards by remember(me) { mutableIntStateOf(0) }
+    LaunchedEffect(me, foreground, reloadRewards) {
+        if (me.isNullOrBlank() || !foreground || !SupabaseProvider.configured) return@LaunchedEffect
+        missions=emptyList()
+        rewardUnavailable=false
+        gameRequestResult { backend.getUnifiedMissions() }.onSuccess { missions=it }
+            .onFailure { rewardUnavailable=true }
+    }
     var editing by rememberSaveable { mutableStateOf(query.isNotEmpty()) }
     fun closeSearch() { setQuery("");editing=false }
     BackHandler(enabled=editing || filter!=PlayFilter.ALL) {
@@ -149,6 +167,14 @@ internal data class PuzzleStep(val path:PlayPath, val answered:Int)
             verticalArrangement=Arrangement.spacedBy(9.dp)) {
             if(query.isEmpty()) item { Text(cue,color=LobbyPalette.Muted,fontSize=13.sp,lineHeight=18.sp,
                 modifier=Modifier.padding(horizontal=4.dp)) }
+            if(rewardUnavailable && query.isEmpty()) item {
+                Row(Modifier.fillMaxWidth().padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Text(sh("Görev ödülleri alınamadı. Oyunları açabilirsin.",
+                        "Mission rewards unavailable. You can still open games."),
+                        Modifier.weight(1f),color=LobbyPalette.Muted,fontSize=12.sp)
+                    TextButton(onClick={reloadRewards+=1}) { Text(sh("Yenile","Refresh")) }
+                }
+            }
             if(matches.isEmpty()) item {
                 Column(Modifier.fillMaxWidth().padding(18.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                     Text(sh("Bu seçimde oyun bulunamadı.","No games match these filters."),color=LobbyPalette.Ink)
@@ -156,6 +182,12 @@ internal data class PuzzleStep(val path:PlayPath, val answered:Int)
                 }
             }
             items(matches,key={it.name}) { game ->
+                if(showSections && firstInSection[game.section]==game) {
+                    Text(game.section.title, color=LobbyPalette.Ink, fontSize=15.sp,
+                        fontWeight=FontWeight.Black, modifier=Modifier.padding(start=4.dp,top=6.dp,bottom=5.dp)
+                            .semantics { heading() })
+                }
+                val mission=nextGameMission(game,missions)
                 val group=when(game.kind) {
                     PlayKind.SOLO->sh("Tek kişi","Solo")
                     PlayKind.DUEL->sh("Düello","Duel")
@@ -174,6 +206,11 @@ internal data class PuzzleStep(val path:PlayPath, val answered:Int)
                             Text(game.goal,fontSize=13.sp,lineHeight=17.sp,color=LobbyPalette.Ink)
                             Text("$group · ${game.pace}",color=LobbyPalette.Accent,fontWeight=FontWeight.SemiBold,
                                 fontSize=12.sp,lineHeight=16.sp)
+                            if(mission!=null) {
+                                Text(mission.localizedTitle(),color=LobbyPalette.Ink,fontSize=12.sp,lineHeight=15.sp)
+                                Text(sh("Görev ödülü","Mission reward")+" · ${mission.progress}/${mission.target} · +${mission.rewardCoins} Son Coin",
+                                    color=LobbyPalette.Accent,fontWeight=FontWeight.Bold,fontSize=12.sp,lineHeight=16.sp)
+                            }
                         }
                         Icon(Icons.Rounded.ChevronRight,null,Modifier.size(20.dp),tint=LobbyPalette.Accent)
                     }

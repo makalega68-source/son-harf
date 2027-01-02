@@ -6,6 +6,12 @@ import java.util.Locale
 
 /** One set of names, purposes, access rules and destinations for the lobby, catalogue and missions. */
 internal enum class PlayKind { SOLO, DUEL, TEAM }
+internal enum class PlaySection(val tr: String, val en: String) {
+    CORE("Ana oyunlar", "Main games"),
+    ARENA("Arena ve kulüp savaşları", "Arena and club wars"),
+    DAILY("Günlük kısa oyunlar", "Daily short games");
+    val title get() = sh(tr, en)
+}
 internal enum class PlayPath(
     val kind: PlayKind, val art: Int, val tr: String, val en: String,
     val goalTr: String, val goalEn: String, val paceTr: String, val paceEn: String,
@@ -55,6 +61,11 @@ internal enum class PlayPath(
         "Günlük · 5 bulmaca","Daily · 5 puzzles","ezber çevrim dışı offline");
 
     val title get() = sh(tr,en)
+    val section get() = when (this) {
+        LAST, FIELD, ATELIER, SIEGE, HUNT -> PlaySection.CORE
+        MIND, CASTLES, SUDDEN, SERIES, WAR -> PlaySection.ARENA
+        CHAIN, MISSING, MIX, MEMORY -> PlaySection.DAILY
+    }
     val goal get() = sh(goalTr,goalEn)
     val pace get() = sh(paceTr,paceEn)
     val daily get() = when(this) {
@@ -126,6 +137,13 @@ internal fun orderedGoals(all:List<UnifiedMissionDto>) = all.sortedWith(
 )
 internal fun homeGoal(all:List<UnifiedMissionDto>):UnifiedMissionDto? = orderedGoals(all)
     .firstOrNull { !it.claimed && (it.ready() || missionPath(it,all)!=null) }
+
+/** Only the actual server mission for this exact game, never a promised reward per match. */
+internal fun nextGameMission(path: PlayPath, all: List<UnifiedMissionDto>): UnifiedMissionDto? =
+    orderedGoals(all).firstOrNull {
+        it.scope in setOf("daily", "weekly") && it.target > 0 && it.progress >= 0 &&
+            it.rewardCoins > 0 && !it.claimed && !it.ready() && missionPlay(it.modeKey) == path
+    }
 internal data class TurnTarget(val kind:String, val id:String)
 internal data class HomeQueue(val turns:List<TurnTarget> = emptyList(),val invites:Int=0)
 internal fun TurnTarget.path() = if(kind=="son_harf") PlayPath.LAST else PlayPath.SIEGE
