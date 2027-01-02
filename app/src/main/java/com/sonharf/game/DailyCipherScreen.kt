@@ -19,6 +19,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -90,7 +92,7 @@ fun DailyCipherScreen(onBack: () -> Unit) {
                     when {
                         it.won -> SonHarfSoundFx.victory()
                         it.finished -> SonHarfSoundFx.softNotify()
-                        else -> SonHarfSoundFx.scoreTick()
+                        else -> SonHarfSoundFx.cipherReveal()
                     }
                     notice = when {
                         it.won -> sh("Şifre çözüldü! +${it.rewardCoins} Altın", "Cipher solved! +${it.rewardCoins} Gold")
@@ -124,11 +126,11 @@ internal fun DailyCipherContent(
 ) {
     val context=LocalContext.current
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(CipherPanel2,CipherBg,CipherBg)))) {
-        HallArt(R.drawable.hall_map, Modifier.matchParentSize(), CipherBg, centreAlpha=.74f, edgeAlpha=.36f)
+        HallArt(PlayPath.HUNT.art, Modifier.matchParentSize(), CipherBg, centreAlpha=.86f, edgeAlpha=.62f)
         Column(Modifier.fillMaxSize().padding(horizontal=14.dp,vertical=8.dp),
             verticalArrangement=Arrangement.spacedBy(6.dp)) {
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF152122))) {
-            HallArt(R.drawable.hall_map,Modifier.matchParentSize(),centreAlpha=.28f)
+            HallArt(PlayPath.HUNT.art,Modifier.matchParentSize(),centreAlpha=.25f)
             Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(Color(0xF2071B23),Color(0x88071B23),Color.Transparent))))
             Row(Modifier.fillMaxWidth().heightIn(min=62.dp).padding(end=12.dp),verticalAlignment=Alignment.CenterVertically) {
                 IconButton(onClick=onBack) { Icon(Icons.Rounded.ArrowBack,sh("Geri","Back"),tint=Color.White) }
@@ -244,6 +246,13 @@ private fun CipherGuessRow(word: String, feedback: String, cellHeight: Dp) {
                 else -> Color.Transparent
             }
             val cellModifier = Modifier.weight(1f).height(cellHeight).cipherReveal(marker,index)
+                .semantics(mergeDescendants=true) {
+                    if (marker != null) contentDescription = word.getOrNull(index).toString() + " · " + when(marker) {
+                        'G' -> sh("Doğru yerde","Exact")
+                        'Y' -> sh("Var, yeri farklı","Wrong spot")
+                        else -> sh("Yok","Absent")
+                    }
+                }
             Surface(
                 modifier = cellModifier,
                 shape = RoundedCornerShape(9.dp),

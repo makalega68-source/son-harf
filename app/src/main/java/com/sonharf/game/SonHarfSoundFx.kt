@@ -10,6 +10,8 @@ import android.os.VibratorManager
 
 /** Playback of the remixed v76 action-specific feedback palette (18 short PCM cues).
  * The older 44.1 kHz generation scripts are not the source of the current 24 kHz files.
+ * V77 restoration adds two separate workshop-daily foley cues; retained v76 sounds
+ * continue to serve the duel, press and battle mechanics.
  * scripts/verify_game_audio.py checks the shipped bytes; it does not replace listening QA.
  */
 object SonHarfSoundFx {
@@ -55,6 +57,8 @@ object SonHarfSoundFx {
             R.raw.sfx_round_win,
             R.raw.sfx_round_lost,
             R.raw.sfx_streak,
+            R.raw.sfx_cipher_reveal,
+            R.raw.sfx_puzzle_solved,
         ).forEach { resId ->
             sounds[resId] = pool!!.load(context.applicationContext, resId, 1)
         }
@@ -132,6 +136,10 @@ object SonHarfSoundFx {
     fun puzzleHint() = play(R.raw.sfx_soft_notify, .25f)
     fun puzzleError() { buzz(24L, 82); play(R.raw.sfx_warning, .25f) }
     fun puzzleSuccess() = pressStrike()
+    /** A revealed guess row and a correct daily puzzle have different physical cues.
+     * The actual press sound stays reserved for the mechanical workshop. */
+    fun cipherReveal() = play(R.raw.sfx_cipher_reveal, .42f)
+    fun dailyPuzzleSolved() { buzz(20L, 70); play(R.raw.sfx_puzzle_solved, .40f) }
 
     /** A short vibration for a game cue; follows the Settings switch, independent of sound. */
     private fun buzz(ms: Long, amplitude: Int) {
@@ -164,7 +172,7 @@ object SonHarfSoundFx {
                 R.raw.sfx_key_click -> 0L
                 R.raw.sfx_tile_land, R.raw.sfx_ui_tap -> 36L
                 R.raw.sfx_victory, R.raw.sfx_defeat -> 670L
-                R.raw.sfx_capture, R.raw.sfx_forge -> 150L
+                R.raw.sfx_capture, R.raw.sfx_forge, R.raw.sfx_cipher_reveal, R.raw.sfx_puzzle_solved -> 150L
                 else -> 82L
             }
             if (now - (lastCue[resId] ?: -1000L) < gap) return
@@ -173,7 +181,8 @@ object SonHarfSoundFx {
             val lastPrint = lastCue[R.raw.sfx_forge] ?: -1000L
             if (resId == R.raw.sfx_ui_tap && now-lastPrint < 170L) return
             val feedback = resId == R.raw.sfx_forge || resId == R.raw.sfx_word_accepted ||
-                resId == R.raw.sfx_bonus || resId == R.raw.sfx_victory || resId == R.raw.sfx_defeat
+                resId == R.raw.sfx_bonus || resId == R.raw.sfx_victory || resId == R.raw.sfx_defeat ||
+                resId == R.raw.sfx_cipher_reveal || resId == R.raw.sfx_puzzle_solved
             val quiet = !feedback && now-lastPrint < 200L
             val gain = (if(quiet) volume*.68f else volume).coerceIn(0f,1f)
             val stream = soundPool.play(

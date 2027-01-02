@@ -197,22 +197,44 @@ internal data class PuzzleStep(val path:PlayPath, val answered:Int)
                 Surface(onClick={ if(game==PlayPath.FIELD)field.open() else onChoose(game) },
                     enabled=!loading,shape=RoundedCornerShape(17.dp),color=LobbyPalette.Paper,
                     border=BorderStroke(1.dp,LobbyPalette.Line),modifier=Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
-                        Image(rememberArtPainter(game.art,360),null,Modifier.size(width=79.dp,height=89.dp)
-                            .clip(RoundedCornerShape(11.dp)),contentScale=ContentScale.Crop)
-                        Column(Modifier.weight(1f).padding(start=11.dp,end=3.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                            Text(if(loading)sh("Hazırlanıyor…","Loading…") else game.title,
-                                fontSize=17.sp,lineHeight=21.sp,fontWeight=FontWeight.Black,color=LobbyPalette.Ink)
-                            Text(game.goal,fontSize=13.sp,lineHeight=17.sp,color=LobbyPalette.Ink)
-                            Text("$group · ${game.pace}",color=LobbyPalette.Accent,fontWeight=FontWeight.SemiBold,
-                                fontSize=12.sp,lineHeight=16.sp)
+                    Column {
+                        // Art is the identity of the game, not a generic thumbnail. Text is always
+                        // on a dark/opaque side of the banner. Image decode remains async and cached.
+                        val shadow=Color(0xFF102422)
+                        Box(Modifier.fillMaxWidth().heightIn(min=96.dp).background(shadow)) {
+                            Box(Modifier.matchParentSize()) {
+                                Image(rememberArtPainter(game.art,480),null,
+                                    Modifier.align(Alignment.CenterEnd).fillMaxWidth(.70f).fillMaxHeight(),
+                                    contentScale=ContentScale.Crop,alignment=Alignment.Center)
+                                Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
+                                    0f to shadow, .31f to shadow, .55f to shadow.copy(alpha=.88f),
+                                    .74f to shadow.copy(alpha=.15f), 1f to shadow.copy(alpha=.03f))))
+                                Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+                                    listOf(Color.Transparent, Color.Transparent, shadow.copy(alpha=.48f)))))
+                            }
+                            Row(Modifier.fillMaxWidth().heightIn(min=96.dp).padding(horizontal=14.dp,vertical=12.dp),
+                                verticalAlignment=Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f).padding(end=42.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                    Text(group,color=Color(0xFFB7D6CE),fontSize=11.sp,lineHeight=14.sp,fontWeight=FontWeight.SemiBold)
+                                    Text(if(loading)sh("Hazırlanıyor…","Loading…") else game.title,
+                                        fontSize=20.sp,lineHeight=23.sp,fontWeight=FontWeight.Black,color=Color(0xFFFFE3AA))
+                                }
+                                Box(Modifier.size(34.dp).background(shadow.copy(alpha=.88f),RoundedCornerShape(10.dp))
+                                    .border(1.dp,Color(0xFFD6B575),RoundedCornerShape(10.dp)),contentAlignment=Alignment.Center) {
+                                    Icon(Icons.Rounded.ChevronRight,null,Modifier.size(22.dp),tint=Color(0xFFFFD98D))
+                                }
+                            }
+                        }
+                        Column(Modifier.fillMaxWidth().padding(horizontal=13.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                            Text(game.goal,fontSize=13.sp,lineHeight=18.sp,color=LobbyPalette.Ink)
+                            Text(game.pace,color=LobbyPalette.Accent,fontWeight=FontWeight.SemiBold,fontSize=12.sp,lineHeight=16.sp)
                             if(mission!=null) {
-                                Text(mission.localizedTitle(),color=LobbyPalette.Ink,fontSize=12.sp,lineHeight=15.sp)
+                                HorizontalDivider(color=LobbyPalette.Line)
+                                Text(mission.localizedTitle(),color=LobbyPalette.Ink,fontSize=12.sp,lineHeight=16.sp)
                                 Text(sh("Görev ödülü","Mission reward")+" · ${mission.progress}/${mission.target} · +${mission.rewardCoins} Son Coin",
                                     color=LobbyPalette.Accent,fontWeight=FontWeight.Bold,fontSize=12.sp,lineHeight=16.sp)
                             }
                         }
-                        Icon(Icons.Rounded.ChevronRight,null,Modifier.size(20.dp),tint=LobbyPalette.Accent)
                     }
                 }
             }

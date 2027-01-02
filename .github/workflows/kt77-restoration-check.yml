@@ -32,6 +32,7 @@ jobs:
         run: |
           python3 scripts/verify_game_audio.py
           python3 scripts/verify_frame_provenance.py
+          python3 scripts/verify_mode_art.py
       - name: Audit bundled word rack variety
         run: |
           python3 scripts/audit_workshop_rack_quality.py

@@ -13,7 +13,7 @@ from pathlib import Path
 
 CUES = ("bonus", "capture", "countdown", "defeat", "forge", "heartbeat", "key_click",
         "rival_move", "round_lost", "round_win", "soft_notify", "streak", "tile_land",
-        "turn_start", "ui_tap", "victory", "warning", "word_accepted")
+        "turn_start", "ui_tap", "victory", "warning", "word_accepted", "cipher_reveal", "puzzle_solved")
 
 def verify(path):
     with wave.open(str(path), "rb") as handle:

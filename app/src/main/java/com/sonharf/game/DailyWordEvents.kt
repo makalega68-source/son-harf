@@ -14,6 +14,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -114,11 +116,11 @@ internal fun DailyWordEventScreen(event:DailyWordEvent,user:String,archiveDay:St
             Text(dailyEventHint(event),fontSize=17.sp,color=LobbyPalette.Ink)
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF152322))) {
                 val art = when(event) {
-                    DailyWordEvent.MISSING -> R.drawable.hall_map
-                    DailyWordEvent.MEMORY -> R.drawable.throne_library
-                    DailyWordEvent.MIX -> R.drawable.hall_press
+                    DailyWordEvent.MISSING -> PlayPath.MISSING.art
+                    DailyWordEvent.MEMORY -> PlayPath.MEMORY.art
+                    DailyWordEvent.MIX -> PlayPath.MIX.art
                 }
-                HallArt(art, Modifier.matchParentSize(), centreAlpha=.86f, edgeAlpha=.35f)
+                HallArt(art, Modifier.matchParentSize(), centreAlpha=.76f, edgeAlpha=.22f)
                 HallStrike(feedback, feedback==true, Modifier.matchParentSize())
                 Column(Modifier.fillMaxWidth().padding(18.dp),horizontalAlignment=Alignment.CenterHorizontally,
                     verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -137,10 +139,15 @@ internal fun DailyWordEventScreen(event:DailyWordEvent,user:String,archiveDay:St
                 letters.indices.chunked(4).forEach { row ->
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         row.forEach { i ->
-                            OutlinedButton(onClick={picked=if(event==DailyWordEvent.MISSING)listOf(i) else picked+i},enabled=i !in picked && feedback==null,
-                                modifier=Modifier.weight(1f).heightIn(min=56.dp),contentPadding=PaddingValues(4.dp),shape=RoundedCornerShape(13.dp)) {
+                            OutlinedButton(onClick={
+                                SonHarfSoundFx.tileLand()
+                                picked=if(event==DailyWordEvent.MISSING)listOf(i) else picked+i
+                            },enabled=i !in picked && feedback==null,
+                                modifier=Modifier.weight(1f).heightIn(min=56.dp).semantics {
+                                    contentDescription=sh("Harf seç: ${letters[i]}","Select letter: ${letters[i]}")
+                                },contentPadding=PaddingValues(4.dp),shape=RoundedCornerShape(13.dp)) {
                                 if(i in picked || feedback!=null) Text(letters[i].toString(),color=LobbyPalette.Muted,fontSize=23.sp,fontWeight=FontWeight.Bold)
-                                else DuelDie(letters[i].toString(),Color(0xFFFFEDB9),Color(0xFF37200B),Modifier.size(46.dp),gold=true,large=true)
+                                else DuelDie(letters[i].toString(),Color(0xFFFFEDB9),Color(0xFF37200B),Modifier.size(46.dp),gold=true,large=true,description="")
                             }
                         }
                         repeat(4-row.size){Spacer(Modifier.weight(1f))}
@@ -149,11 +156,11 @@ internal fun DailyWordEventScreen(event:DailyWordEvent,user:String,archiveDay:St
                 if(event==DailyWordEvent.MISSING && answer.isNotEmpty())Text(sh("Seçimin: $answer","Your choice: $answer"),color=LobbyPalette.Ink)
                 if(feedback==null) {
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                        OutlinedButton(onClick={picked=emptyList()},modifier=Modifier.weight(1f),enabled=picked.isNotEmpty()) { Text(sh("Sil","Clear")) }
+                        OutlinedButton(onClick={SonHarfSoundFx.puzzleTap();picked=emptyList()},modifier=Modifier.weight(1f),enabled=picked.isNotEmpty()) { Text(sh("Sil","Clear")) }
                         Button(onClick={
                             val correct=answer==if(event==DailyWordEvent.MISSING)word.word[missing].toString() else word.word
                             if (feedback != null) return@Button
-                            if (correct) SonHarfSoundFx.puzzleSuccess() else SonHarfSoundFx.puzzleError()
+                            if (correct) SonHarfSoundFx.dailyPuzzleSolved() else SonHarfSoundFx.puzzleError()
                             feedback=correct;answers+=(if(correct)"1" else "0");prefs.edit().putString(key,answers).apply {
                                 if(special==null) putInt(versionKey,deckVersion)
                             }.apply()

@@ -478,7 +478,7 @@ internal fun circuitUpper(value:String,language:String)=value.uppercase(if(langu
                         }.semantics { contentDescription=sh("Kale seç ","Choose castle ")+(castle.slot+1) })
                     }
                 } else {
-                    LionStage(Modifier.fillMaxSize(),seconds<=5) {
+                    LionStage(Modifier.fillMaxSize(),seconds<=5,art=if(room.format=="throne")PlayPath.SERIES.art else PlayPath.SUDDEN.art) {
                         val letter=circuitUpper(room.target,room.language)
                         Column(horizontalAlignment=Alignment.CenterHorizontally) {
                             Text(if(room.phase=="final") sh("FİNAL","FINAL") else sh("HEDEF","TARGET"),

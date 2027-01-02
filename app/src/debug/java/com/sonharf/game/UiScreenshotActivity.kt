@@ -56,7 +56,7 @@ class UiScreenshotActivity : ComponentActivity() {
         if (intent.getStringExtra("review_stage")?.startsWith("home-") == true) {
             com.sonharf.game.data.SharedDictionaryService.attach(this)
         }
-        SonHarfUiState.language = "tr"
+        SonHarfUiState.language = if(intent.getStringExtra("qa_language")=="en") "en" else "tr"
         SonHarfCosmetics.restore(this)
         // Local synthetic entitlement only in this debug host. No purchase or server call.
         if (intent.getStringExtra("game_stage") in listOf("premium-board", "arena")) {
@@ -215,6 +215,14 @@ private fun WalnutIvoryScreenshotFixture() {
   // Only the rack is seeded; production AI, canonical dictionary, actual clock and UI are unchanged.
   "workshop-ai-repeat" -> WorkshopAiScreen(onBack = {}, rackFactory = { _, _ -> "masakil" })
   "learning" -> Box(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding()) { LearningJournalScreen("qa-learning",onBack={}) }
+  "daily-missing", "daily-shuffle", "daily-memory" -> Box(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding()) {
+      val mode=when(stage) {
+          "daily-missing" -> DailyWordEvent.MISSING
+          "daily-memory" -> DailyWordEvent.MEMORY
+          else -> DailyWordEvent.MIX
+      }
+      DailyWordEventScreen(mode,"qa-premium-daily",archiveDay="2027-01-02",onExit={})
+  }
   "special-day" -> Box(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding()) { DailyWordEventScreen(DailyWordEvent.MIX,"qa-learning",special=SpecialDayWindow(specialDayCatalog.first(),java.time.LocalDate.parse("2027-01-01")),onExit={}) }
   "conversation-world","conversation-club" -> Box(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding()) {
       val world=stage=="conversation-world"

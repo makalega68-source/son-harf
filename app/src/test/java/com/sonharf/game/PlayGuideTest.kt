@@ -46,6 +46,7 @@ class PlayGuideTest {
     @Test fun catalogueSeparatesAudienceAndPace() {
         val all=gameChoices(PlayFilter.ALL,"")
         assertEquals(14,all.size)
+        assertEquals("Every mode has its own visual identity",14,all.map { it.art }.toSet().size)
         assertEquals(PlayPath.LAST,all.first())
         assertEquals(3,all.mapNotNull { it.daily }.toSet().size)
         assertEquals(setOf("mind","castles","deathmatch","throne","clubs"),all.mapNotNull { it.circuit }.toSet())

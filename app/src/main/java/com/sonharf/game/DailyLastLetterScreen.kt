@@ -95,7 +95,14 @@ internal fun DailyLastLetterScreen(language: String, onBack: () -> Unit) {
         scope.launch {
             try {
                 gameRequestResult { lastLetterDaily(action, language, current.id, submitted.takeIf { action == "word" }) }
-                    .onSuccess { next -> adopt(next); if (action == "word") input = ""; notice = null }
+                    .onSuccess { next ->
+                        val accepted = action == "word" && next.words.size > current.words.size
+                        adopt(next)
+                        if (action == "word") input = ""
+                        notice = null
+                        if (accepted) SonHarfSoundFx.wordAccepted()
+                        else if (action == "start") SonHarfSoundFx.turnStart()
+                    }
                     .onFailure { error ->
                         val raw = error.message.orEmpty()
                         if ("not_in_dictionary" in raw) reviewCandidate = submitted
@@ -130,7 +137,7 @@ internal fun DailyLastLetterScreen(language: String, onBack: () -> Unit) {
                     Text(value.day, color = LobbyPalette.Muted, fontSize = 12.sp)
                     val currentWord = (value.words.lastOrNull() ?: value.startWord).uppercase(locale)
                     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF0B3545))) {
-                        HallArt(R.drawable.hall_duel, Modifier.matchParentSize(), centreAlpha=.74f, edgeAlpha=.17f)
+                        HallArt(PlayPath.CHAIN.art, Modifier.matchParentSize(), centreAlpha=.72f, edgeAlpha=.17f)
                         HallStrike(currentWord, true, Modifier.matchParentSize())
                         Column(Modifier.fillMaxWidth().padding(13.dp),horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(if (value.words.isEmpty()) sh("İLK KELİME", "FIRST WORD") else sh("SON KELİME", "LAST WORD"),

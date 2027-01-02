@@ -41,10 +41,11 @@ import kotlin.math.*
     val shape=RoundedCornerShape(18.dp)
     val castle=mode==CircuitMode.CASTLES || mode==CircuitMode.CLUBS
     val bg=when(mode){
-        CircuitMode.THRONE -> R.drawable.throne_library
-        CircuitMode.MIND -> R.drawable.hall_press
-        CircuitMode.DEATHMATCH -> R.drawable.hall_duel
-        else -> R.drawable.hall_keep
+        CircuitMode.THRONE -> PlayPath.SERIES.art
+        CircuitMode.MIND -> PlayPath.MIND.art
+        CircuitMode.DEATHMATCH -> PlayPath.SUDDEN.art
+        CircuitMode.CASTLES -> PlayPath.CASTLES.art
+        CircuitMode.CLUBS -> PlayPath.WAR.art
     }
     Box(Modifier.fillMaxWidth().heightIn(min=104.dp).clip(shape).background(Color(0xFF071220))
         .border(1.dp,Color(0xFFE6B468),shape).clickable(role=androidx.compose.ui.semantics.Role.Button,onClick=onTap)) {
@@ -65,9 +66,9 @@ import kotlin.math.*
     }
 }
 
-@Composable internal fun LionStage(modifier:Modifier,urgent:Boolean=false,content:@Composable BoxScope.()->Unit) {
+@Composable internal fun LionStage(modifier:Modifier,urgent:Boolean=false,art:Int=PlayPath.LAST.art,content:@Composable BoxScope.()->Unit) {
     Box(modifier.clip(RoundedCornerShape(16.dp)),contentAlignment=Alignment.Center){
-        HallArt(R.drawable.hall_duel, Modifier.matchParentSize(), centreAlpha=.38f, edgeAlpha=0f)
+        HallArt(art, Modifier.matchParentSize(), centreAlpha=.38f, edgeAlpha=0f)
         HallStrike(urgent, false, Modifier.matchParentSize())
         Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(Color.Transparent,Color(0xA6000714),Color.Transparent))))
         ArenaEmbers(Modifier.matchParentSize(),urgent)

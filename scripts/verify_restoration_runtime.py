@@ -19,12 +19,13 @@ def tr_lower(text):
 def tr_upper(text):
     return text.translate(str.maketrans("ıi", "Iİ")).upper()
 
-def open_fixture(stage, *labels, route="review_stage"):
+def open_fixture(stage, *labels, route="review_stage", language="tr"):
     adb("shell", "am", "force-stop", PACKAGE)
     adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.UiScreenshotActivity",
-        "--es", route, stage)
+        "--es", route, stage, "--es", "qa_language", language)
     nodes = await_ui(*labels, timeout=60)
-    capture("restoration-" + stage)
+    time.sleep(.55)
+    capture("restoration-" + stage + ("-en" if language=="en" else ""))
     print("PASS debug fixture", route, stage, flush=True)
     return nodes
 
@@ -36,7 +37,7 @@ def open_catalogue():
     return nodes
 
 def tap_in_catalogue(nodes, label):
-    for _ in range(4):
+    for _ in range(7):
         if named(nodes, label):
             tap(nodes, label)
             return
@@ -122,6 +123,30 @@ def verify_catalogue():
     capture("restoration-team-filter")
     print("PASS catalogue section and working team filter", flush=True)
 
+def verify_premium_daily():
+    # Exercise the real offline puzzle controls in a separate debug user/archive.
+    nodes = open_fixture("daily-missing", "Kayıp Harf", "Kontrol et", route="game_stage")
+    labels = [n["content-desc"] for n in nodes if n.get("content-desc", "").startswith("Harf seç: ")]
+    assert len(labels) == 4, labels
+    tap(nodes, labels[0])
+    await_ui("Seçimin: " + labels[0].split(": ")[1], timeout=12)
+    tap(await_ui("Sil", timeout=12), "Sil")
+    nodes = await_ui("Kontrol et", timeout=12)
+    tap(nodes, labels[1])
+    tap(await_ui("Kontrol et", timeout=12), "Kontrol et")
+    result=await_ui("Sonraki", timeout=25)
+    assert any(n.get("text","").startswith(("Doğru!","Doğru kelime:")) for n in result)
+    capture("restoration-daily-missing-result")
+    tap(result,"Sonraki")
+    await_ui("2 / 5",timeout=25)
+    open_fixture("daily-shuffle","Harf Karışıklığı","Kontrol et",route="game_stage")
+    open_fixture("daily-memory","Hafıza Turu","Kelimeye 4 saniye bak, sonra hatırla.",route="game_stage")
+    await_ui("Kontrol et",timeout=20)
+    capture("restoration-daily-memory-input")
+    open_fixture("daily-missing","Missing Letter","Check",route="game_stage",language="en")
+    open_fixture("daily-cipher","KELİME AVI","TAHMİN",route="game_stage")
+    print("PASS actual local daily puzzle choose, clear, submit, feedback, next, TR/EN and three distinct daily art screens; cipher fixture",flush=True)
+
 def verify_obi():
     open_fixture("obi-materials", "GPU", "Uyumlu çizim", route="game_stage")
 
@@ -139,7 +164,7 @@ if __name__ == "__main__":
         adb("shell", "am", "force-stop", PACKAGE)
         launch("debug-cold-restart")
         failures = []
-        for check in (verify_obi, verify_catalogue, verify_workshop, verify_siege, verify_duel_without_hierarchy, verify_third_round):
+        for check in (verify_obi, verify_catalogue, verify_premium_daily, verify_workshop, verify_siege, verify_duel_without_hierarchy, verify_third_round):
             try:
                 check()
             except Exception as error:
