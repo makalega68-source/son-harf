@@ -57,6 +57,11 @@ class UiScreenshotActivity : ComponentActivity() {
             com.sonharf.game.data.SharedDictionaryService.attach(this)
         }
         SonHarfUiState.language = if(intent.getStringExtra("qa_language")=="en") "en" else "tr"
+        // Read-only result scene; only emulator's debug-only effect setting is changed.
+        if(intent.getStringExtra("game_stage")?.startsWith("result-") == true) {
+            getSharedPreferences("arena_visuals",MODE_PRIVATE).edit()
+                .putBoolean("light",intent.getStringExtra("game_stage")?.contains("light") == true).commit()
+        }
         SonHarfCosmetics.restore(this)
         // Local synthetic entitlement only in this debug host. No purchase or server call.
         if (intent.getStringExtra("game_stage") in listOf("premium-board", "arena")) {
@@ -215,6 +220,13 @@ private fun WalnutIvoryScreenshotFixture() {
   // Only the rack is seeded; production AI, canonical dictionary, actual clock and UI are unchanged.
   "workshop-ai-repeat" -> WorkshopAiScreen(onBack = {}, rackFactory = { _, _ -> "masakil" })
   "learning" -> Box(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding()) { LearningJournalScreen("qa-learning",onBack={}) }
+  "result-light-win", "result-light-lose", "result-full-win" -> {
+      val won=stage.endsWith("win")
+      MatchResultScreen(won=won,title=if(won)sh("Zafer","Victory") else sh("Yenilgi","Defeat"),
+          subtitle=sh("Test maçı","QA match"),mine=ResultScore(sh("Sen","You"),if(won) "2" else "1"),
+          rival=ResultScore(sh("Rakip","Rival"),if(won) "1" else "2"),
+          primaryLabel=sh("Yeniden oyna","Play again"),onPrimary={},secondaryLabel=sh("Çık","Exit"),onSecondary={},lastLetter=true)
+  }
   "daily-missing", "daily-shuffle", "daily-memory" -> Box(Modifier.fillMaxSize().background(LobbyPalette.Ground).statusBarsPadding().navigationBarsPadding()) {
       val mode=when(stage) {
           "daily-missing" -> DailyWordEvent.MISSING

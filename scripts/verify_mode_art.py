@@ -26,3 +26,15 @@ for mode, res in entries:
 assert len(fingerprints)==14
 assert fresh_size<420_000,fresh_size
 print(f'PASS: 14 unique decoded mode artworks, six new mobile WebP assets {fresh_size} bytes.')
+
+# Low-motion/fallback result stills must be genuinely transparent and asset-bounded.
+for result in ('win','lose'):
+    path=p/'res/drawable-nodpi'/f'kt77_result_{result}.webp'
+    with Image.open(path) as im:
+        assert im.size==(720,720) and im.mode=='RGBA',(path,im.size,im.mode)
+        alpha=im.getchannel('A')
+        assert alpha.getpixel((0,0))==0 and alpha.getpixel((719,719))==0
+        hist=alpha.histogram()
+        assert hist[0]>0.20*720*720 and hist[255]>0.15*720*720
+    assert path.stat().st_size<160_000
+print('PASS: both original outcome stills decode, real transparent alpha and mobile byte budget.')

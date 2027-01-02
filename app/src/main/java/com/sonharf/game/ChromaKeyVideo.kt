@@ -106,8 +106,10 @@ internal class ChromaKeyVideoView(
     }
 
     fun dispose() {
+        // AndroidView release may precede the SurfaceTexture destruction callback.
+        // Keep this instance long enough for that callback to enqueue surface release
+        // after GL/player teardown; do not let TextureView release it concurrently.
         renderer?.quit()
-        renderer = null
     }
 
     override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
@@ -126,6 +128,8 @@ private class KeyRenderer(
     private lateinit var handler: Handler
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var stopping = false
+    private var stopped = false
+    private val afterStop = ArrayList<() -> Unit>(2)
     private var finished = false
     private var lastFrameNanos = 0L
 
@@ -166,12 +170,20 @@ private class KeyRenderer(
         height = h
     }
 
-    fun quit(afterTearDown: () -> Unit = {}) {
+    @Synchronized fun quit(afterTearDown: () -> Unit = {}) {
+        // The view and its SurfaceTexture can request shutdown in either order.
+        // Every requester must get its completion exactly once, after teardown.
+        if (stopped) { runCatching { afterTearDown() }; return }
+        afterStop.add(afterTearDown)
         if (stopping) return
         stopping = true
         handler.postAtFrontOfQueue {
             runCatching { tearDown() }
-            afterTearDown()
+            val callbacks = synchronized(this) {
+                stopped = true
+                afterStop.toList().also { afterStop.clear() }
+            }
+            callbacks.forEach { runCatching { it() } }
             thread.quitSafely()
         }
     }

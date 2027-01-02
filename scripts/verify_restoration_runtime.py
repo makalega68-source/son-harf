@@ -147,6 +147,14 @@ def verify_premium_daily():
     open_fixture("daily-cipher","KELİME AVI","TAHMİN",route="game_stage")
     print("PASS actual local daily puzzle choose, clear, submit, feedback, next, TR/EN and three distinct daily art screens; cipher fixture",flush=True)
 
+def verify_result_art():
+    open_fixture("result-light-win","Zafer","Zafer maskotu","Yeniden oyna",route="game_stage")
+    open_fixture("result-light-lose","Yenilgi","Yenilgi maskotu","Yeniden oyna",route="game_stage")
+    open_fixture("result-full-win","Zafer","Yeniden oyna",route="game_stage")
+    await_ui("Zafer maskotu",timeout=25)
+    capture("restoration-result-video-released")
+    print("PASS result static fallback for both outcomes, full mode finishes to same original art; no release APK",flush=True)
+
 def verify_obi():
     open_fixture("obi-materials", "GPU", "Uyumlu çizim", route="game_stage")
 
@@ -164,7 +172,7 @@ if __name__ == "__main__":
         adb("shell", "am", "force-stop", PACKAGE)
         launch("debug-cold-restart")
         failures = []
-        for check in (verify_obi, verify_catalogue, verify_premium_daily, verify_workshop, verify_siege, verify_duel_without_hierarchy, verify_third_round):
+        for check in (verify_obi, verify_catalogue, verify_premium_daily, verify_result_art, verify_workshop, verify_siege, verify_duel_without_hierarchy, verify_third_round):
             try:
                 check()
             except Exception as error:

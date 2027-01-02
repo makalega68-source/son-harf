@@ -3,6 +3,7 @@ package com.sonharf.game
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,11 +30,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,8 +70,16 @@ internal fun MatchResultScreen(
     scoreExplanation: String? = null,
     lastLetter: Boolean = false,
 ) {
-    val reveal = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { reveal.animateTo(1f, tween(500)) }
+    val lightEffects = arenaLightEffects()
+    val foreground = rememberAppForeground()
+    var clipDone by remember(won) { mutableStateOf(false) }
+    // A finished/erroring decoder, low-motion setting or backgrounded result must never
+    // leave a blank character or keep a 1080p GL/video renderer alive behind the score.
+    LaunchedEffect(foreground) { if (!foreground) clipDone = true }
+    val reveal = remember { Animatable(if (lightEffects) 1f else 0f) }
+    LaunchedEffect(lightEffects) {
+        if (lightEffects) reveal.snapTo(1f) else reveal.animateTo(1f, tween(500))
+    }
     val accent = if (won) Color(0xFFFFD36B) else Hf.Red
     val background = if (won) {
         listOf(Color(0xFF132119), Color(0xFF294333), Color(0xFF132119))
@@ -114,15 +127,23 @@ internal fun MatchResultScreen(
                             .padding(bottom = clipSize * .035f)
                             .duelRelief(if (won) Color(0xFFB77D29) else Color(0xFF5B5965), 36.dp, 6.dp))
                     }
-                    if (won && lastLetter && !arenaLightEffects()) VictoryHalo()
-                    ChromaKeyVideo(
-                        raw = if (won) R.raw.mascot_victory else R.raw.mascot_defeat,
-                        modifier = Modifier.fillMaxSize(),
-                        // Smaller than the box so the mascot is not in the viewer's face; the
-                        // defeat clip runs at half speed so its falling letters can be read.
-                        scale = .74f,
-                        speed = if (won) 1f else .5f,
-                    )
+                    if (won && lastLetter && !lightEffects && foreground && !clipDone) VictoryHalo()
+                    if (lightEffects || !foreground || clipDone) {
+                        // Exact frames taken from the original result clips, with the key removed
+                        // at build time; no new mascot identity or perpetual animation.
+                        Image(rememberArtPainter(if (won) R.drawable.kt77_result_win else R.drawable.kt77_result_lose,720),
+                            contentDescription=if (won) sh("Zafer maskotu","Victory mascot") else sh("Yenilgi maskotu","Defeat mascot"),
+                            modifier=Modifier.fillMaxSize(.74f),contentScale=ContentScale.Fit)
+                    } else {
+                        ChromaKeyVideo(
+                            raw = if (won) R.raw.mascot_victory else R.raw.mascot_defeat,
+                            modifier = Modifier.fillMaxSize(),
+                            // Keep both original animations, including the slow falling letters.
+                            scale = .74f,
+                            speed = if (won) 1f else .5f,
+                            onFinished = { clipDone = true },
+                        )
+                    }
                 }
             }
             val detailsView: @Composable (Modifier) -> Unit = { detailsModifier ->
