@@ -62,3 +62,13 @@ Aynı dengeli aday havuzunda kalite filtresi öncesi Türkçe minimum 2, İngili
 - 300 TR + 300 EN başlangıç havuzu bağımsız Python denetimi tekrar çalıştırıldı ve aynı sonuçları verdi. Sunucu kaynak denetimi de tekrar geçti; canlı Supabase doğrulanmadı veya değiştirilmedi.
 - Oynanan sözleri hariç tutan yenileme eşiği ve görev çözülebilirliği, gün içi görev setlerinin değişimi ve 144 simüle Kotlin oyun hamlesi için regresyon testi eklendi; CI sonucu bu kayıt oluşturulurken bekleniyor.
 - Bu değişiklik üretim yayını, telefon testi, sözlükteki her kelimenin editoryal doğruluğu veya APK açılma sorununun çözümü değildir.
+
+### Atölye ve Akıl Savaşı Android derleme kapısı
+- GitHub restorasyon dalı commit'i `141a159e6509809b6554986a508fbf8c5b7cdc53`: [53295110597](https://github.com/makalega68-source/son-harf/actions/runs/53295110597) **başarılı**. Derleme ve tüm debug birim testleri (yeni 600 başlangıç denemesi ve 144 antrenman hamlesi dahil), bağımsız Python sözlük denetimleri, ses ve varlık denetimleri geçti. APK yayınlanmadı.
+
+### Kuşatma yerel açılış kalitesi
+- Önceki açılışın bağımsız 1000 torba simülasyonunda 2000 raftan TR 55, EN 28 raf 3+ harfli dört kelimeye ulaşamadı. TR 97, EN 64 raf en az 4 harfli tek bir kelime bile kuramıyordu. Yalnız yerel simülasyon; sunucudaki gerçek dağılım değildir.
+- Yeni yerel Kuşatma açılışında oyuncu ve AI için aynı kurallar uygulanır: iki ayrı 7 taş grubundan her biri en az 12 kanonik kelime, en az 4 tane 3+ ve 1 tane 4+ harfli kelime; 2–4 sesli, en az 5 farklı harf, harf başına en çok 2 tekrar. İki tarafın seçenek sayısı oranı en çok 3. Son 64 oyuncu açılışı tekrar kullanılmaz. 98 gerçek taşın tamamı korunur; sonraki çekilişler, mevcut maçlar, çevrim içi plan ve puanlama değiştirilmez.
+- Sözlük yoksa veya 128 denemede koşullar karşılanmazsa yeni maç başlatılmaz; gerçek hata ve tekrar deneme sunulur. Açılış hazırlanırken kullanıcı bekleme durumunu görür. Bu değişiklik yerel antrenman ve açıkça etiketlenen yerel AI yedek maçı için geçerlidir.
+- Bağımsız 1000 TR + 1000 EN torba denetimi: TR 2000 raf min 12, ortalama 35,9; EN 2000 raf min 12, ortalama 40,5. Her iki dilde tekrar ve taş kaybı 0; en yüksek 13/15 deneme. Kotlin ve fiziksel telefon testi ayrıca doğrulanmalıdır.
+- V77 APK'daki altı ARM64 ELF kütüphanesinin PT_LOAD hizalaması 16384 bayttır. ZIP içinde sıkıştırılmış ve kaynak legacy packaging ile çıkarılır. Bu statik ölçüm fiziksel cihazda 16 KB çalışma kabul testi veya açılmama nedeni değildir.

@@ -44,9 +44,13 @@ internal class WordSiegePracticeError(val code: String) : IllegalArgumentExcepti
 internal object WordSiegePracticeEngine {
     private const val PracticeInactivityLimit = 4
     private const val PracticeInactivityBagThreshold = 20
-    fun newGame(language: String = "tr", random: Random = Random.Default): WordSiegePracticeState {
+    fun newGame(language: String = "tr", random: Random = Random.Default,
+        verifiedDeal: String? = null): WordSiegePracticeState {
         val lang = SharedDictionaryService.canonicalLanguage(language)
-        val shuffled = WordSiegeBoardSpec.openingDeal(lang, random)
+        val shuffled = verifiedDeal ?: WordSiegeBoardSpec.openingDeal(lang, random)
+        require(shuffled.toList().sorted() == WordSiegeBoardSpec.canonicalBag(lang).toList().sorted()) {
+            "word_siege_opening_bag_mismatch"
+        }
         val bonuses = WordSiegeBoardSpec.newGameBonuses(random)
         return WordSiegePracticeState(
             board = List(WordSiegeBoardSpec.CellCount) { index ->

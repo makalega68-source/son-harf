@@ -36,6 +36,7 @@ jobs:
         run: |
           python3 scripts/audit_workshop_rack_quality.py
           python3 scripts/audit_server_word_racks.py
+          python3 scripts/audit_siege_openings.py
       - name: Install Android SDK
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;android-36" "build-tools;36.0.0"'
       - uses: gradle/actions/setup-gradle@v4

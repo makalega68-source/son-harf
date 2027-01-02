@@ -64,7 +64,51 @@ internal fun WordSiegePracticeScreen(
     matchmakingFallback: Boolean = false,
 ) {
     SiegeGameTheme {
-        WordSiegePracticeContent(onExit, matchmakingFallback)
+        val context = LocalContext.current.applicationContext
+        val language = SharedDictionaryService.canonicalLanguage(SonHarfUiState.language)
+        var prepared by remember(language) { mutableStateOf<Pair<SiegeOpeningQuality, WordSiegePracticeState>?>(null) }
+        var failed by remember(language) { mutableStateOf(false) }
+        var attempt by remember(language) { mutableIntStateOf(0) }
+        LaunchedEffect(language, attempt) {
+            failed = false
+            try {
+                val words = SharedDictionaryService.preloadCanonical(context, language)
+                val result = withContext(Dispatchers.Default) {
+                    val quality = SiegeOpeningQuality(words, language)
+                    val deal = quality.deal(WorkshopRackHistory.read(context, language, "siege"))
+                        ?: error("word_siege_rich_opening_unavailable")
+                    quality to WordSiegePracticeEngine.newGame(language, verifiedDeal = deal)
+                }
+                WorkshopRackHistory.record(context, language, "siege", result.second.playerRack)
+                prepared = result
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                failed = true
+            }
+        }
+        val ready = prepared
+        if (ready != null) {
+            WordSiegePracticeContent(onExit, matchmakingFallback, ready.first, ready.second)
+        } else {
+            BackHandler { onExit() }
+            Column(
+                Modifier.fillMaxSize().background(WordSiegeGameUi.Background).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                if (!failed) CircularProgressIndicator(color = PracticePlayerAccent)
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    if (failed) sh("Dengeli harfler hazırlanamadı.", "Could not prepare balanced letters.")
+                    else sh("Kuşatma harfleri hazırlanıyor…", "Preparing siege letters…"),
+                    color = WordSiegeGameUi.Text,
+                    textAlign = TextAlign.Center,
+                )
+                if (failed) Button(onClick = { attempt += 1 }) { Text(sh("Yeniden dene", "Retry")) }
+                TextButton(onClick = onExit) { Text(sh("Geri", "Back")) }
+            }
+        }
     }
 }
 
@@ -72,6 +116,8 @@ internal fun WordSiegePracticeScreen(
 private fun WordSiegePracticeContent(
     onExit: () -> Unit,
     matchmakingFallback: Boolean,
+    openingQuality: SiegeOpeningQuality,
+    initialState: WordSiegePracticeState,
 ) {
     // Profile enrichment is optional. Core practice/fallback actions never require backend availability.
     val backend = remember { runCatching { OnlineGameBackend() }.getOrNull() }
@@ -80,7 +126,7 @@ private fun WordSiegePracticeContent(
     var botProfile by remember { mutableStateOf(WordSiegePracticeBots.random()) }
     // The practice plays in the language the game was opened in (the shell sets it on launch):
     // an English game gets the English bag, dictionary and AI, not the Turkish defaults.
-    var state by remember { mutableStateOf(WordSiegePracticeEngine.newGame(SonHarfUiState.language)) }
+    var state by remember { mutableStateOf(initialState) }
     val context = LocalContext.current.applicationContext
     var dictionaryReady by remember { mutableStateOf(SharedDictionaryService.hasSnapshot(state.language)) }
     var dictionaryLoading by remember { mutableStateOf(false) }
@@ -285,9 +331,16 @@ private fun WordSiegePracticeContent(
     }
 
     fun resetMatch(changeOpponent: Boolean) {
+        val deal = openingQuality.deal(WorkshopRackHistory.read(context, state.language, "siege"))
+        if (deal == null) {
+            notice = sh("Dengeli harfler hazırlanamadı. Yeniden dene.", "Could not prepare balanced letters. Retry.")
+            return
+        }
+        val next = WordSiegePracticeEngine.newGame(state.language, verifiedDeal = deal)
+        WorkshopRackHistory.record(context, state.language, "siege", next.playerRack)
         siegeHintsLeft = MascotHints.freeHints
         siegeHint = null
-        state = WordSiegePracticeEngine.newGame(state.language)
+        state = next
         if (changeOpponent) botProfile = WordSiegePracticeBots.random()
         botDecisionSalt = kotlin.random.Random.nextLong()
         lastMove = null
