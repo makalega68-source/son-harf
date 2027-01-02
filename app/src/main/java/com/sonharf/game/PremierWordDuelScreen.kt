@@ -1586,35 +1586,54 @@ internal fun PremierArena(
     }
     // Free hints used up against a bot: one more costs Son Coin (server-checked).
     val hintScope = rememberCoroutineScope()
-    // Working out a hint can read the whole dictionary: never on the main thread, and a failure
-    // only gives a general tip instead of taking the player out of the match.
-    suspend fun safeHintText(): String {
-        // Read the match state here, then search the dictionary in the background.
-        val prefix = if (required == "★") "" else required.lowercase(premierLocale(language))
-        val used = words.map { it.normalizedWord.ifBlank { it.word } }.toSet()
+    // A hint must be a real unused answer for this turn. Never consume a free, banked,
+    // or coin-funded hint merely to display a generic tip or an unverified word.
+    val requestedHintTurnKey = listOf(room.id, room.roundNo, room.validWordCount,
+        room.status, room.currentPlayerId, room.botTurn, required, words.size)
+    val hintTurnKey by rememberUpdatedState(requestedHintTurnKey)
+    suspend fun safeHintText(): String? {
+        val turn = requestedHintTurnKey
+        if (turn != hintTurnKey) return null
         val matchLanguage = room.language
-        return runCatching {
+        val prefix = if (required == "★") "" else required.lowercase(premierLocale(matchLanguage))
+        val used = words.map {
+            com.sonharf.game.data.SharedDictionaryService.normalize(it.normalizedWord.ifBlank { it.word }, matchLanguage)
+        }.toSet()
+        val candidate = gameRequestResult {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                 MascotHints.startWord(hintContext, matchLanguage, prefix, used)
             }
-        }.getOrElse { MascotHints.tip(used.size) }
+        }.getOrNull() ?: return null
+        if (turn != hintTurnKey) return null
+        val verified = gameRequestResult(timeoutMillis = 2_500L) {
+            com.sonharf.game.data.SharedDictionaryService.validateAuthoritative(candidate, matchLanguage)
+        }.getOrNull()
+        if (verified?.valid != true || verified.normalizedWord != candidate || turn != hintTurnKey) return null
+        return MascotHints.answerText(candidate, matchLanguage)
+    }
+    fun hintNotAvailable() {
+        showHintText(pt(language, "Bu sıra için doğrulanmış ipucu bulunamadı. Hakkın ve altının duruyor.",
+            "No verified hint for this turn. Your hint allowance and gold are unchanged."))
     }
     var computingHint by remember(room.id) { mutableStateOf(false) }
+    var buyingHint by remember(room.id) { mutableStateOf(false) }
     fun askFreeHint() {
-        if (hintsLeft <= 0 || computingHint) return
+        if (hintsLeft <= 0 || computingHint || buyingHint) return
         computingHint = true
         hintScope.launch {
             try {
+                val answer = safeHintText()
+                if (answer == null) { hintNotAvailable(); return@launch }
                 if (room.isBot) {
                     freeHintsUsed += 1
                     MatchHintLedger.record(hintContext, hintKey, freeHintsUsed)
-                    showHintText(safeHintText())
+                    showHintText(answer)
                 } else {
                     gameRequestResult { com.sonharf.game.data.claimLastLetterFairHint(room.id, freeHintsUsed) }
                         .onSuccess { used ->
                             freeHintsUsed = used
                             MatchHintLedger.record(hintContext, hintKey, used)
-                            showHintText(safeHintText())
+                            showHintText(answer)
                         }.onFailure { error ->
                             if ("hint_limit_reached" in error.message.orEmpty()) {
                                 freeHintsUsed = 3
@@ -1626,36 +1645,41 @@ internal fun PremierArena(
             } finally { computingHint = false }
         }
     }
-    var buyingHint by remember(room.id) { mutableStateOf(false) }
     // Once the free hints are used, one more can be bought per match, never more.
     var hintBought by rememberSaveable(room.id) { mutableStateOf(false) }
     fun buyHint() {
-        if (buyingHint || hintBought || !room.isBot) return
+        if (buyingHint || computingHint || hintBought || !room.isBot) return
         buyingHint = true
         hintScope.launch {
-            val bought = com.sonharf.game.data.GameHintBackend.buyHint("son_harf")
-            if (bought != null) {
-                hintBought = true
-                showHintText(safeHintText())
-            } else {
-                showHintText(pt(language, "Altın yetmedi... maç kazanıp biriktirelim mi?", "Not enough gold... let's win some matches?"))
-            }
-            buyingHint = false
+            try {
+                val answer = safeHintText()
+                if (answer == null) { hintNotAvailable(); return@launch }
+                val bought = com.sonharf.game.data.GameHintBackend.buyHint("son_harf")
+                if (bought != null) {
+                    hintBought = true
+                    showHintText(answer)
+                } else {
+                    showHintText(pt(language, "İpucu satın alınamadı. Bakiyeni kontrol et.", "Could not purchase the hint. Check your balance."))
+                }
+            } finally { buyingHint = false }
         }
     }
     // Hints won with a rewarded video (outside the match) are spent before any coins, and only
     // where they reveal a word (against the AI).
     val bankedHints = if (room.isBot) RewardPassState.hints("son_harf") else 0
     fun useBankedHint() {
-        if (buyingHint || !room.isBot) return
+        if (buyingHint || computingHint || !room.isBot) return
         buyingHint = true
         hintScope.launch {
-            if (RewardPassState.useHint("son_harf")) {
-                showHintText(safeHintText())
-            } else {
-                showHintText(pt(language, "İpucu şu an alınamadı, tekrar dene.", "Couldn't get a hint right now, try again."))
-            }
-            buyingHint = false
+            try {
+                val answer = safeHintText()
+                if (answer == null) { hintNotAvailable(); return@launch }
+                if (RewardPassState.useHint("son_harf")) {
+                    showHintText(answer)
+                } else {
+                    showHintText(pt(language, "İpucu şu an alınamadı, tekrar dene.", "Couldn't get a hint right now, try again."))
+                }
+            } finally { buyingHint = false }
         }
     }
     // Without a mascot on screen the hint text is shown in the hint strip instead of a bubble.

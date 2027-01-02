@@ -53,11 +53,13 @@ internal object MascotHints {
         dictionary: Set<String>,
         exclude: Set<String>,
         random: Random = Random.Default,
+        mayPresent: (String) -> Boolean = { true },
     ): String? {
+        if (dictionary.isEmpty()) return null
         fun from(pool: Collection<String>) = pool.filter {
-            it.startsWith(prefix) && it.length in maxOf(3, prefix.length + 2)..7 && it !in exclude
+            it.startsWith(prefix) && it.length in maxOf(3, prefix.length + 2)..7 && it !in exclude && mayPresent(it)
         }
-        val everyday = from(common.filter { dictionary.isEmpty() || it in dictionary })
+        val everyday = from(common.filter { it in dictionary })
         if (everyday.isNotEmpty()) return everyday.random(random)
         return from(dictionary).filter { it.length <= 6 }.ifEmpty { from(dictionary) }.randomOrNull(random)
     }
@@ -75,16 +77,19 @@ internal object MascotHints {
         return head + " _".repeat((word.length - shown).coerceAtLeast(0))
     }
 
-    /** A hint for the next word starting with [prefix] (Son Harf against a bot). */
-    fun startWord(context: Context, language: String, prefix: String, exclude: Set<String>): String {
+    /** Canonical candidate for the next word, not yet an authoritative online answer. */
+    fun startWord(context: Context, language: String, prefix: String, exclude: Set<String>): String? {
         val lang = SharedDictionaryService.canonicalLanguage(language)
         // English has no everyday list: its hints come from the bundled dictionary, which a game
         // screen may not have loaded yet (Son Harf validates on the server), so load it here.
         if (!SharedDictionaryService.hasSnapshot(lang)) SharedDictionaryService.restorePersisted(context, lang)
-        val word = pickWord(prefix, common(context, lang), SharedDictionaryService.snapshot(lang).orEmpty(), exclude)
-            ?: return sh("Bu harfle zor bir kelime… kısa ve bildik bir şey dene!", "A tricky letter… try something short and familiar!")
-        // A hint is a clear answer: the whole word, ready to type.
-        val shown = full(word, lang)
+        return pickWord(prefix, common(context, lang), SharedDictionaryService.snapshot(lang).orEmpty(), exclude,
+            mayPresent = { SharedDictionaryService.isBotAllowedWord(it, lang) })
+    }
+
+    /** Only called after the requested match's word has been verified. */
+    fun answerText(word: String, language: String): String {
+        val shown = full(word, language)
         return sh("Cevap: $shown — hemen yaz!", "Answer: $shown — type it now!")
     }
 

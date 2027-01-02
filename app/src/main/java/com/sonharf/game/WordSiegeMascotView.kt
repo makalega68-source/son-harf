@@ -226,10 +226,12 @@ private object WordSiegeMascotArt {
 
     @Volatile private var cache: Map<String, Bitmap>? = null
     private val skinCache = HashMap<WordSiegeMascotSkin, Map<String, Bitmap>>()
+    @Volatile private var originalObiCache: Map<String, Bitmap>? = null
 
     /** Layers recoloured for [skin]; eye whites always keep the original art. Baked once per skin. */
     fun layers(context: Context, skin: WordSiegeMascotSkin): Map<String, Bitmap> {
         val base = layers(context)
+        if (skin == WordSiegeMascotSkin.ORB) return originalObiLayers(context, base)
         val palette = WordSiegeMascotPalette.forSkin(skin) ?: return base
         return synchronized(skinCache) {
             skinCache.getOrPut(skin) {
@@ -237,6 +239,20 @@ private object WordSiegeMascotArt {
             }
         }
     }
+
+    /** Original archived body and tuft, decoded only for Obi. Preserve all current face layers. */
+    private fun originalObiLayers(context: Context, base: Map<String, Bitmap>): Map<String, Bitmap> =
+        originalObiCache ?: synchronized(this) {
+            originalObiCache ?: runCatching {
+                val archived = listOf("obi_realistic_orb", "obi_realistic_tuft").associateWith { name ->
+                    context.applicationContext.assets.open("word_siege_mascot/$name.webp").use { stream ->
+                        BitmapFactory.decodeStream(stream)?.apply { setHasMipMap(true) }
+                            ?: error("Missing original Obi layer: $name")
+                    }
+                }
+                base + archived
+            }.getOrDefault(base).also { originalObiCache = it }
+        }
 
     fun layers(context: Context): Map<String, Bitmap> = cache ?: synchronized(this) {
         cache ?: names.associateWith { name ->
@@ -1167,16 +1183,26 @@ internal class WordSiegeMascotView(context: Context) : View(context) {
         decor.drawBehind(canvas)
         val obi = skin == WordSiegeMascotSkin.ORB
         val glass = if (obi) (if (canvas.isHardwareAccelerated) crystal else null) ?: compatible else null
+        val archivedObi = obi && layers.containsKey("obi_realistic_orb") && layers.containsKey("obi_realistic_tuft")
         material = glass
         val sparkling = actionKind == WordSiegeMascotAction.SPARKLE && now < actionUntil
         if (obi) orbit.draw(canvas, now, front = false)
         if (glass != null) {
             idlePhase = (idlePhase + dt * .89f) % (2f * PI.toFloat())
             val charge = max(orbit.intensity(now), .48f * obiPulse(now - typingAt, 360L))
-            glass.shell(canvas, .075f * sin(idlePhase) - .052f * gazeX,
+            if (archivedObi) {
+                // Exact original body, at its original art-stage coordinates. The current
+                // optical eyes, hand shader, touch springs and energy orbit remain live.
+                drawLayer(canvas, "obi_realistic_orb")
+                if (charge > .02f || urgency > .02f) {
+                    ovalRect.set(ORB_CX - ORB_RX, ORB_CY - ORB_RY, ORB_CX + ORB_RX, ORB_CY + ORB_RY)
+                    edgePaint.alpha = (90f * max(charge, urgency)).toInt().coerceIn(0, 90)
+                    canvas.drawOval(ovalRect, edgePaint)
+                }
+            } else glass.shell(canvas, .075f * sin(idlePhase) - .052f * gazeX,
                 .045f * cos(idlePhase * 2f) - .034f * gazeY, charge, urgency)
         } else {
-            drawLayer(canvas, "orb_face_base")
+            drawLayer(canvas, if (archivedObi) "obi_realistic_orb" else "orb_face_base")
             val glow = if (mood == WordSiegeMascotEmotion.PROUD || mood == WordSiegeMascotEmotion.EXCITED || sparkling) 45f else 0f
             ovalRect.set(ORB_CX - ORB_RX, ORB_CY - ORB_RY, ORB_CX + ORB_RX, ORB_CY + ORB_RY)
             // Sphere shading: darker away from the light, a soft key light and a small glint that
@@ -1290,7 +1316,10 @@ internal class WordSiegeMascotView(context: Context) : View(context) {
         if (hat != WordSiegeMascotHat.NONE) {
             drawHat(canvas, now)
         } else {
-            decor.drawTuft(canvas, now)
+            if (archivedObi) {
+                drawLayer(canvas, "obi_realistic_tuft", pivotX = 700f, pivotY = 230f,
+                    rotation = sin(now / 900f) * 3f)
+            } else decor.drawTuft(canvas, now)
             decor.drawCrown(canvas)
         }
         if (sleeping) drawSleepZ(canvas, now)
