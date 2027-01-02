@@ -1,7 +1,7 @@
 "use strict";
 const $=id=>document.getElementById(id);
-const assetNames=["house","tree","fountain","bench","lamp","flowers","logo","room","garden","grass","stone","trophy"];
-const paths=Object.fromEntries(assetNames.map(n=>[n,"assets/"+n+".webp?v=premium2"]));
+const assetNames=["house","bench","lamp","flowers","logo","room","grass","dirt","stone","trophy","tower","pond","forest","oak","rocks","market"];
+const paths=Object.fromEntries(assetNames.map(n=>[n,"assets/"+n+".webp?v=diyar4"]));
 const textures={};
 const catalog=[{id:"flowers",name:"Çiçeklik",cost:2},{id:"bench",name:"Meşe bank",cost:4},{id:"lamp",name:"Pirinç fener",cost:6}];
 const decks=[
@@ -78,80 +78,134 @@ $("nav-map").onclick=()=>view("map");$("nav-room").onclick=()=>{visited=0;view("
 $("nav-work").onclick=()=>{view("work");$("feedback").textContent=""};$("back-map").onclick=()=>view("map");
 $("visit").onclick=()=>{visited=selected;view("room")};
 const map=$("map"),ctx=map.getContext("2d",{alpha:false});
-const WW=1540,HH=1120;
-const houses=[];
-const cells=[];
-for(let row=0;row<5;row++)for(let col=0;col<7;col++){if(row===2&&col>=1&&col<=5)continue;cells.push({x:151+col*207,y:156+row*200})}
-const homeCell=cells.splice(10,1)[0];[homeCell,...cells].forEach((cell,i)=>houses.push({...cell,name:i===0?"Evim":"Örnek ev "+String(i).padStart(2,"0"),id:i}));
-const scenery=[];
-for(let i=0;i<6;i++){scenery.push({kind:"tree",x:70+i*260,y:49,w:112,h:112},{kind:"tree",x:50+i*275,y:1073,w:118,h:118})}
-for(let x of [160,430,1110,1380]){scenery.push({kind:"tree",x,y:527,w:148,h:148},{kind:"lamp",x:x+54,y:638,w:67,h:88})}
-scenery.push(
- {kind:"fountain",x:770,y:550,w:254,h:254},
- {kind:"bench",x:526,y:594,w:120,h:120},{kind:"bench",x:1014,y:594,w:120,h:120},
- {kind:"garden",x:632,y:648,w:115,h:115},{kind:"garden",x:908,y:648,w:115,h:115},
- {kind:"garden",x:550,y:474,w:104,h:104},{kind:"garden",x:990,y:474,w:104,h:104},
- {kind:"lamp",x:602,y:519,w:73,h:94},{kind:"lamp",x:938,y:519,w:73,h:94},
- {kind:"tree",x:80,y:756,w:85,h:85},{kind:"tree",x:1460,y:751,w:88,h:88}
-);
-let cam={x:770,y:535,z:.67},W=0,H=0,dpr=1,raf=0,groundCanvas=null;
+// Inspired by aerial settlement maps, but all art, layout and landmarks are original.
+const WW=2650,HH=1850;
+const HOUSE_SIZE=270,HOUSE_HEIGHT=202,HALF_HOUSE=HOUSE_SIZE/2;
+const parcels=[
+ [1030,780],[335,250],[710,195],[1070,270],[1480,205],[1870,265],[2285,225],
+ [170,565],[515,580],[915,460],[1370,520],[1790,525],[2180,575],[335,895],
+ [695,900],[1645,850],[2140,885],[2450,700],[150,1220],[530,1240],[925,1160],
+ [1330,1300],[1720,1190],[2110,1230],[2460,1180],[320,1590],[750,1585],[1120,1610],
+ [1530,1600],[1960,1585]
+];
+const houses=parcels.map(([x,y],id)=>({x,y,id,name:id===0?"Evim":"Örnek ev "+String(id).padStart(2,"0")}));
+const landmarks=[
+ {kind:"tower",x:1315,y:855,w:280,h:280,label:"Bilgelik Kulesi"},
+ {kind:"pond",x:1555,y:1050,w:220,h:205,label:"Fısıltı Gölü"},
+ {kind:"market",x:1200,y:1110,w:162,h:162,label:"Köy Pazarı"},
+ {kind:"pond",x:2390,y:1540,w:252,h:235}
+];
+// Grove and rock placements leave all homestead parcels open and separately selectable.
+const scenery=[...landmarks];
+const natural=[
+ ["forest",110,170,208],["forest",485,80,175],["forest",910,90,165],["forest",1290,75,192],
+ ["forest",1725,105,172],["forest",2050,75,188],["forest",2500,165,215],
+ ["forest",100,810,140],["oak",340,440,92],["oak",770,365,104],["rocks",1175,430,110],
+ ["forest",1570,385,175],["oak",2020,400,108],["forest",2430,425,190],
+ ["forest",395,720,150],["oak",755,680,100],["oak",1135,590,90],["forest",1500,675,150],
+ ["oak",1940,725,102],["rocks",2290,885,95],["forest",130,1010,156],
+ ["forest",505,1035,144],["oak",820,1015,98],["oak",1100,930,93],["oak",1455,925,83],
+ ["forest",1920,965,168],["oak",2360,1000,96],["forest",350,1380,165],
+ ["forest",740,1380,175],["oak",1075,1360,104],["forest",1530,1370,150],
+ ["oak",1930,1375,103],["forest",2520,1430,178],
+ ["forest",92,1580,195],["forest",535,1745,170],["forest",940,1770,170],
+ ["forest",1340,1760,182],["forest",1735,1760,181],["forest",2175,1705,185],
+ ["forest",2535,1755,177],["rocks",1390,1080,78],["rocks",1835,1445,100],
+ ["oak",2230,1375,102],["rocks",615,1450,74]
+];
+for(const [kind,x,y,size] of natural){
+ if(houses.some(h=>Math.hypot(x-h.x,y-h.y)<(size*.40+114)))continue;
+ if(landmarks.some(h=>Math.hypot(x-h.x,y-h.y)<(size*.36+h.w*.37)))continue;
+ scenery.push({kind,x,y,w:size,h:size})
+}
+const objects=[...scenery.map(s=>({...s,sort:s.y+s.h*.34})),...houses.map(h=>({...h,kind:"house",w:HOUSE_SIZE,h:HOUSE_HEIGHT,sort:h.y+HOUSE_HEIGHT*.42}))].sort((a,b)=>a.sort-b.sort);
+let cam={x:1185,y:855,z:.72},W=0,H=0,dpr=1,raf=0,groundCanvas=null,firstResize=true;
 function screenToWorld(x,y){return{x:cam.x+(x-W/2)/cam.z,y:cam.y+(y-H/2)/cam.z}}
-function clamp(){cam.z=Math.max(.35,Math.min(1.85,cam.z));cam.x=Math.max(0,Math.min(WW,cam.x));cam.y=Math.max(0,Math.min(HH,cam.y))}
-function resize(){const r=map.getBoundingClientRect();if(!r.width||!r.height)return;W=r.width;H=r.height;dpr=Math.min(2,devicePixelRatio||1);map.width=Math.round(W*dpr);map.height=Math.round(H*dpr);drawSoon()}
+function minZoom(){return Math.max(.34,W/WW,H/HH)}
+function clamp(){
+ cam.z=Math.max(minZoom(),Math.min(1.85,cam.z));
+ const halfW=Math.min(WW/2,W/(2*cam.z)),halfH=Math.min(HH/2,H/(2*cam.z));
+ cam.x=Math.max(halfW,Math.min(WW-halfW,cam.x));cam.y=Math.max(halfH,Math.min(HH-halfH,cam.y))
+}
+function resetCam(){cam={x:1185,y:855,z:W<550?.62:.72};clamp()}
+function resize(){const r=map.getBoundingClientRect();if(!r.width||!r.height)return;W=r.width;H=r.height;dpr=Math.min(2,devicePixelRatio||1);
+ if(firstResize){resetCam();firstResize=false}else clamp();
+ map.width=Math.round(W*dpr);map.height=Math.round(H*dpr);drawSoon()}
 function drawSoon(){if(!raf&&current==="map")raf=requestAnimationFrame(()=>{raf=0;draw()})}
 function visible(x,y,w,h){let a=screenToWorld(0,0),b=screenToWorld(W,H);return x+w/2>a.x&&x-w/2<b.x&&y+h/2>a.y&&y-h/2<b.y}
 function sprite(kind,x,y,w,h){if(!visible(x,y,w,h))return;let image=textures[kind];if(image?.complete&&image.naturalWidth)ctx.drawImage(image,x-w/2,y-h/2,w,h)}
 function ellipse(x,y,xr,yr,color){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,xr,yr,0,0,Math.PI*2);ctx.fill()}
-function pill(text,x,y,active){ctx.font="bold "+Math.max(14,14/cam.z)+"px system-ui";let w=ctx.measureText(text).width+18/cam.z,h=29/cam.z;
- ctx.fillStyle=active?"#f7d28c":"#122f2bdc";ctx.beginPath();ctx.roundRect(x-w/2,y-h/2,w,h,8/cam.z);ctx.fill();ctx.fillStyle=active?"#3a250c":"#fff0d5";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(text,x,y)}
-// Static surface is composed once from reusable textures; motion only redraws the visible scene.
+function pill(text,x,y,active,landmark=false){
+ const z=cam.z;ctx.font=(active||landmark?"700 ":"600 ")+Math.max(13,13/z)+"px system-ui";
+ const w=ctx.measureText(text).width+18/z,h=25/z;
+ ctx.fillStyle=active?"#ead4a5":"#1d3028e6";
+ ctx.strokeStyle=active?"#fff0c5":landmark?"#b49e65":"#5c6b4e";ctx.lineWidth=1/z;
+ ctx.beginPath();ctx.roundRect(x-w/2,y-h/2,w,h,5/z);ctx.fill();ctx.stroke();
+ ctx.fillStyle=active?"#3a2718":landmark?"#efdbad":"#f6f2e3";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(text,x,y);
+}
+// Natural dirt trails are curves, not a paved grid. The terrain is cached at 75% world
+// resolution, approximately 11 MB of RGBA rather than a large flattened art image.
 function ready(name){const i=textures[name];return i?.complete&&i.naturalWidth>0}
 function mapPattern(g,kind,size,fallback){if(!ready(kind))return fallback;const tile=document.createElement("canvas");tile.width=tile.height=size;tile.getContext("2d").drawImage(textures[kind],0,0,size,size);return g.createPattern(tile,"repeat")||fallback}
+const trails=[
+ {width:57,points:[[0,1015],[310,1050],[600,1070],[885,1020],[1110,1040],[1300,1010],[1450,944],[1570,920],[1710,955],[1835,1020],[2120,1035],[2410,940],[2650,970]]},
+ {width:38,points:[[360,1050],[425,840],[400,666],[650,680],[620,397],[765,0]]},
+ {width:31,points:[[620,397],[860,365],[1120,390],[1350,365],[1565,360],[1830,400],[2040,410],[2380,390],[2650,400]]},
+ {width:42,points:[[1300,1010],[1340,710],[1225,640],[1180,400],[1280,0]]},
+ {width:40,points:[[1840,1025],[1890,805],[1970,625],[2050,410],[2060,0]]},
+ {width:37,points:[[1110,1040],[1140,1270],[1230,1450],[1345,1540],[1325,1850]]},
+ {width:36,points:[[1870,1030],[1910,1310],[2090,1440],[2200,1570],[2260,1850]]},
+ {width:29,points:[[530,1070],[650,1300],[585,1455],[600,1680],[640,1850]]}
+];
+function curve(g,points){g.beginPath();g.moveTo(points[0][0],points[0][1]);
+ for(let i=1;i<points.length-1;i++){let a=points[i],b=points[i+1];g.quadraticCurveTo(a[0],a[1],(a[0]+b[0])/2,(a[1]+b[1])/2)}
+ const end=points.at(-1);g.lineTo(end[0],end[1])}
 function getGround(){
  if(groundCanvas)return groundCanvas;
- const canvas=document.createElement("canvas");canvas.width=WW;canvas.height=HH;const g=canvas.getContext("2d",{alpha:false});
- g.fillStyle=mapPattern(g,"grass",330,"#749149");g.fillRect(0,0,WW,HH);
- const shade=g.createLinearGradient(40,0,WW,HH);shade.addColorStop(0,"#d1c78318");shade.addColorStop(.6,"#12381410");shade.addColorStop(1,"#143b2a42");g.fillStyle=shade;g.fillRect(0,0,WW,HH);
- // Roads are between the plots, not through them; the book fountain has a dedicated paved square.
- const paths=[{x:44,y:442,w:WW-88,h:228,r:36},
-  ...[254,854,1054].map(y=>({x:44,y:y-14,w:WW-88,h:38,r:13})),
-  ...[244,451,658,865,1072,1279].map(x=>({x:x-15,y:35,w:34,h:HH-70,r:12}))];
- g.fillStyle="#39572c";for(const p of paths){g.beginPath();g.roundRect(p.x-5,p.y-4,p.w+10,p.h+8,p.r+3);g.fill()}
- g.fillStyle="#a78e65";for(const p of paths){g.beginPath();g.roundRect(p.x-2,p.y-2,p.w+4,p.h+4,p.r);g.fill()}
- g.fillStyle=mapPattern(g,"stone",168,"#cbb492");
- for(const p of paths){g.beginPath();g.roundRect(p.x,p.y,p.w,p.h,p.r);g.fill()}
- // Plaza rim and inset, with a soft cast shadow.
- g.fillStyle="#334f3058";g.beginPath();g.ellipse(776,567,213,135,0,0,Math.PI*2);g.fill();
- g.fillStyle="#a28d66";g.beginPath();g.ellipse(770,554,211,128,0,0,Math.PI*2);g.fill();
- g.fillStyle=mapPattern(g,"stone",205,"#d0b98b");g.beginPath();g.ellipse(770,554,203,121,0,0,Math.PI*2);g.fill();
- g.strokeStyle="#f2d6a8b0";g.lineWidth=3;g.beginPath();g.ellipse(770,554,198,116,0,0,Math.PI*2);g.stroke();
- groundCanvas=canvas;return canvas
+ const c=document.createElement("canvas"),scale=.75;c.width=Math.ceil(WW*scale);c.height=Math.ceil(HH*scale);
+ const g=c.getContext("2d",{alpha:false});g.scale(scale,scale);
+ g.fillStyle=mapPattern(g,"grass",590,"#71893f");g.fillRect(0,0,WW,HH);
+ const shade=g.createLinearGradient(0,0,WW,HH);shade.addColorStop(0,"#d5c6a524");shade.addColorStop(.54,"#214a1e00");shade.addColorStop(1,"#1b3b2940");g.fillStyle=shade;g.fillRect(0,0,WW,HH);
+ // Broad irregular meadow clearings, patches of sunshine in the grass.
+ for(const [x,y,r] of [[410,480,360],[1270,850,520],[2180,630,410],[750,1380,460],[2030,1510,390]]){
+  const light=g.createRadialGradient(x,y,0,x,y,r);light.addColorStop(0,"#e0b66d22");light.addColorStop(1,"#d8bb6d00");g.fillStyle=light;g.fillRect(x-r,y-r,r*2,r*2)
+ }
+ g.lineCap="round";g.lineJoin="round";
+ const dirt=mapPattern(g,"dirt",245,"#bda36a");
+ // Narrow, slightly worn edges, then textured trail core.
+ for(const t of trails){curve(g,t.points);g.strokeStyle="#98824d60";g.lineWidth=t.width+16;g.stroke();g.strokeStyle="#b3a06a9b";g.lineWidth=t.width+7;g.stroke();g.strokeStyle=dirt;g.lineWidth=t.width;g.stroke()}
+ // Each parcel already includes its own realistic approach and gate in the separate sprite.
+ // The tower stands within a subtle circular grassy clearing, not a full paved plaza.
+ const glow=g.createRadialGradient(1315,880,45,1315,880,245);glow.addColorStop(0,"#f6e6ae30");glow.addColorStop(1,"#f6e6ae00");g.fillStyle=glow;g.fillRect(1070,635,490,490);
+ groundCanvas=c;return c
 }
 function draw(){
- ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle="#365d3a";ctx.fillRect(0,0,W,H);
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle="#506c3d";ctx.fillRect(0,0,W,H);
  ctx.save();ctx.translate(W/2,H/2);ctx.scale(cam.z,cam.z);ctx.translate(-cam.x,-cam.y);
- ctx.drawImage(getGround(),0,0);
- let objects=[...scenery.map(s=>({...s,sort:s.y+s.h*.35})),...houses.map(h=>({...h,kind:"house",w:184,h:184,sort:h.y+78}))].sort((a,b)=>a.sort-b.sort);
- for(let h of objects){
-  if(h.kind!=="house"){ellipse(h.x+7,h.y+h.h*.31,h.w*.30,h.h*.10,"#17331e40");sprite(h.kind,h.x,h.y,h.w,h.h);continue}
-  if(!visible(h.x,h.y,208,225))continue;
-  // Subtle soft base shadow, and an explicit focus ring; the actual garden comes from the artwork.
-  ellipse(h.x+6,h.y+70,79,20,"#233c284d");
-  if(h.id===selected){ellipse(h.x,h.y+69,93,27,"#ffdb8f44");ctx.strokeStyle="#f8d582";ctx.lineWidth=3.2/cam.z;ctx.beginPath();ctx.ellipse(h.x,h.y+69,93,27,0,0,Math.PI*2);ctx.stroke()}
-  sprite("house",h.x,h.y-6,184,184);
+ ctx.drawImage(getGround(),0,0,WW,HH);
+ for(const h of objects){
+  if(!visible(h.x,h.y,h.w+20,h.h+20))continue;
+  if(h.kind!=="house"){
+   sprite(h.kind,h.x,h.y,h.w,h.h);continue
+  }
+  if(h.id===selected){
+   ellipse(h.x,h.y+67,119,30,"#ffe5a923");ctx.strokeStyle="#e9d5a1";ctx.lineWidth=2.6/cam.z;ctx.beginPath();ctx.ellipse(h.x,h.y+67,119,30,0,0,Math.PI*2);ctx.stroke();
+  }
+  // Faint ambient shadow is separate from the realistic rendered garden base.
+  ellipse(h.x+10,h.y+69,105,24,"#263c2542");sprite("house",h.x,h.y,HOUSE_SIZE,HOUSE_HEIGHT);
   if(h.id===0){
-   if(state.owned.includes("flowers"))sprite("flowers",h.x-70,h.y+56,52,52);
-   if(state.owned.includes("bench"))sprite("bench",h.x+66,h.y+56,60,60);
-   if(state.owned.includes("lamp"))sprite("lamp",h.x+76,h.y+29,51,76)
+   if(state.owned.includes("flowers"))sprite("flowers",h.x-69,h.y+63,46,46);
+   if(state.owned.includes("bench"))sprite("bench",h.x+62,h.y+61,56,56);
+   if(state.owned.includes("lamp"))sprite("lamp",h.x+80,h.y+36,51,68)
   }
  }
- for(let h of houses){if(visible(h.x,h.y+90,184,50)&&(cam.z>.55||h.id===selected||h.id===0))pill(h.name,h.x,h.y+94,h.id===selected)}
- if(visible(770,692,200,60))pill("Kitap meydanı",770,690,false);
+ for(const h of houses)if(visible(h.x,h.y+107,210,44)&&(cam.z>.56||h.id===selected||h.id===0))pill(h.name,h.x,h.y+107,h.id===selected);
+ for(const h of landmarks)if(h.label&&visible(h.x,h.y+h.h/2,190,48)&&cam.z>.46)pill(h.label,h.x,h.y+h.h*.48,false,true);
  ctx.restore()
 }
-function focus(id){selected=id;let h=houses[id];cam.x=h.x;cam.y=h.y+15;cam.z=Math.max(.86,cam.z);clamp();updateSelect();drawSoon()}
-function zoom(scale,x=W/2,y=H/2){let p=screenToWorld(x,y);cam.z=Math.max(.35,Math.min(1.85,cam.z*scale));cam.x=p.x-(x-W/2)/cam.z;cam.y=p.y-(y-H/2)/cam.z;clamp();drawSoon()}
-$("plus").onclick=()=>zoom(1.22);$("minus").onclick=()=>zoom(1/1.22);$("center").onclick=()=>{cam={x:770,y:535,z:.67};drawSoon()};$("home").onclick=()=>focus(0);
+function focus(id){selected=id;let h=houses[id];cam.x=h.x;cam.y=h.y+28;cam.z=Math.max(.90,cam.z);clamp();updateSelect();drawSoon()}
+function zoom(scale,x=W/2,y=H/2){let p=screenToWorld(x,y);cam.z=Math.max(minZoom(),Math.min(1.85,cam.z*scale));cam.x=p.x-(x-W/2)/cam.z;cam.y=p.y-(y-H/2)/cam.z;clamp();drawSoon()}
+$("plus").onclick=()=>zoom(1.22);$("minus").onclick=()=>zoom(1/1.22);$("center").onclick=()=>{resetCam();drawSoon()};$("home").onclick=()=>focus(0);
 function find(){let q=$("search").value.trim().toLocaleLowerCase("tr");if(!q){toast("Ev numarasını veya adını yaz.");return}
  let i=houses.findIndex(h=>h.name.toLocaleLowerCase("tr")===q||String(h.id)===q||String(h.id).padStart(2,"0")===q);
  if(i<0){toast("Bu örnek ev bulunamadı.");return}focus(i);$("search").blur()}
@@ -164,12 +218,12 @@ map.addEventListener("pointermove",e=>{if(!pointers.has(e.pointerId))return;let 
  else if(pointers.size===2){let other=[...pointers.entries()].find(([id])=>id!==e.pointerId)[1];let a=Math.hypot(old.x-other.x,old.y-other.y),b=Math.hypot(p.x-other.x,p.y-other.y);if(a>8)zoom(b/a,(p.x+other.x)/2,(p.y+other.y)/2)}
  pointers.set(e.pointerId,p)});
 function endPointer(e){if(!pointers.has(e.pointerId))return;const p=local(e);pointers.delete(e.pointerId);
- if(!gesture&&pointers.size===0&&e.type==="pointerup"){let w=screenToWorld(p.x,p.y);let hit=[...houses].sort((a,b)=>b.y-a.y).find(h=>Math.abs(w.x-h.x)<82&&Math.abs(w.y-h.y)<96);if(hit){selected=hit.id;updateSelect();drawSoon()}}
+ if(!gesture&&pointers.size===0&&e.type==="pointerup"){let w=screenToWorld(p.x,p.y);let hit=[...houses].sort((a,b)=>b.y-a.y).find(h=>Math.abs(w.x-h.x)<HALF_HOUSE&&Math.abs(w.y-h.y)<HOUSE_HEIGHT/2+15);if(hit){selected=hit.id;updateSelect();drawSoon()}}
  if(!pointers.size)tapStart=null;
 }
 map.addEventListener("pointerup",endPointer);map.addEventListener("pointercancel",endPointer);map.addEventListener("wheel",e=>{e.preventDefault();let p=local(e);zoom(Math.exp(-e.deltaY*.0015),p.x,p.y)},{passive:false});
 map.addEventListener("keydown",e=>{if(e.key==="+")zoom(1.2);else if(e.key==="-")zoom(1/1.2);else{const v={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!v)return;cam.x+=v[0]*75/cam.z;cam.y+=v[1]*75/cam.z;clamp();drawSoon()}e.preventDefault()});
 new ResizeObserver(resize).observe(map);
 document.querySelectorAll("[data-img]").forEach(el=>el.src=paths[el.dataset.img]);
-for(let kind of assetNames){let img=new Image();img.onload=()=>{if(kind==="grass"||kind==="stone")groundCanvas=null;drawSoon()};img.src=paths[kind];textures[kind]=img}
+for(let kind of assetNames){let img=new Image();img.onload=()=>{if(kind==="grass"||kind==="dirt")groundCanvas=null;drawSoon()};img.src=paths[kind];textures[kind]=img}
 wallet();updateSelect();resize();
