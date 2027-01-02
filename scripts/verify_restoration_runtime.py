@@ -1,18 +1,129 @@
-"""Internal debug-only Android QA. Runs on a fresh emulator, never an existing player's phone."""
+"""Internal debug Android QA: current V77 navigation and actual local game controls.
+A fresh emulator and synthetic debug screens, not live accounts or a release APK.
+"""
+from collections import Counter
 from pathlib import Path
 import sys
+import time
+import re
 from verify_signed_startup import adb, launch, OUTPUT
-from verify_son_harf import await_ui, capture, tap
+from verify_son_harf import await_ui, capture, tap, named, read_screen
+from verify_premium_revision import verify_duel, verify_third_round
 
 PACKAGE = "com.sonharf.game"
+WORDS = set(Path("app/src/main/assets/dictionary/tr.txt").read_text().splitlines())
 
-def open_review(stage, *labels):
+def tr_lower(text):
+    return text.translate(str.maketrans("Iİ", "ıi")).lower()
+
+def tr_upper(text):
+    return text.translate(str.maketrans("ıi", "Iİ")).upper()
+
+def open_fixture(stage, *labels, route="review_stage"):
     adb("shell", "am", "force-stop", PACKAGE)
     adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.UiScreenshotActivity",
-        "--es", "review_stage", stage)
-    await_ui(*labels, timeout=50)
+        "--es", route, stage)
+    nodes = await_ui(*labels, timeout=60)
     capture("restoration-" + stage)
-    print("PASS debug review", stage, flush=True)
+    print("PASS debug fixture", route, stage, flush=True)
+    return nodes
+
+def open_catalogue():
+    home = open_fixture("home-light", "Son Harf oyna", "Oyunlar")
+    tap(home, "Oyunlar")
+    nodes = await_ui("Ana oyunlar", "Son Harf", "Takım", timeout=50)
+    capture("restoration-game-catalogue")
+    return nodes
+
+def tap_in_catalogue(nodes, label):
+    for _ in range(4):
+        if named(nodes, label):
+            tap(nodes, label)
+            return
+        adb("shell", "input", "swipe", "420", "1700", "420", "740", "450")
+        try:
+            nodes = read_screen()
+        except Exception:
+            nodes = []
+    raise AssertionError(("Missing current catalogue game", label))
+
+def rack_nodes(nodes):
+    result = [n for n in nodes if n.get("content-desc", "").startswith("Raftaki ")]
+    assert len(result) == 7, [n.get("content-desc") for n in result]
+    return result, [n["content-desc"].split()[1].rstrip(",") for n in result]
+
+def valid_options(letters, min_length):
+    available = Counter(tr_lower("".join(letters)))
+    return sorted({w for w in WORDS if min_length <= len(w) <= 7 and Counter(w) <= available},
+        key=lambda w: (len(w), w))
+
+def verify_workshop():
+    # An actual production Workshop AI screen, without a seeded/rack override.
+    setup = open_fixture("workshop-ai", "ATÖLYE · AI RAKİP", "Usta", route="game_stage")
+    tap(setup, "Usta")
+    tap(await_ui("AI MAÇINI BAŞLAT", timeout=45), "AI MAÇINI BAŞLAT")
+    time.sleep(3.5)
+    nodes = await_ui("AKIL SAVAŞI", "KELİMENİ KUR", "GÖNDER", timeout=35)
+    tiles, letters = rack_nodes(nodes)
+    options = valid_options(letters, 3)
+    assert len(options) >= 20, (letters, len(options))
+    word = tr_upper(options[0])
+    for attempt in range(2):
+        used = set()
+        for ch in word:
+            i = next(i for i, c in enumerate(letters) if c == ch and i not in used)
+            used.add(i)
+            tap([tiles[i]], tiles[i]["content-desc"])
+        tap(nodes, "GÖNDER")
+        time.sleep(1)
+    accepted = await_ui("Bu kelimeyi zaten kullandın.", timeout=20)
+    assert named(accepted, str(len(word) * 10)), "Accepted word's points missing"
+    capture("restoration-workshop-duplicate")
+    result = await_ui("AI İLE RÖVANŞ", timeout=100)
+    assert any(re.search(r"AI · Usta · [1-9]\d* kelime buldu", n.get("text", "")) for n in result)
+    capture("restoration-workshop-result")
+    tap(result, "AI İLE RÖVANŞ")
+    fresh = await_ui("AKIL SAVAŞI", "KELİMENİ KUR", "GÖNDER", timeout=40)
+    _, new_letters = rack_nodes(fresh)
+    assert Counter(new_letters) != Counter(letters), "Repeated rack after rematch"
+    assert len(valid_options(new_letters, 3)) >= 20
+    capture("restoration-workshop-rematch")
+    print("PASS actual local AI: rich rack, accepted word, duplicate rejection, timer, AI result, different rematch rack", flush=True)
+
+def verify_siege():
+    nodes = open_catalogue()
+    tap_in_catalogue(nodes, "Kelime Kuşatması")
+    tap(await_ui("AI İLE OYNA", timeout=50), "AI İLE OYNA")
+    nodes = await_ui("Başlangıç mührü", "HAMLEYİ ONAYLA", timeout=60)
+    if named(nodes, "ATLA"):
+        tap(nodes, "ATLA")
+        nodes = await_ui("Başlangıç mührü", "HAMLEYİ ONAYLA", timeout=30)
+    tiles, letters = rack_nodes(nodes)
+    options = valid_options(letters, 2)
+    assert len(options) >= 12 and sum(len(w)>=3 for w in options) >= 4, (letters, len(options))
+    word = tr_upper(next(w for w in options if 3 <= len(w) <= 5))
+    seal = named(nodes, "Başlangıç mührü")[0]
+    x1,y1,x2,y2 = map(int, re.findall(r"-?\d+", seal["bounds"]))
+    used = set()
+    for offset, ch in enumerate(word):
+        i = next(i for i,c in enumerate(letters) if c == ch and i not in used)
+        used.add(i)
+        tap([tiles[i]], tiles[i]["content-desc"])
+        adb("shell", "input", "tap", str((x1+x2)//2 + offset*(x2-x1)), str((y1+y2)//2))
+    tap(await_ui("HAMLEYİ ONAYLA", timeout=35), "HAMLEYİ ONAYLA")
+    await_ui("Başlangıç mührü " + word[0], timeout=45)
+    capture("restoration-siege-move")
+    print("PASS actual local siege: rich rack and center opening accepted", flush=True)
+
+def verify_catalogue():
+    catalogue = open_catalogue()
+    tap(catalogue, "Takım")
+    await_ui("Kulüp Savaşı", timeout=45)
+    capture("restoration-team-filter")
+    print("PASS catalogue section and working team filter", flush=True)
+
+def verify_obi():
+    open_fixture("obi-materials", "GPU", "Uyumlu çizim", route="game_stage")
 
 if __name__ == "__main__":
     apk = Path(sys.argv[1])
@@ -27,15 +138,15 @@ if __name__ == "__main__":
         launch("debug-first")
         adb("shell", "am", "force-stop", PACKAGE)
         launch("debug-cold-restart")
-        open_review("obi-materials", "GPU", "Uyumlu çizim")
-        open_review("home-light", "Yeni Oyun", "Oyunlarım", "Kulüp Merkezi")
-        tap(await_ui("Tüm oyunlar", timeout=40), "Tüm oyunlar")
-        catalogue = await_ui("Ana oyunlar", "Son Harf", "Takım", timeout=45)
-        capture("restoration-game-catalogue")
-        tap(catalogue, "Takım")
-        await_ui("Kulüp Savaşı", timeout=40)
-        capture("restoration-team-filter")
-        print("PASS catalogue section and working team filter", flush=True)
+        failures = []
+        for check in (verify_obi, verify_catalogue, verify_workshop, verify_siege, verify_duel, verify_third_round):
+            try:
+                check()
+            except Exception as error:
+                capture("restoration-" + check.__name__ + "-failure")
+                failures.append((check.__name__, repr(error)))
+                print("FAIL", check.__name__, repr(error), flush=True)
+        assert not failures, failures
     finally:
         crash = adb("logcat", "-b", "crash", "-d")
         Path("restoration-runtime-crash.log").write_bytes(crash)

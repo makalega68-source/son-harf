@@ -90,7 +90,6 @@ jobs:
           script: |
             adb shell settings put global hide_error_dialogs 1 || true
             python3 scripts/verify_restoration_runtime.py app/build/outputs/apk/debug/app-debug.apk
-            python3 scripts/verify_premium_revision.py
       - name: Retain only internal Android screenshots and test logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -99,6 +98,7 @@ jobs:
           path: |
             startup/*.png
             Game-restoration-*.png
+            Game-failure-Android.png
             Game-revision-*.png
             *runtime*.log
           if-no-files-found: warn
