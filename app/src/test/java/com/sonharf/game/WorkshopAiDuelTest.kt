@@ -31,6 +31,14 @@ class WorkshopAiDuelTest {
         }
     }
 
+    @Test fun computerVocabularyFilterDoesNotRejectPlayersCanonicalWord() {
+        val duel = WorkshopAiDuel("aeilrst", "en", words, seed = 5L,
+            botMayUse = { it == "rail" })
+        assertNull(duel.submit("stair", 1))
+        assertEquals(listOf("rail"), duel.advance(60_000).rival)
+        assertEquals(50, duel.view().mineScore)
+    }
+
     @Test fun typingCannotChangeTheComputersVocabularyOrSchedule() {
         val quiet = match()
         val typing = match()

@@ -1,0 +1,64 @@
+# Kelime Tahtı — Dünya kalitesi çalışma kaydı (02.01.2027)
+
+Durum: geliştirme devam ediyor. Bu belge bitmiş oyun veya yayın onayı değildir.
+V77 kullanıcı APK'sı SHA-256: `f40539a49e34bcbeb5db7ea29438f35f5a07bbf08b134b66eab478f97599b527`.
+APK içindeki derleme commit'i `2338c38be94601668020b3be98922a504ed62a2d`; verilen kaynak ZIP `40c7d50e23cb02af9fa194bb6174ab6a5b7b8291`. GitHub karşılaştırması aradaki üç commit'in yalnız QA iş akışları ve doğrulama scriptlerini değiştirdiğini gösterdi. Paketlenmiş TR/EN sözlük dosyaları kaynakla birebir aynı. V77'nin kullanıcı cihazında açılması yeniden doğrulanmalıdır.
+
+## Kullanıcının kapsamı ve çalışma kuralı
+- Tam yaratıcı yetki: mevcut oyun modlarını değerlendirme, gerektiğinde özgün yeni oyun yaratma, başarısız modu revize etme/çıkarma, maskot animasyonu/görseli değiştirme. Mevcut satın alma/ilerleme haklarını koru; ana dal ve çalışan V77 APK'sını değiştirme.
+- Üç güçlü kelime oyunu ve oyuncu yorumlarını incele; tutma, geri dönüş, rekabet, sosyallik, kulüp, içerik, görsel ve ses kalitesi. Başka oyunların sanatını, ekranını, düzeyini veya özgün kimliğini kopyalama.
+- Türkçe/İngilizce ayrı kanonik sözlük; geçerli ve bol kelime üreten harfler; eşit rekabet; aynı harf multisetinin art arda dönmemesi; sözlük ve oyun kuralı testleri. Sırf daha fazla kelime için sözlüğe doğrulanmamış giriş ekleme.
+- Köy, ev, saray, kulüp, komşu ziyaretleri, eşya yerleştirme, oyun içi animasyonlar, aksiyonlar, sesler ve sunucu güvenliği eksiksiz kapsamda. Asker yürüyüşü ve mevcut maçlar bozulmadan ilerle.
+- Her değişiklik ayrı dalda, tekrar üretilebilir test/kanıt kaydıyla. Gerçek veriler yoksa sahte sıralama veya gerçek oyuncu gösterme. Yeni test APK'sını doğrulamadan teslim etme. Gereksiz onay soruları yok; platform erişim engellerini açıkça bildir.
+
+## Rakip analizi — ilk araştırma, kesin aktif kullanıcı sıralaması değildir
+[AppWinners dünya Android kelime kategorisi gelir sıralaması](https://appwinners.eu/charts/android/ww/grossing/game-word) taranan tabloda Solitaire Associations Journey, NYT Games ve Wordscapes ilk üçte yer aldı. Bu, kullanım sayısı/oyuncu memnuniyeti sıralaması değil; tek platform ve gelir ölçütüdür. Kategori karışımı nedeniyle ek olarak Türkçe ve sosyal kelime oyununa doğrudan yakın iki örnek incelendi.
+
+| Oyun | Gözlenen güçlü mekanik | Örnek yorumların işaret ettiği risk | Kelime Tahtı için özgün karar |
+|---|---|---|---|
+| [Solitaire Associations Journey](https://play.google.com/store/apps/details?hl=tr&id=com.hitappsgames.wordsolitaire) | Kısa, anlam ilişkisine dayalı karar zincirleri, ilerleme | Türkçe mağaza yorumlarında oyun içi reklam bölünmesi ve tıkanan ilerleme şikâyeti | Maç içinde zorunlu reklam yok; dil başına çözümü kanıtlanmış özgün görevler. Anlam ilişkisi modu ancak editoryal doğrulamadan sonra. |
+| [NYT Games](https://play.google.com/store/apps/details?id=com.nytimes.crossword) | Günlük taze bulmacalar, farklı zorluklar, arkadaş skorları ve seri takibi | Eşitlik için günlük yarış planı ve skor doğrulaması şart; bu oturumda yorum örnekleri yeterli değil | Mevcut günlük yarış/turnuva korunur; aynı gün aynı kanıtlanmış plan; kişisel rekor + arkadaş karşılaştırması. |
+| [Wordscapes](https://play.google.com/store/apps/details?id=com.peoplefun.wordcross) | 100M+ Play indirme bandı; hızlı anlaşılır kelime kurma, sakin görsel ortam, uzun ilerleme | Mağaza örnekleri: doğru kelimenin reddi, reklam sıklığı ve reklam ödülünün kaybolması | Kanonik sözlük, bol çözüm, kayıp ödül/girdi riski için güvenli idempotent kaydetme; maç dışı isteğe bağlı reklam prensibi. |
+| [Words of Wonders](https://play.google.com/store/apps/details?id=com.fugo.wow) | Kelime kurma ile tematik keşif ve ilerleme | Örnek yorumlar çok sık reklamdan yakınıyor | Köy/ev/saray özgün keşif ve kişisel ilerleme; oyun akışı kesilmez. |
+| [Words With Friends](https://play.google.com/store/apps/details?id=com.zynga.words3) | Arkadaş/ailenin davet edilmesi, eşleşme ve bot antrenmanı | Sosyal etkileşim gerçek kullanıcı ve güvenilir eşleşme gerektirir; geniş yorum örneklemi henüz yok | Gerçek rakip, açıkça etiketli AI, kulüp görevleri, rakip tekrar maçı, eşit başlangıç; engelleme/şikâyet, gizlilik. |
+
+Gözlemler ürün hipotezleridir; kullanıcı tutma etkisi gerçek oyuncu verisiyle ölçülmeden nedensel sonuç iddia edilemez. "En çok oynanan" hedef, garanti değildir. Başarı ölçümü: maç tamamlama, ilk kelimeye süre, geçersiz kelime itirazı, tekrar maç ve 1/7/30 gün geri dönüş, kulüp katılımı, gönüllü ziyaret, düşük donanım FPS/ANR. Ölçüm kişisel veri ve içerik toplamadan, gerekli izinlerle uygulanır.
+
+## Tamamlanma sırası / kabul kapıları
+1. V77 başlatma/soğuk başlangıç, önceki sürümden imzalı geçiş ve veri koruma; devir paketi ve sözlük kaynaklarını karşılaştır.
+2. Önceki ayrı geliştirme dalındaki haftalık gerçek üç kulüp + üç oyuncu, logo ve Android derleme/test sonuçları; Obi görsel/animasyon ve asker yürüyüşü regresyonu.
+3. Kelime motorları: yerel Akıl Savaşı ve Atölye başlangıç havuzu zenginlik/tekrar testi; Atölye harf yenilemelerinde aynı kalite kapıları (bu değişiklik); Son Harf zincir çıkmazı ve Kuşatma harf dağıtımı; lisanslı kanonik TR/EN sözlük editoryal kontrolü; istemci/sunucu/AI paritesi. Günlük ve eşli sıralamalı maçlar yalnız sunucu otoritesiyle.
+4. Mod bazında öğrenilebilirlik, tekrar süresi, rekabet, zorluk, ses ve hata analizi; yetersiz mod ancak güvenli göç ve testten sonra değiştirilir. Yepyeni oyun fikri: işbirlikli Kelime Kervanı (kulüp üyeleri tekil, doğrulanmış görevlerle ortak yolculuğa katkı sağlar), prototip ve test olmadan yayınlanmaz.
+5. Ana menü, logo, Obi/diğer maskotlar, özgün görsel kimlik, okunurluk, erişilebilirlik, ses ve azaltılmış hareket tercihi; mevcut asker yürüyüşü korunur.
+6. Köy/ev/saray: ayrı gezilebilir harita, kamera, arama, gerçek oyuncu ve gizlilik kontrollü ziyaret; eşya envanteri, yerleştirme/taşıma/kaldırma, katmanlar ve sahiplik; gerçek ilerleme ve ekonomi. Kullanıcının görsellerini tasarım referansı al; prototipteki temsili veriyi canlı sürümde kullanma.
+7. Kulüp: ortak amaç, davet, karşılıklı işbirliği, sıralama ve gerçek ziyaret; kötüye kullanım ve engelleme; günlük/haftalık taze içerik. Kozmetik ilerleme rekabet gücü satın aldırmamalı.
+8. TR/EN cihaz testleri (telefon/tablet, küçük ekran, düşük donanım, çevrimdışı, yavaş ağ), ses/animasyon, tüm oyun regresyonları, sunucu güvenliği ve veri göçü. Onaylanmış imzalı test APK'sı; mağaza yayını ayrı süreç.
+
+## Bu değişiklik
+- Yerel iki modun ilk 7 taşı: >=20 eşsiz kanonik 3–7 harfli kelime; >=8 kısa (3–4); >=5 uzun (5–7); >=1 yedi harfli kelime. 2–4 sesli, >=5 ayrı harf türü, en fazla 2 kez tekrarlanan tekil harf. Bu eşikler tasarım hipotezidir; gerçek kullanıcı ve zorluk ölçümüyle değerlendirilecek.
+- Son 64 gösterilen harf kümesi dil/mod bazında cihazda saklanır; anagram tekrar sayılır. Yetersiz sözlüğe kolayca yanlış/uydurma kelime eklemek yerine güvenli başlatma hatası.
+- Günlük ve sıralamalı algoritma, puanlama, economy, sunucu ve V77 APK değişmedi. Yerel antrenmanda sonraki görev setleri ve harf yenilemeleri de bu kalite eşiğine yönlendirilir; önce tutulmuş taşları korumayı dener, gerekirse görevleri çözülebilir tutan farklı tam havuza geçer. Seyrek istisnalarda çözülebilirlik öncelikli geri dönüş yolu kalır.
+- Android/Kotlin birim testleri CI'da doğrulanacak. Python bağımsız denetimi paketlenmiş sözlüğün kombinasyon kalitesini ölçer fakat Android testi yerine geçmez. Kullanılan sözcüklerin her birinin editoryal doğruluğu bu denetimle kanıtlanmaz.
+
+### Bağımsız denetim sonucu
+`python scripts/audit_workshop_rack_quality.py` başarıyla çalıştı.
+| Dil | Dengeli aday | Kalite eşiğine uygun aday | Deneme | Min–maks kelime | Ortalama | Son 64 içinde tekrar |
+|---|---:|---:|---:|---:|---:|---:|
+| Türkçe | 5.923 | 4.112 | 300 | 20–114 | 42,7 | 0 |
+| İngilizce | 9.482 | 7.351 | 300 | 20–132 | 52,6 | 0 |
+Aynı dengeli aday havuzunda kalite filtresi öncesi Türkçe minimum 2, İngilizce minimum 4. Bu sayılar yalnız paketlenmiş sözlük ve simülasyon içindir; canlı sunucu sözlüğü, gerçek Android ve sözcüklerin tek tek editoryal doğruluğu ayrıca doğrulanmalıdır.
+Önceki geliştirme dalı commit'i `a3d7502d49bf9cec26688f7a0d8ed869ad942cac` için GitHub workflow `53291775020` başarılı bulundu (yeni harf değişikliğinin testi değildir).
+
+### İkinci denetim ve devam engeli
+- `python scripts/audit_server_word_racks.py`: kaynak migrasyonundaki Arena seçimleri yalnızca **6 TR / 4 EN** farklı harf kümesinden oluşuyor. Kelime seçenekleri yüksek (TR 66–119; EN 104–131) ama tekrar riski ciddi. Ranked Atölye bankasında TR `papatya` 12, EN `seekers` ve `quality` 16 seçenek veriyor. Canlı veritabanındaki durum bu kaynak gözleminden çıkarılamaz. Bankaları sunucuda genişletmeden önce kanonik sözlük ve eski maç planı paritesiyle izole SQL testleri gerekli.
+- Mevcut bot sözlük sunum filtresi yerel Akıl Savaşı'na bağlandı; oyuncunun kabul edilen sözcük listesi bundan etkilenmez. Bunun için ayrı Kotlin regresyon testi eklendi.
+- Mevcut 6 Python sözlük denetim testi geçti. Mevcut 18 oyun ses efekti, 8 savaş ses efekti ve 8 kaynak çerçeve görseli doğrulama kapıları geçti. Bunlar Android ekran ve audio playback testleri değildir.
+- Android derleme komutu çalıştırıldı; ortamda Android SDK/Gradle dağıtımı mevcut değil ve Gradle indirmesi "Network is unreachable" ile durdu. Yeni Kotlin testleri henüz çalıştırılamadı.
+- Önceden var olan ayrı GitHub dalı `codex/kt77-native-restoration-20270102` değişmeden bırakıldı. Yeni kaynak kodu aktarımı güvenlik onayıyla engellendi. GitHub'a yazmak için hedef repo için açık aktarım izni gerekir. Canlı Supabase ayarları ve ana dal değiştirilmedi. Bu noktada yerel yama, kaynak belgeleri ve denetim sonuçları korunmuştur.
+- İlk sıradaki sonraki adım: yamayı doğrulanmış restorasyon dalı üzerine uygulayıp `:app:testDebugUnitTest :app:compileDebugKotlin` çalıştır; sonra uygun Android cihaz testini tamamla. Sonraki set/refill, çevrim içi bankalar, Son Harf/Kuşatma, köy, sosyal sistemler, dekorasyon, maskotlar ve APK tamamlanmadı. Bunları ROADMAP kabul sırasına göre tamamla; eski harf planlarını ve kayıtları bozma.
+
+### Doğrulanmış restorasyon dalına entegrasyon
+- Önceki kayıtlar tarihsel durumdur. Yama V77 tabanlı ayrı restorasyon dalına 02.01.2027 tarihinde uygulandı. Ana V77 dalının HEAD'i tekrar `40c7d50e23cb02af9fa194bb6174ab6a5b7b8291` olarak kontrol edildi.
+- 300 TR + 300 EN başlangıç havuzu bağımsız Python denetimi tekrar çalıştırıldı ve aynı sonuçları verdi. Sunucu kaynak denetimi de tekrar geçti; canlı Supabase doğrulanmadı veya değiştirilmedi.
+- Oynanan sözleri hariç tutan yenileme eşiği ve görev çözülebilirliği, gün içi görev setlerinin değişimi ve 144 simüle Kotlin oyun hamlesi için regresyon testi eklendi; CI sonucu bu kayıt oluşturulurken bekleniyor.
+- Bu değişiklik üretim yayını, telefon testi, sözlükteki her kelimenin editoryal doğruluğu veya APK açılma sorununun çözümü değildir.

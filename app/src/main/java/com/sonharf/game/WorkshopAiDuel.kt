@@ -20,6 +20,7 @@ internal class WorkshopAiDuel(
     val level: WorkshopAiLevel = WorkshopAiLevel.BALANCED,
     seed: Long = Random.nextLong(),
     val durationMillis: Long = 60_000L,
+    botMayUse: (String) -> Boolean = { true },
 ) {
     val letters = CircuitRules.normalize(letters, language)
     private val allowed = buildSet<String> {
@@ -42,7 +43,8 @@ internal class WorkshopAiDuel(
         val random = Random(seed)
         // Rank once before play. A short, familiar-looking word can occur between
         // long finds, even on Expert. No response to or inspection of the player's picks.
-        val candidates = allowed.sorted().map { word ->
+        // Bot presentation restrictions do not remove any player's valid dictionary word.
+        val candidates = allowed.filter(botMayUse).sorted().map { word ->
             val preference = when (level) {
                 WorkshopAiLevel.RELAXED -> -word.length * 3
                 WorkshopAiLevel.BALANCED -> -kotlin.math.abs(5 - word.length)

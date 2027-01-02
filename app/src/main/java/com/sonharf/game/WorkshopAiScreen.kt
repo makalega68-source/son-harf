@@ -77,18 +77,25 @@ private fun WorkshopAiLevel.label() = when (this) {
         scope.launch {
             try {
                 val next = withContext(Dispatchers.Default) {
-                    val source = KelimeAtolyesiEngine(words, language)
-                    val rack = rackFactory?.invoke(words, language) ?: source.newRound(60).pool.joinToString("") { it.letter.toString() }
-                    WorkshopAiDuel(rack, language, words, chosenLevel)
+                    val rack = rackFactory?.invoke(words, language)
+                        ?: WorkshopRackQuality(words, language).next(WorkshopRackHistory.read(context, language, "ai"))
+                        ?: error("workshop_rich_rack_unavailable")
+                    WorkshopAiDuel(rack, language, words, chosenLevel,
+                        botMayUse = { SharedDictionaryService.isBotAllowedWord(it, language) })
                 }
                 startClock = SystemClock.elapsedRealtime() + 3_000L
                 startWall = System.currentTimeMillis() + 3_000L
                 wallNow = startWall - 3_000L
                 word = ""; accepted = ""; burst = 0; generation++
+                if (rackFactory == null) WorkshopRackHistory.record(context, language, "ai", next.letters)
                 view = next.view(); duel = next
                 ArenaMetrics.record("ai_start", chosenLevel.name)
             } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { notice = sh("AI maçı hazırlanamadı. Yeniden deneyebilirsin.", "Could not prepare the AI match. Please retry.") }
+            catch (e: Exception) {
+                notice = if (e.message == "workshop_rich_rack_unavailable")
+                    sh("Yeterli doğrulanmış kelime içeren harf seti hazırlanamadı.", "Could not prepare a rack with enough verified words.")
+                else sh("AI maçı hazırlanamadı. Yeniden deneyebilirsin.", "Could not prepare the AI match. Please retry.")
+            }
             finally { starting = false }
         }
     }

@@ -56,6 +56,8 @@ internal data class AtelierState(
     val difficulty: Int = 0,
     /** Non-empty only for a server-issued ranked tournament cohort. */
     val rankedPlan: List<AtelierRankedSet> = emptyList(),
+    /** Non-null only in local practice; the other modes retain their exact seeded generation. */
+    val practiceRackHistory: List<String>? = null,
 ) {
     /** The word currently laid in the slot, in the order the tiles were picked. */
     val word: String get() = picked.mapNotNull { id -> pool.firstOrNull { it.id == id }?.letter }.joinToString("")
@@ -109,6 +111,8 @@ internal class KelimeAtolyesiEngine(
     private val weights: List<Pair<Char, Double>> =
         (if (this.language == "en") EN_FREQUENCY else TR_FREQUENCY).filter { it.first in alphabet }
 
+    private val practiceQuality by lazy { WorkshopRackQuality(words, this.language) }
+
     val playable: Boolean get() = seeds.isNotEmpty()
 
     /**
@@ -129,6 +133,19 @@ internal class KelimeAtolyesiEngine(
     /** A fresh round of [seconds] (60, 120, 180 or 300): pool and first task set built from real words. */
     fun newRound(seconds: Int = ROUND_SECONDS, difficulty: Int = 0): AtelierState =
         freshRound(difficulty).copy(taskSets = setsFor(seconds), roundSeconds = seconds, difficulty = difficulty.coerceIn(0, 2))
+
+    /** Local practice starts with a richer rack. Daily and ranked generation remain unchanged. */
+    fun newPracticeRound(seconds: Int, recent: Collection<String>): AtelierState {
+        val rack = practiceQuality.next(recent, random)
+            ?: error("workshop_rich_rack_unavailable")
+        val letters = rack.toList()
+        val tasks = pickTasks(letters, formable(letters, emptySet()))
+            ?: error("workshop_rich_rack_tasks_unavailable")
+        val pool = letters.mapIndexed { i, c -> AtelierTile(i.toLong() + 1, c) }
+        return AtelierState(pool, tasks, nextTileId = pool.size.toLong() + 1,
+            taskSets = setsFor(seconds), roundSeconds = seconds,
+            practiceRackHistory = WorkshopRackQuality.remember(recent.toList(), rack))
+    }
 
     /** Ranked sets are immutable server-issued racks; no random refill or local combo scoring. */
     fun newRankedRound(seconds: Int, plan: List<AtelierRankedSet>): AtelierState {
@@ -196,7 +213,9 @@ internal class KelimeAtolyesiEngine(
         val open = tasks.filter { !it.done }
         var nextId = state.nextTileId
         val playedLetters = state.pool.filter { it.id in state.picked }.map { it.letter }
-        val refill = refillLetters(keptTiles.map { it.letter }, state.picked.size, open, used.toSet(), playedLetters)
+        val practiceHistory = state.practiceRackHistory
+        val refill = refillLetters(keptTiles.map { it.letter }, state.picked.size, open, used.toSet(), playedLetters,
+            practiceHistory)
         val pool: List<AtelierTile>
         val fresh = mutableSetOf<Long>()
         if (refill != null) {
@@ -206,7 +225,10 @@ internal class KelimeAtolyesiEngine(
             }
         } else {
             // The kept letters cannot carry the open tasks any more: lay a whole new pool for them.
-            val letters = poolFor(open, used.toSet()) ?: state.pool.map { it.letter }
+            val letters = practiceHistory?.let { history ->
+                practiceQuality.next(history, random) { candidate -> richUnplayed(candidate.toList(), open, used.toSet()) }?.toList()
+                    ?: practiceQuality.next(history, random) { candidate -> solvable(candidate.toList(), open, used.toSet()) }?.toList()
+            } ?: poolFor(open, used.toSet(), practiceHistory) ?: state.pool.map { it.letter }
             pool = letters.map { AtelierTile(nextId++, it).also { tile -> fresh += tile.id } }
         }
         var next = state.copy(
@@ -216,6 +238,7 @@ internal class KelimeAtolyesiEngine(
             score = state.score + wordPoints + taskPoints,
             words = used,
             nextTileId = nextId,
+            practiceRackHistory = practiceHistory?.let { WorkshopRackQuality.remember(it, pool.joinToString("") { tile -> tile.letter.toString() }) },
         )
         if (next.allTasksDone && next.taskSet < next.taskSets) next = nextTaskSet(next, fresh)
         return AtelierSubmit(next, null, word, wordPoints, taskPoints, completed, fresh)
@@ -236,14 +259,32 @@ internal class KelimeAtolyesiEngine(
         val hard = state.difficulty >= 2
         val base = state.copy(taskSet = state.taskSet + 1, earlierTasksDone = state.earlierTasksDone + state.tasks.size)
         var nextId = state.nextTileId
+        if (state.practiceRackHistory != null) {
+            val rack = practiceQuality.next(state.practiceRackHistory, random) { candidate ->
+                richUnplayed(candidate.toList(), emptyList(), used)
+            }
+            if (rack != null) {
+                val letters = rack.toList()
+                val tasks = pickTasks(letters, formable(letters, used), challenging, hard)
+                if (tasks != null) {
+                    fresh.clear()
+                    val pool = letters.map { AtelierTile(nextId++, it).also { tile -> fresh += tile.id } }
+                    return base.copy(pool = pool, tasks = tasks, nextTileId = nextId,
+                        practiceRackHistory = WorkshopRackQuality.remember(state.practiceRackHistory, rack))
+                }
+            }
+        }
         repeat(ROUND_TRIES) {
             val seed = seedLetters() ?: return@repeat
+            val key = WorkshopRackQuality.signature(seed.joinToString(""))
+            if (state.practiceRackHistory?.contains(key) == true) return@repeat
             val options = formable(seed, used)
             if (options.size < MIN_FORMABLE) return@repeat
             val seedTasks = pickTasks(seed, options, challenging, hard) ?: return@repeat
             fresh.clear()
             val pool = seed.map { AtelierTile(nextId++, it).also { tile -> fresh += tile.id } }
-            return base.copy(pool = pool, tasks = seedTasks, nextTileId = nextId)
+            return base.copy(pool = pool, tasks = seedTasks, nextTileId = nextId,
+                practiceRackHistory = state.practiceRackHistory?.let { WorkshopRackQuality.remember(it, key) })
         }
         val letters = state.pool.map { it.letter }
         val tasks = pickTasks(letters, formable(letters, used), challenging, hard)
@@ -316,10 +357,25 @@ internal class KelimeAtolyesiEngine(
         return letters
     }
 
-    private fun refillLetters(kept: List<Char>, need: Int, open: List<AtelierTask>, used: Set<String>, played: List<Char> = emptyList()): List<Char>? {
-        repeat(REFILL_TRIES) {
+    private fun richUnplayed(letters: List<Char>, tasks: List<AtelierTask>, used: Set<String>): Boolean {
+        if (!practiceQuality.isBalanced(letters.joinToString(""))) return false
+        val options = formable(letters, used)
+        return options.size >= 20 && options.count { it.length <= 4 } >= 8 &&
+            options.count { it.length >= 5 } >= 5 && options.any { it.length == POOL_SIZE } &&
+            tasks.filterNot { it.done }.all { task -> options.any(task::matches) }
+    }
+
+    private fun refillLetters(kept: List<Char>, need: Int, open: List<AtelierTask>, used: Set<String>,
+        played: List<Char> = emptyList(), practiceHistory: List<String>? = null): List<Char>? {
+        // Try preserving untouched tiles first. A rich complete rack is a better fallback than
+        // hundreds of expensive random attempts or repeatedly offering the same few letters.
+        repeat(if (practiceHistory == null) REFILL_TRIES else 12) {
             val fresh = guidedLetters(kept, need, open, used, played)
-            if (solvable(kept + fresh, open, used)) return fresh
+            val letters = kept + fresh
+            if (practiceHistory == null) {
+                if (solvable(letters, open, used)) return fresh
+            } else if (WorkshopRackQuality.signature(letters.joinToString("")) !in practiceHistory &&
+                richUnplayed(letters, open, used)) return fresh
         }
         return null
     }
@@ -344,9 +400,10 @@ internal class KelimeAtolyesiEngine(
         return result
     }
 
-    private fun poolFor(open: List<AtelierTask>, used: Set<String>): List<Char>? {
+    private fun poolFor(open: List<AtelierTask>, used: Set<String>, practiceHistory: List<String>? = null): List<Char>? {
         repeat(ROUND_TRIES) {
             val letters = seedLetters() ?: return null
+            if (practiceHistory?.contains(WorkshopRackQuality.signature(letters.joinToString(""))) == true) return@repeat
             if (solvable(letters, open, used)) return letters
         }
         return null

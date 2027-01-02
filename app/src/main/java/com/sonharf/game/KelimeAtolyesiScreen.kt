@@ -335,14 +335,22 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
         startingRound = true
         val generation = ++roundGeneration
         val duration = roundSeconds
+        val localPractice = mode == AtelierMode.PRACTICE && seed == null && rankedPlan.isEmpty()
         scope.launch {
             try {
                 val fresh = withContext(Dispatchers.Default) {
                     e.reseed(seed ?: System.nanoTime())
-                    runCatching { if (rankedPlan.isNotEmpty()) e.newRankedRound(duration,rankedPlan) else e.newRound(duration, difficulty) }.getOrNull()
+                    runCatching {
+                        when {
+                            rankedPlan.isNotEmpty() -> e.newRankedRound(duration, rankedPlan)
+                            localPractice -> e.newPracticeRound(duration, WorkshopRackHistory.read(context, language, "practice"))
+                            else -> e.newRound(duration, difficulty)
+                        }
+                    }.getOrNull()
                 }
                 if (generation != roundGeneration || mode == AtelierMode.LOBBY) return@launch
                 if (fresh == null) { loadFailed = true; return@launch }
+                if (localPractice) WorkshopRackHistory.record(context, language, "practice", fresh.pool.joinToString("") { it.letter.toString() })
                 state = fresh
                 feedback = null
                 newBest = false
@@ -517,6 +525,9 @@ internal fun KelimeAtolyesiScreen(onExit: () -> Unit) {
                     val comboBonus = if (combo >= 2 && before.rankedPlan.isEmpty()) (COMBO_STEP_POINTS * (combo - 1)).coerceAtMost(COMBO_MAX_BONUS) else 0
                     if (result.completed.isNotEmpty()) confettiNonce += 1
                     if (comboBonus > 0) comboNonce += 1
+                    if (result.state.practiceRackHistory != null) {
+                        WorkshopRackHistory.record(context, language, "practice", result.state.pool.joinToString("") { it.letter.toString() })
+                    }
                     state = result.state.copy(score = result.state.score + comboBonus)
                     hintText = null
                     mascotAction = if (result.completed.isNotEmpty()) WordSiegeMascotAction.CLAP else WordSiegeMascotAction.HOP
