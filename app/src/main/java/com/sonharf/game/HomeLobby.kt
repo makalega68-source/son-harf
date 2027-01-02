@@ -436,6 +436,7 @@ private fun lobbyLeagueName(value: String): String = when (value) {
 }
 
 internal data class HallScore(val name:String,val score:Long,val mine:Boolean=false)
+internal fun rankedHallRows(rows:List<HallScore>):List<HallScore> = rows.filter { it.score > 0L }.take(3)
 internal fun podiumGap(rows:List<HallScore>,points:Long):Long? =
     if(rows.size<3 || rows.take(3).any{it.mine} || points>rows[2].score) null else rows[2].score-points+1L
 
@@ -444,44 +445,60 @@ private fun WeeklyHall(backend:OnlineGameBackend,me:String?,foreground:Boolean,p
     var people by remember(me){mutableStateOf<List<HallScore>?>(null)}
     var teams by remember(me){mutableStateOf<List<HallScore>?>(null)}
     var points by remember(me){mutableStateOf<Long?>(null)}
+    var peopleStale by remember(me){mutableStateOf(false)}
+    var teamsStale by remember(me){mutableStateOf(false)}
     var loading by remember(me){mutableStateOf(true)}
-    LaunchedEffect(me,foreground) {
+    var refresh by remember(me){mutableIntStateOf(0)}
+    LaunchedEffect(me,foreground,refresh) {
         if(!foreground) return@LaunchedEffect
         if(!SupabaseProvider.configured || me==null){ loading=false;return@LaunchedEffect }
         while(true) {
             coroutineScope {
                 launch {
-                    people=gameRequestResult { backend.getWeeklyTopV210(3) }.getOrNull()?.take(3)
-                        ?.map{HallScore(it.username,it.rp.toLong(),it.userId==me)}
+                    gameRequestResult { backend.getWeeklyTopV210(3) }
+                        .onSuccess { rows -> people=rankedHallRows(rows.map{HallScore(it.username,it.rp.toLong(),it.userId==me)});peopleStale=false }
+                        .onFailure { peopleStale=people!=null }
                 }
                 launch {
-                    teams=gameRequestResult { backend.getClubDirectory(3) }.getOrNull()?.take(3)
-                        ?.map{HallScore(it.name,it.weeklyPoints)}
+                    gameRequestResult { backend.getClubDirectory(3) }
+                        .onSuccess { rows -> teams=rankedHallRows(rows.map{HallScore(it.name,it.weeklyPoints)});teamsStale=false }
+                        .onFailure { teamsStale=teams!=null }
                 }
-                launch { points=gameRequestResult { backend.getMyWeeklyRpV210() }.getOrNull()?.toLong() }
+                launch {
+                    points=gameRequestResult { backend.getMyWeeklyRpV210() }.getOrNull()?.toLong()
+                }
             }
             loading=false
             delay(60_000L)
         }
     }
-    if(loading || people!=null || teams!=null) WeeklyHallPanel(people,teams,points,loading,players,clubs)
+    WeeklyHallPanel(people,teams,points,loading,players,clubs,
+        peopleStale=peopleStale,teamsStale=teamsStale,
+        onRefresh=if(me!=null && SupabaseProvider.configured) {{loading=true;refresh++}} else null)
 }
 
 @Composable
 internal fun WeeklyHallPanel(people:List<HallScore>?,teams:List<HallScore>?,points:Long?,loading:Boolean,
-    players:()->Unit,clubs:()->Unit) {
+    players:()->Unit,clubs:()->Unit,peopleStale:Boolean=false,teamsStale:Boolean=false,onRefresh:(()->Unit)?=null) {
     val gold=Color(0xFFFFDA86)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(LobbyBrand.Band,Color(0xFF081821))))
-        .border(1.dp,gold.copy(.48f),RoundedCornerShape(18.dp)).padding(vertical=6.dp)) {
-        Text(sh("HAFTANIN İLK 3’Ü","WEEKLY TOP 3"),Modifier.align(Alignment.CenterHorizontally),
-            color=gold,fontSize=12.sp,lineHeight=16.sp,letterSpacing=1.3.sp,fontWeight=FontWeight.Black)
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-            HallColumn(sh("Oyuncular","Players"),people,loading,players)
-            Box(Modifier.width(1.dp).fillMaxHeight().background(gold.copy(.25f)))
-            HallColumn(sh("Kulüpler","Clubs"),teams,loading,clubs)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(LobbyBrand.Band,Color(0xFF192521))))
+        .border(1.dp,gold.copy(.48f),RoundedCornerShape(20.dp)).padding(12.dp),
+        verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            Icon(Icons.Rounded.EmojiEvents,null,tint=gold,modifier=Modifier.size(22.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(sh("Haftanın şampiyonları","Weekly champions"),Modifier.weight(1f),
+                color=gold,fontSize=17.sp,lineHeight=21.sp,fontWeight=FontWeight.Black)
+            if(onRefresh!=null) IconButton(onClick=onRefresh,enabled=!loading,modifier=Modifier.size(48.dp)) {
+                Icon(Icons.Rounded.Refresh,sh("Sıralamaları yenile","Refresh rankings"),tint=gold)
+            }
         }
-        if(points!=null && people!=null) {
+        HallRankingSection(sh("En iyi 3 kulüp","Top 3 clubs"),teams,loading,teamsStale,clubs,
+            sh("Kulüp sıralamasını aç","Open club ranking"))
+        HallRankingSection(sh("En iyi 3 oyuncu","Top 3 players"),people,loading,peopleStale,players,
+            sh("Oyuncu sıralamasını aç","Open player ranking"))
+        if(points!=null && people!=null && !peopleStale) {
             val gap=podiumGap(people,points)
             val goal=when {
                 people.firstOrNull()?.mine==true -> sh("Lidersin!","In first place!")
@@ -489,33 +506,38 @@ internal fun WeeklyHallPanel(people:List<HallScore>?,teams:List<HallScore>?,poin
                 gap!=null -> sh("İlk 3 için +$gap RP","+$gap RP for top 3")
                 else -> sh("Haftalık puanın","Weekly score")
             }
-            Text("$points RP   ·   $goal",Modifier.fillMaxWidth().padding(top=4.dp),textAlign=TextAlign.Center,
-                fontWeight=FontWeight.Bold,color=gold,fontSize=12.sp,lineHeight=16.sp)
+            Text("$points RP   ·   $goal",Modifier.fillMaxWidth(),textAlign=TextAlign.Center,
+                fontWeight=FontWeight.Bold,color=gold,fontSize=13.sp,lineHeight=18.sp)
         }
     }
 }
 
 @Composable
-private fun RowScope.HallColumn(title:String,rows:List<HallScore>?,loading:Boolean,open:()->Unit) {
-    val destinationLabel=if(title==sh("Oyuncular","Players")) sh("Oyuncu sıralaması","Player ranking") else sh("Kulüp sıralaması","Club ranking")
-    Column(Modifier.weight(1f).heightIn(min=78.dp).semantics { contentDescription=destinationLabel }.clickable(role=androidx.compose.ui.semantics.Role.Button,onClick=open)
-        .padding(horizontal=8.dp)) {
-        Row(verticalAlignment=Alignment.CenterVertically) {
-            Text(title,Modifier.weight(1f),fontWeight=FontWeight.Black,color=Color.White,fontSize=14.sp,lineHeight=20.sp)
-            Text("›",color=LobbyBrand.Gold,fontSize=18.sp,lineHeight=20.sp)
+private fun HallRankingSection(title:String,rows:List<HallScore>?,loading:Boolean,stale:Boolean,
+    open:()->Unit,destinationLabel:String) {
+    val surface=Color(0xFF132A2A)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(surface)
+        .semantics { contentDescription=destinationLabel }
+        .clickable(role=androidx.compose.ui.semantics.Role.Button,onClick=open).padding(horizontal=12.dp,vertical=8.dp),
+        verticalArrangement=Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min=36.dp),verticalAlignment=Alignment.CenterVertically) {
+            Text(title,Modifier.weight(1f),fontWeight=FontWeight.Black,color=Color.White,fontSize=15.sp,lineHeight=20.sp)
+            Icon(Icons.Rounded.ChevronRight,null,tint=LobbyBrand.Gold)
         }
+        if(stale) Text(sh("Son alınan sonuç · bağlantı bekleniyor","Last loaded results · waiting for connection"),
+            color=LobbyBrand.Gold,fontSize=12.sp)
         if(rows.isNullOrEmpty()) Text(when {
             loading -> sh("Yükleniyor…","Loading…")
             rows==null -> sh("Veri alınamadı","Unavailable")
             else -> sh("Henüz puan yok","No scores yet")
-        },color=Color.White.copy(.78f),fontSize=12.sp)
+        },color=Color.White.copy(.85f),fontSize=13.sp)
         rows?.take(3)?.forEachIndexed { i,row ->
             val medal=listOf(Color(0xFFFFD778),Color(0xFFDAE8F2),Color(0xFFF5B489))[i]
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                Text((i+1).toString(),Modifier.width(16.dp),fontWeight=FontWeight.Black,color=medal,fontSize=13.sp,lineHeight=18.sp)
+            Row(Modifier.fillMaxWidth().heightIn(min=28.dp),verticalAlignment=Alignment.CenterVertically) {
+                Text((i+1).toString(),Modifier.width(26.dp),fontWeight=FontWeight.Black,color=medal,fontSize=15.sp,lineHeight=20.sp)
                 Text(row.name,Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis,
-                    color=if(row.mine) Color(0xFF89FFDA) else Color.White,fontSize=12.sp,lineHeight=18.sp)
-                Text(row.score.toString(),Modifier.padding(start=3.dp),fontSize=12.sp,lineHeight=18.sp,color=medal,fontWeight=FontWeight.Bold)
+                    color=if(row.mine) Color(0xFF89FFDA) else Color.White,fontSize=14.sp,lineHeight=20.sp)
+                Text(row.score.toString(),Modifier.padding(start=8.dp),fontSize=14.sp,lineHeight=20.sp,color=medal,fontWeight=FontWeight.Bold)
             }
         }
     }
