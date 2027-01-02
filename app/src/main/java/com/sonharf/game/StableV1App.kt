@@ -72,10 +72,13 @@ fun StableV1App() {
     LaunchedEffect(Unit) {
         // The stored session loads asynchronously: wait for it (and silently re-login with the
         // remembered credentials if needed) so a signed-in player never sees the entry screens again.
-        authenticated = SupabaseProvider.configured && startupSessionAttempt(
-            isPlayable = PlayerAccount::hasPlayableSession,
-            restore = { PlayerAccount.hasPlayableSession() || restoreMembershipSession(context) },
-        )
+        authenticated = SupabaseProvider.configured && kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            startupSessionAttempt(
+                isPlayable = PlayerAccount::hasPlayableSession,
+                restore = { PlayerAccount.hasPlayableSession() || restoreMembershipSession(context) },
+            )
+        }
+        if (BuildConfig.DEBUG) android.util.Log.i("SonHarfStartup", "entry session check finished")
         authChecked = true
     }
 

@@ -21,7 +21,8 @@ def snapshot(label):
 
 def has_start():
     try:
-        adb('shell', 'uiautomator', 'dump', '/data/local/tmp/startup.xml', timeout=12)
+        adb('shell', 'rm', '-f', '/data/local/tmp/startup.xml')
+        adb('shell', 'timeout', '15', 'uiautomator', 'dump', '--compressed', '/data/local/tmp/startup.xml', timeout=19)
         tree = ET.fromstring(adb('exec-out', 'cat', '/data/local/tmp/startup.xml'))
         labels = [a.get('text','') + ' ' + a.get('content-desc','') for a in tree.iter('node') if a.get('package') == PACKAGE]
         text = ' '.join(labels).lower()
@@ -48,6 +49,25 @@ def launch(label):
             assert snapshot(label+'-ready') > 200000
             print('PASS',label,'launcher controls visible', flush=True)
             return
+    # A black framebuffer and an unresponsive UI are different failures; preserve
+    # independent diagnostics even if either signal was unavailable in the loop.
+    for name, command in (
+        ('activity', ('shell', 'dumpsys', 'activity', 'activities')),
+        ('window', ('shell', 'dumpsys', 'window', 'windows')),
+        ('gfx', ('shell', 'dumpsys', 'gfxinfo', PACKAGE)),
+        ('startup', ('logcat', '-d', '-s', 'SonHarfStartup:I', 'SonHarfAudio:W', 'AndroidRuntime:E', 'ActivityManager:W', 'ActivityTaskManager:W')),
+    ):
+        try:
+            data = adb(*command, timeout=20)
+            (OUTPUT / f'{label}-{name}.log').write_bytes(data)
+        except Exception as exc:
+            print('Startup diagnostic unavailable:', name, type(exc).__name__, flush=True)
+    try:
+        adb('shell', 'rm', '-f', '/data/local/tmp/startup-final.xml')
+        adb('shell', 'timeout', '15', 'uiautomator', 'dump', '--compressed', '/data/local/tmp/startup-final.xml', timeout=19)
+        (OUTPUT / f'{label}-hierarchy.xml').write_bytes(adb('exec-out', 'cat', '/data/local/tmp/startup-final.xml'))
+    except Exception as exc:
+        print('Startup hierarchy unavailable:', type(exc).__name__, flush=True)
     raise RuntimeError(label+' failed to show the start screen')
 
 

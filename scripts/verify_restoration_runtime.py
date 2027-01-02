@@ -155,6 +155,37 @@ def verify_result_art():
     capture("restoration-result-video-released")
     print("PASS result static fallback for both outcomes, full mode finishes to same original art; no release APK",flush=True)
 
+def verify_audio_preferences():
+    # Accessible real settings controls and persistence; does not claim audible playback
+    # (the CI emulator runs without an audio output device).
+    labels = ("Müzik", "Ses efektleri", "Titreşim")
+    def switch_nodes():
+        nodes = await_ui(*labels, timeout=30)
+        found = {label: next((n for n in named(nodes,label) if n.get("checkable")=="true"),None)
+                 for label in labels}
+        assert all(found.values()), found
+        return found
+    def values(nodes):
+        return {label: node.get("checked")=="true" for label,node in nodes.items()}
+    open_fixture("audio-settings", *labels)
+    initial = values(switch_nodes())
+    expected = dict(initial)
+    try:
+        for label in labels:
+            tap([switch_nodes()[label]],label)
+            expected[label] = not expected[label]
+            assert values(switch_nodes()) == expected
+        open_fixture("audio-settings", *labels)
+        assert values(switch_nodes()) == expected
+        capture("restoration-audio-preferences")
+    finally:
+        for label in labels:
+            nodes = switch_nodes()
+            if values(nodes)[label] != initial[label]:
+                tap([nodes[label]],label)
+    assert values(switch_nodes()) == initial
+    print("PASS independent audio and vibration preferences persist across restart (silent emulator)",flush=True)
+
 def verify_obi():
     open_fixture("obi-materials", "GPU", "Uyumlu çizim", route="game_stage")
 
@@ -168,11 +199,19 @@ if __name__ == "__main__":
     adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
     adb("shell", "wm", "dismiss-keyguard")
     try:
-        launch("debug-first")
-        adb("shell", "am", "force-stop", PACKAGE)
-        launch("debug-cold-restart")
         failures = []
-        for check in (verify_obi, verify_catalogue, verify_premium_daily, verify_result_art, verify_workshop, verify_siege, verify_duel_without_hierarchy, verify_third_round):
+        # Do not hide failures or skip the remaining independent screens if the
+        # emulator's launcher or app cold restart fails. Retain both outcomes.
+        for label in ("debug-first", "debug-cold-restart"):
+            try:
+                launch(label)
+            except Exception as error:
+                failures.append((label, repr(error)))
+                print("FAIL", label, repr(error), flush=True)
+            finally:
+                adb("shell", "am", "force-stop", PACKAGE)
+                time.sleep(2)
+        for check in (verify_obi, verify_catalogue, verify_premium_daily, verify_result_art, verify_audio_preferences, verify_workshop, verify_siege, verify_duel_without_hierarchy, verify_third_round):
             try:
                 check()
             except Exception as error:

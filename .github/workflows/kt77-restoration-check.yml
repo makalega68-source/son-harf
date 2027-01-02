@@ -98,6 +98,8 @@ jobs:
           name: restoration-runtime-evidence
           path: |
             startup/*.png
+            startup/*.log
+            startup/*.xml
             Game-restoration-*.png
             Game-failure-Android.png
             Game-revision-*.png

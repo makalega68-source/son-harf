@@ -103,7 +103,10 @@ class MainActivity : ComponentActivity() {
     private var passwordRecoveryRequested by mutableStateOf(false)
 
     private fun bestEffortStartup(name: String, block: () -> Unit) {
+        val started = android.os.SystemClock.elapsedRealtime()
+        if (BuildConfig.DEBUG) Log.i("SonHarfStartup", "begin $name")
         runCatching(block).onFailure { Log.e("SonHarfStartup", "$name failed; continuing launch", it) }
+        if (BuildConfig.DEBUG) Log.i("SonHarfStartup", "end $name (+${android.os.SystemClock.elapsedRealtime()-started} ms)")
     }
 
     private fun handleAuthDeepLink(intent: Intent) {
@@ -187,6 +190,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        if (BuildConfig.DEBUG) Log.i("SonHarfStartup", "onStart")
         SonHarfSoundFx.setForeground(true)
         bestEffortStartup("background music") { SonHarfBackgroundMusic.start(this) }
         bestEffortStartup("mascot icon") { MascotLauncherIcon.onAppOpened(this) }
@@ -217,6 +221,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (BuildConfig.DEBUG) Log.i("SonHarfStartup", "onCreate")
         // The TR/EN dictionaries ship inside the app; they are read from here, never downloaded.
         // First thing: a crash anywhere later is kept and reported on the next launch.
         CrashReporter.install(this)
@@ -251,7 +256,6 @@ class MainActivity : ComponentActivity() {
                 ArtCache.prefetchAt(this@MainActivity, 1200, R.drawable.weekly_podium_blue, R.drawable.weekly_podium_gold)
             }
         }
-        bestEffortStartup("ad privacy") { AdPrivacyManager.requestConsent(this) }
 
         val authDeepLink = intent.data?.let { it.scheme == "sonharf" && it.host == "auth" } == true
         // A damaged/unreadable preference is not consent to sign out an existing account.
@@ -261,6 +265,17 @@ class MainActivity : ComponentActivity() {
         val clearUnrememberedSession = SupabaseProvider.configured && applySessionPolicy && !rememberLogin && !authDeepLink
 
         safeSetContent {
+            LaunchedEffect(Unit) {
+                if (BuildConfig.DEBUG) Log.i("SonHarfStartup", "Compose installed")
+                withFrameNanos { }
+                if (BuildConfig.DEBUG) Log.i("SonHarfStartup", "Compose frame callback")
+                // Start the optional privacy SDK after Compose has had time to
+                // display the actual startup frame, rather than before setContent.
+                kotlinx.coroutines.delay(750L)
+                if (!isFinishing && !isDestroyed) {
+                    bestEffortStartup("ad privacy") { AdPrivacyManager.requestConsent(this@MainActivity) }
+                }
+            }
             val statusBarBackground = SonHarfTheme.Background
             SideEffect { applyThemeStatusBar(window, statusBarBackground) }
             SonHarfMaterialTheme {
@@ -277,6 +292,7 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        if (BuildConfig.DEBUG) Log.i("SonHarfStartup", "content attached")
         handleAuthDeepLink(intent)
     }
 }
@@ -336,10 +352,11 @@ private fun AppStartupGate(
         state = StartupState.Loading
         withTimeoutOrNull(1_500) {
             if (clearUnrememberedSession) {
-                runCatching { SupabaseProvider.client.auth.signOut() }
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { SupabaseProvider.client.auth.signOut() } }
             }
         }
         // Session cleanup is best-effort: a slow/offline backend must never block app launch.
+        if (BuildConfig.DEBUG) Log.i("SonHarfStartup", "session cleanup finished")
         state = StartupState.Ready
     }
 

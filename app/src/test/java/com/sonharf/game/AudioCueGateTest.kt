@@ -31,4 +31,16 @@ class AudioCueGateTest {
         assertFalse(gate.allowsSound())
         assertTrue(gate.allowsHaptic(true))
     }
+    @Test fun aBackgroundMusicPreferenceChangeCannotResumePlaybackInBackground() {
+        val music = AudioCueGate().apply { foreground = false }
+        music.soundEnabled = true
+        assertFalse(music.allowsSound())
+        music.foreground = true
+        assertTrue(music.allowsSound())
+        music.foreground = false
+        assertFalse(music.allowsSound())
+        music.soundEnabled = false
+        music.foreground = true
+        assertFalse(music.allowsSound())
+    }
 }

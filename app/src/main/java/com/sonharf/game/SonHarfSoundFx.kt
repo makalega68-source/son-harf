@@ -16,60 +16,79 @@ import android.os.VibratorManager
  */
 object SonHarfSoundFx {
     private val gate = AudioCueGate()
-    @Volatile private var pool: SoundPool? = null
+    private data class LoadedPool(
+        val source: SoundPool,
+        val sounds: Map<Int, Int>,
+        val ready: Set<Int>,
+    )
+    private val loader = java.util.concurrent.Executors.newSingleThreadExecutor { task ->
+        Thread(task, "sonharf-effects").apply { isDaemon = true }
+    }
+    @Volatile private var loaded: LoadedPool? = null
+    @Volatile private var generation = 0L
     private val streams = ArrayDeque<Pair<Long, Int>>()
-    private val sounds = java.util.concurrent.ConcurrentHashMap<Int, Int>()
-    private val ready = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
     private var lastKeyAt = 0L
     private val lastCue = mutableMapOf<Int, Long>()
-    private var appContext: Context? = null
+    @Volatile private var appContext: Context? = null
 
+    /** Native audio setup cannot hold the main-thread lock while assets are loading. */
     @Synchronized fun init(context: Context) {
-        release()
-        appContext = context.applicationContext
-        val attrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_GAME)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
-        pool = SoundPool.Builder()
-            .setMaxStreams(4)
-            .setAudioAttributes(attrs)
-            .build()
-        pool!!.setOnLoadCompleteListener { source, id, status ->
-            if (source === pool && status == 0) ready.add(id)
-        }
-        listOf(
-            R.raw.sfx_key_click,
-            R.raw.sfx_tile_land,
-            R.raw.sfx_forge,
-            R.raw.sfx_capture,
-            R.raw.sfx_ui_tap,
-            R.raw.sfx_word_accepted,
-            R.raw.sfx_soft_notify,
-            R.raw.sfx_bonus,
-            R.raw.sfx_warning,
-            R.raw.sfx_heartbeat,
-            R.raw.sfx_victory,
-            R.raw.sfx_defeat,
-            R.raw.sfx_countdown,
-            R.raw.sfx_turn_start,
-            R.raw.sfx_rival_move,
-            R.raw.sfx_round_win,
-            R.raw.sfx_round_lost,
-            R.raw.sfx_streak,
-            R.raw.sfx_cipher_reveal,
-            R.raw.sfx_puzzle_solved,
-        ).forEach { resId ->
-            sounds[resId] = pool!!.load(context.applicationContext, resId, 1)
+        val app = context.applicationContext
+        val old = loaded
+        loaded = null
+        resetCueState()
+        appContext = app
+        val ticket = ++generation
+        loader.execute {
+            runCatching { old?.source?.release() }
+            if (ticket != generation) return@execute
+            var source: SoundPool? = null
+            try {
+                val attrs = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+                val local = SoundPool.Builder()
+                    .setMaxStreams(4)
+                    .setAudioAttributes(attrs).build()
+                source = local
+                val ready = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
+                local.setOnLoadCompleteListener { _, id, status ->
+                    if (status == 0) ready.add(id)
+                }
+                val sounds = listOf(
+                    R.raw.sfx_key_click, R.raw.sfx_tile_land, R.raw.sfx_forge, R.raw.sfx_capture,
+                    R.raw.sfx_ui_tap, R.raw.sfx_word_accepted, R.raw.sfx_soft_notify, R.raw.sfx_bonus,
+                    R.raw.sfx_warning, R.raw.sfx_heartbeat, R.raw.sfx_victory, R.raw.sfx_defeat,
+                    R.raw.sfx_countdown, R.raw.sfx_turn_start, R.raw.sfx_rival_move,
+                    R.raw.sfx_round_win, R.raw.sfx_round_lost, R.raw.sfx_streak,
+                    R.raw.sfx_cipher_reveal, R.raw.sfx_puzzle_solved,
+                ).associateWith { resId -> local.load(app, resId, 1) }
+                // Only a still-live activity's load can be published. Late callbacks to an
+                // abandoned pool cannot update this generation or revive its sounds.
+                synchronized(this) {
+                    if (ticket == generation) {
+                        loaded = LoadedPool(local, sounds, ready)
+                        source = null
+                    }
+                }
+            } catch (error: Exception) {
+                android.util.Log.w("SonHarfAudio", "Effects unavailable; continue without them", error)
+            } finally {
+                runCatching { source?.release() }
+            }
         }
     }
 
     @Synchronized fun release() {
-        runCatching { pool?.release() }
-        pool = null
+        ++generation
+        val old = loaded
+        loaded = null
         appContext = null
-        sounds.clear()
-        ready.clear()
+        resetCueState()
+        if (old != null) loader.execute { runCatching { old.source.release() } }
+    }
+
+    private fun resetCueState() {
         lastKeyAt = 0L
         streams.clear()
         lastCue.clear()
@@ -86,7 +105,7 @@ object SonHarfSoundFx {
     }
 
     private fun stopPlaying() {
-        pool?.let { source -> streams.forEach { (_, stream) -> runCatching { source.stop(stream) } } }
+        loaded?.source?.let { source -> streams.forEach { (_, stream) -> runCatching { source.stop(stream) } } }
         streams.clear()
     }
 
@@ -162,9 +181,10 @@ object SonHarfSoundFx {
 
     @Synchronized private fun play(resId: Int, volume: Float, rate: Float = 1f) {
         if (!gate.allowsSound()) return
-        val soundPool = pool ?: return
-        val soundId = sounds[resId] ?: return
-        if (soundId !in ready) return
+        val active = loaded ?: return
+        val soundPool = active.source
+        val soundId = active.sounds[resId] ?: return
+        if (soundId !in active.ready) return
         runCatching {
             val now = android.os.SystemClock.elapsedRealtime()
             // Do not stack identical UI callbacks from one action. Rapid typing uses its own gate.

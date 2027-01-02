@@ -2,6 +2,7 @@ package com.sonharf.game
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -10,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -98,79 +100,135 @@ internal fun DailyWordEventScreen(event:DailyWordEvent,user:String,archiveDay:St
     }
     val answer=picked.joinToString("") { letters[it].toString() }
     val revealed=event==DailyWordEvent.MEMORY && countdown>0
-    Column(Modifier.fillMaxSize().background(LobbyPalette.Ground).verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
-        MainScreenHeader(special?.event?.title(english) ?: dailyEventTitle(event),if(special!=null) sh("Özel gün · Ücretsiz alıştırma","Special day · Free practice") else archiveDay?.let { sh("$it · Alıştırma","$it · Practice") } ?: sh("Günün 5 bulmacası","Today's 5 puzzles"),onBack=onExit)
-        if(word==null) {
-            LobbyCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(28.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)) {
-                    Text(sh("Tur tamamlandı!","Round complete!"),fontSize=24.sp,fontWeight=FontWeight.Bold)
-                    Text("${eventScore(answers)} / 100",fontSize=36.sp,fontWeight=FontWeight.Black,color=LobbyPalette.Accent)
-                    Text(if(special!=null) sh("Özel gün alıştırması tamamlandı. Kelimelerini defterinden tekrar edebilirsin.","Special day practice complete. Review words in your journal.") else if (archiveDay == null) sh("Yarın 5 yeni bulmacayla tekrar oyna.","Come back tomorrow for 5 new puzzles.") else sh("Arşiv alıştırması tamamlandı.","Archive practice complete."),textAlign=TextAlign.Center,color=LobbyPalette.Muted)
-                }
-            }
-            if(archiveDay==null && special==null) ShareScoreButton(dailyEventTitle(event), "${eventScore(answers)} / 100", day)
-            Button(onClick=onExit,modifier=Modifier.fillMaxWidth()) { Text(exitLabel) }
-        } else {
-            Text("${round+1} / 5",color=LobbyPalette.Muted,fontWeight=FontWeight.Bold)
-            LinearProgressIndicator(progress={round/5f},modifier=Modifier.fillMaxWidth())
-            Text(dailyEventHint(event),fontSize=17.sp,color=LobbyPalette.Ink)
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF152322))) {
-                val art = when(event) {
-                    DailyWordEvent.MISSING -> PlayPath.MISSING.art
-                    DailyWordEvent.MEMORY -> PlayPath.MEMORY.art
-                    DailyWordEvent.MIX -> PlayPath.MIX.art
-                }
-                HallArt(art, Modifier.matchParentSize(), centreAlpha=.76f, edgeAlpha=.22f)
-                HallStrike(feedback, feedback==true, Modifier.matchParentSize())
-                Column(Modifier.fillMaxWidth().padding(18.dp),horizontalAlignment=Alignment.CenterHorizontally,
-                    verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                    if(event!=DailyWordEvent.MEMORY) Text(word.clue,color=Color.White,
-                        fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
-                    val glyphs=when {
-                        revealed -> word.word
-                        event==DailyWordEvent.MISSING -> word.word.mapIndexed { i,c -> if(i==missing)'_' else c }.joinToString("")
-                        else -> answer.padEnd(word.word.length,'_')
+    val art = when(event) {
+        DailyWordEvent.MISSING -> PlayPath.MISSING.art
+        DailyWordEvent.MEMORY -> PlayPath.MEMORY.art
+        DailyWordEvent.MIX -> PlayPath.MIX.art
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().background(LobbyPalette.Ground)) {
+        val paneHeight = maxHeight
+        val sceneHeight = (paneHeight * .34f).coerceIn(178.dp, 286.dp)
+        HallArt(art, Modifier.matchParentSize(), LobbyPalette.Ground, centreAlpha=.92f, edgeAlpha=.79f)
+        // A bounded minimum fills taller phones; the very same layout scrolls on short
+        // displays and with large type. No letter or confirmation button is covered.
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .heightIn(min=paneHeight).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            MainScreenHeader(special?.event?.title(english) ?: dailyEventTitle(event),if(special!=null) sh("Özel gün · Ücretsiz alıştırma","Special day · Free practice") else archiveDay?.let { sh("$it · Alıştırma","$it · Practice") } ?: sh("Günün 5 bulmacası","Today's 5 puzzles"),onBack=onExit)
+            if(word==null) {
+                LobbyCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)) {
+                        Text(sh("Tur tamamlandı!","Round complete!"),fontSize=24.sp,fontWeight=FontWeight.Bold)
+                        Text("${eventScore(answers)} / 100",fontSize=36.sp,fontWeight=FontWeight.Black,color=LobbyPalette.Accent)
+                        Text(if(special!=null) sh("Özel gün alıştırması tamamlandı. Kelimelerini defterinden tekrar edebilirsin.","Special day practice complete. Review words in your journal.") else if (archiveDay == null) sh("Yarın 5 yeni bulmacayla tekrar oyna.","Come back tomorrow for 5 new puzzles.") else sh("Arşiv alıştırması tamamlandı.","Archive practice complete."),textAlign=TextAlign.Center,color=LobbyPalette.Muted)
                     }
-                    DuelLetterRack(glyphs,Modifier.fillMaxWidth().height(56.dp),48.dp)
-                    if(revealed) Text("$countdown",fontSize=24.sp,color=Color(0xFFFFE1A9))
                 }
-            }
-            if(!revealed) {
-                letters.indices.chunked(4).forEach { row ->
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        row.forEach { i ->
-                            OutlinedButton(onClick={
-                                SonHarfSoundFx.tileLand()
-                                picked=if(event==DailyWordEvent.MISSING)listOf(i) else picked+i
-                            },enabled=i !in picked && feedback==null,
-                                modifier=Modifier.weight(1f).heightIn(min=56.dp).semantics {
-                                    contentDescription=sh("Harf seç: ${letters[i]}","Select letter: ${letters[i]}")
-                                },contentPadding=PaddingValues(4.dp),shape=RoundedCornerShape(13.dp)) {
-                                if(i in picked || feedback!=null) Text(letters[i].toString(),color=LobbyPalette.Muted,fontSize=23.sp,fontWeight=FontWeight.Bold)
-                                else DuelDie(letters[i].toString(),Color(0xFFFFEDB9),Color(0xFF37200B),Modifier.size(46.dp),gold=true,large=true,description="")
+                Spacer(Modifier.weight(1f))
+                if(archiveDay==null && special==null) ShareScoreButton(dailyEventTitle(event), "${eventScore(answers)} / 100", day)
+                Button(onClick=onExit,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)) { Text(exitLabel) }
+            } else {
+                LobbyCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(horizontal=14.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                            Text("${round+1} / 5",color=LobbyPalette.Ink,fontWeight=FontWeight.Bold)
+                            Text(sh("${eventScore(answers)} puan","${eventScore(answers)} points"),color=LobbyPalette.Accent,fontWeight=FontWeight.Black)
+                        }
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                            repeat(5) { index ->
+                                val mark = answers.getOrNull(index)
+                                val color = when(mark) {
+                                    '1' -> LobbyPalette.SuccessText
+                                    '0' -> LobbyPalette.ErrorText
+                                    else -> if(index==round) LobbyPalette.Gold else LobbyPalette.Line
+                                }
+                                Box(Modifier.weight(1f).height(9.dp).clip(RoundedCornerShape(5.dp)).background(color)
+                                    .semantics {
+                                        contentDescription=when(mark) {
+                                            '1' -> sh("Bulmaca ${index+1}: doğru","Puzzle ${index+1}: correct")
+                                            '0' -> sh("Bulmaca ${index+1}: yanlış","Puzzle ${index+1}: incorrect")
+                                            else -> if(index==round) sh("Bulmaca ${index+1}: sırada","Puzzle ${index+1}: current") else sh("Bulmaca ${index+1}: bekliyor","Puzzle ${index+1}: pending")
+                                        }
+                                    })
                             }
                         }
-                        repeat(4-row.size){Spacer(Modifier.weight(1f))}
                     }
                 }
-                if(event==DailyWordEvent.MISSING && answer.isNotEmpty())Text(sh("Seçimin: $answer","Your choice: $answer"),color=LobbyPalette.Ink)
-                if(feedback==null) {
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                        OutlinedButton(onClick={SonHarfSoundFx.puzzleTap();picked=emptyList()},modifier=Modifier.weight(1f),enabled=picked.isNotEmpty()) { Text(sh("Sil","Clear")) }
-                        Button(onClick={
-                            val correct=answer==if(event==DailyWordEvent.MISSING)word.word[missing].toString() else word.word
-                            if (feedback != null) return@Button
-                            if (correct) SonHarfSoundFx.dailyPuzzleSolved() else SonHarfSoundFx.puzzleError()
-                            feedback=correct;answers+=(if(correct)"1" else "0");prefs.edit().putString(key,answers).apply {
-                                if(special==null) putInt(versionKey,deckVersion)
-                            }.apply()
-                        },enabled=answer.length==(if(event==DailyWordEvent.MISSING)1 else word.word.length),modifier=Modifier.weight(1f)) { Text(sh("Kontrol et","Check")) }
+                Text(dailyEventHint(event),fontSize=16.sp,color=LobbyPalette.Ink,fontWeight=FontWeight.Medium)
+                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                    .background(Color(0xFF152322)).border(1.dp,Color(0xFFD5BA79),RoundedCornerShape(20.dp))) {
+                    HallArt(art, Modifier.matchParentSize(), centreAlpha=.47f, edgeAlpha=.08f)
+                    HallStrike(feedback, feedback==true, Modifier.matchParentSize())
+                    Column(Modifier.fillMaxWidth().heightIn(min=sceneHeight).padding(14.dp),
+                        horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Bottom) {
+                        // Leave the top of the illustrated chamber visible, and put clue
+                        // and word in a readable material panel instead of covering all art.
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                            .background(Brush.verticalGradient(listOf(Color(0xC009171D),Color(0xE009171D))))
+                            .padding(horizontal=10.dp,vertical=12.dp),
+                            horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                            if(event!=DailyWordEvent.MEMORY) Text(word.clue,color=Color.White,
+                                fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
+                            val glyphs=when {
+                                revealed -> word.word
+                                event==DailyWordEvent.MISSING -> word.word.mapIndexed { i,c ->
+                                    if(i==missing) (answer.firstOrNull() ?: '_') else c
+                                }.joinToString("")
+                                else -> answer.padEnd(word.word.length,'_')
+                            }
+                            DuelLetterRack(glyphs,Modifier.fillMaxWidth().height(56.dp),48.dp)
+                            if(revealed) {
+                                Text("$countdown",fontSize=24.sp,color=Color(0xFFFFE1A9),fontWeight=FontWeight.Black)
+                                LinearProgressIndicator(progress={countdown/4f},modifier=Modifier.fillMaxWidth(),
+                                    color=Color(0xFFFFD486),trackColor=Color(0xFF445051))
+                            }
+                        }
                     }
-                } else {
-                    Text(if(feedback==true)sh("Doğru! +20 puan","Correct! +20 points") else sh("Doğru kelime: ${word.word}","The word was: ${word.word}"),color=if(feedback==true)LobbyPalette.SuccessText else LobbyPalette.ErrorText,fontSize=18.sp)
-                    Text(word.clue,color=LobbyPalette.Muted)
-                    OutlinedButton(onClick={ if(journal.add(word.word,word.clue)) saved=journal.entries().map { it.word }.toSet() },enabled=word.word !in saved && saved.size<LEARNING_LIMIT,modifier=Modifier.fillMaxWidth()) { Text(if(word.word in saved)sh("Defterde kayıtlı","Saved in journal") else if(saved.size>=LEARNING_LIMIT)sh("Defter dolu","Journal full")else sh("Kelime defterine ekle","Save to word journal")) }
-                    Button(onClick={round=answers.length},modifier=Modifier.fillMaxWidth()) { Text(if(round==4)sh("Sonucu gör","See result")else sh("Sonraki","Next")) }
+                }
+                Spacer(Modifier.weight(1f))
+                if(!revealed) {
+                    LobbyCard(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                            if(feedback==null) {
+                                Text(sh("Harfler","Letters"),color=LobbyPalette.Ink,fontWeight=FontWeight.Bold)
+                            }
+                            if(feedback==null) letters.indices.chunked(4).forEach { row ->
+                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                                    row.forEach { i ->
+                                        OutlinedButton(onClick={
+                                            SonHarfSoundFx.tileLand()
+                                            picked=if(event==DailyWordEvent.MISSING)listOf(i) else picked+i
+                                        },enabled=i !in picked,
+                                            modifier=Modifier.weight(1f).heightIn(min=56.dp).semantics {
+                                                contentDescription=sh("Harf seç: ${letters[i]}","Select letter: ${letters[i]}")
+                                            },contentPadding=PaddingValues(4.dp),shape=RoundedCornerShape(13.dp),
+                                            border=androidx.compose.foundation.BorderStroke(1.dp,LobbyPalette.Line)) {
+                                            if(i in picked) Text(letters[i].toString(),color=LobbyPalette.Muted,fontSize=23.sp,fontWeight=FontWeight.Bold)
+                                            else DuelDie(letters[i].toString(),Color(0xFFFFEDB9),Color(0xFF37200B),Modifier.size(46.dp),gold=true,large=true,description="")
+                                        }
+                                    }
+                                    repeat(4-row.size){Spacer(Modifier.weight(1f))}
+                                }
+                            }
+                            if(event==DailyWordEvent.MISSING && answer.isNotEmpty() && feedback==null)Text(sh("Seçimin: $answer","Your choice: $answer"),color=LobbyPalette.Ink)
+                            if(feedback==null) {
+                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                                    OutlinedButton(onClick={SonHarfSoundFx.puzzleTap();picked=emptyList()},modifier=Modifier.weight(1f).heightIn(min=52.dp),enabled=picked.isNotEmpty()) { Text(sh("Sil","Clear")) }
+                                    Button(onClick={
+                                        val correct=answer==if(event==DailyWordEvent.MISSING)word.word[missing].toString() else word.word
+                                        if (feedback != null) return@Button
+                                        if (correct) SonHarfSoundFx.dailyPuzzleSolved() else SonHarfSoundFx.puzzleError()
+                                        feedback=correct;answers+=(if(correct)"1" else "0");prefs.edit().putString(key,answers).apply {
+                                            if(special==null) putInt(versionKey,deckVersion)
+                                        }.apply()
+                                    },enabled=answer.length==(if(event==DailyWordEvent.MISSING)1 else word.word.length),modifier=Modifier.weight(1f).heightIn(min=52.dp)) { Text(sh("Kontrol et","Check")) }
+                                }
+                            } else {
+                                Text(if(feedback==true)sh("Doğru! +20 puan","Correct! +20 points") else sh("Doğru kelime: ${word.word}","The word was: ${word.word}"),color=if(feedback==true)LobbyPalette.SuccessText else LobbyPalette.ErrorText,fontSize=18.sp,fontWeight=FontWeight.Bold)
+                                Text(word.clue,color=LobbyPalette.Muted)
+                                OutlinedButton(onClick={ if(journal.add(word.word,word.clue)) saved=journal.entries().map { it.word }.toSet() },enabled=word.word !in saved && saved.size<LEARNING_LIMIT,modifier=Modifier.fillMaxWidth()) { Text(if(word.word in saved)sh("Defterde kayıtlı","Saved in journal") else if(saved.size>=LEARNING_LIMIT)sh("Defter dolu","Journal full")else sh("Kelime defterine ekle","Save to word journal")) }
+                                Button(onClick={round=answers.length},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)) { Text(if(round==4)sh("Sonucu gör","See result")else sh("Sonraki","Next")) }
+                            }
+                        }
+                    }
                 }
             }
         }
