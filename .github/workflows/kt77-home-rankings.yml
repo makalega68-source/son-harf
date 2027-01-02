@@ -1,0 +1,47 @@
+name: V77 Home Rankings (isolated)
+on:
+  push:
+    branches: [codex/kt77-native-restoration-20270102]
+    paths:
+      - '.github/workflows/kt77-home-rankings.yml'
+      - 'supabase/tests/kt77_home_rankings_*.sql'
+      - 'supabase/migrations/20260829_competition_social_v1.sql'
+      - 'supabase/migrations/20260912143000_weekly_podium_v210.sql'
+      - 'supabase/migrations/20260926101000_weekly_top_avatar_path_v1.sql'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_PASSWORD: podium-test-only
+          POSTGRES_DB: podium
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify existing home-ranking endpoints in a disposable database
+        env:
+          CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path('supabase/migrations/20260829_competition_social_v1.sql').read_text()
+          begin = source.index('create or replace function public.get_club_directory_v1(')
+          end = source.index('create or replace function public.get_my_club_v1(',begin)
+          acl = [line for line in source.splitlines() if 'on function public.get_club_directory_v1(integer)' in line]
+          assert len(acl)==2
+          parts = [Path('supabase/tests/kt77_home_rankings_fixture.sql').read_text(),
+                   Path('supabase/migrations/20260912143000_weekly_podium_v210.sql').read_text(),
+                   Path('supabase/migrations/20260926101000_weekly_top_avatar_path_v1.sql').read_text(),
+                   source[begin:end], '\n'.join(acl),
+                   Path('supabase/tests/kt77_home_rankings_test.sql').read_text()]
+          Path('/tmp/podium.sql').write_text('\n'.join(parts))
+          PY
+          docker exec -i "$CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d podium < /tmp/podium.sql
