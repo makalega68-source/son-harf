@@ -26,3 +26,9 @@ V77'nin `HomeLobby.kt` ana sayfasının yalnızca mevcut haftalık kürsü böl�
 2. Haftalık kürsü için canlı iki hesap, sunucu verisi, ağ kesintisi, erişilebilirlik ve iki dilde gerçek ekran kontrolü.
 3. Orta çağ logosu, orijinal Obi görsel karşılaştırması, tüm oyunların görsel/performans/ses/animasyon/menü akışı değerlendirmesi. Kale Meydanı varlıkları ve yürüyüş kodu değiştirilmeden regresyon testi.
 4. Gerçek Android testleri, imzalı güncelleme, aynı uygulama kimliği, kullanıcı verisinin korunması. Bu kapılar tamamlanmadan son APK teslim edilmez. Kelime Mahallesi kapsam dışıdır.
+
+## İkinci kontrol
+
+- V77 logosu kırmızı/yeşil harf taşlarından oluşuyordu. Orta çağ konsepti için özgün taç, ceviz, antik altın ve fildişi harfli `KELİME TAHTI` görseli üretildi; aynı drawable yolu korunarak yalnız ilgili varlık değiştirildi. Başlık/launcher/ana sayfa yerleşimi değiştirilmedi. Android ekranında okunabilirlik henüz ölçülmedi.
+- Eski `codex/obi-realistic-2d-20261026` dalında mevcut V77'de bulunmayan `obi_realistic_orb.webp` ve `obi_realistic_tuft.webp` görselleri bulundu. Ortak orijinal yüz katmanları aynı. V77, farklı dinamik cam shader yolu kullanıyor. Kullanıcının istediği görünüşün bu dal olduğu kesinleşmediğinden satın alınan diğer maskotlar, ortak animasyon rig'i ve shader kodu henüz değiştirilmedi.
+- İlk uzaktaki test (53291373200) ses kontrolünü geçti; çerçeve kontrolü CI ortamında Pillow kurulmadığından durdu, Android derlemesi çalışmadı. Pillow bağımlılığı açıkça eklendi; sonraki çalışma ayrıca kontrol edilmelidir.
