@@ -1,0 +1,38 @@
+const { chromium } = require('playwright');
+const assert=require('node:assert/strict');
+const path=require('node:path');
+(async()=>{
+ const browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,args:['--no-sandbox','--disable-dev-shm-usage','--allow-file-access-from-files']});
+ let c=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true,deviceScaleFactor:1,locale:'tr-TR'});
+ let page=await c.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('file://'+path.join(__dirname,'index.html'));
+ await page.waitForTimeout(150);
+ assert.equal(await page.evaluate(()=>houses.length),30);
+ assert.ok(await page.evaluate(()=>Object.values(textures).every(i=>i.complete&&i.naturalWidth>0)));
+ await page.screenshot({path:'/tmp/kt-village-map.png'});
+ await page.locator('#search').fill('29');await page.locator('#find').click();assert.equal(await page.locator('#house-title').innerText(),'Örnek ev 29');
+ await page.locator('#plus').click();let before=await page.evaluate(()=>cam.z);await page.locator('#minus').click();assert.ok(await page.evaluate(()=>cam.z)<before);
+ await page.locator('#visit').click();assert.equal(await page.locator('#room-title').innerText(),'Örnek ev 29');assert.equal(await page.locator('#decorations').isVisible(),false);
+ await page.locator('#back-map').click();await page.locator('#home').click();assert.equal(await page.locator('#house-title').innerText(),'Evim');
+ let original=await page.evaluate(()=>({x:cam.x,y:cam.y}));
+ const rect=await page.locator('#map').boundingBox();await page.mouse.move(rect.x+rect.width*.45,rect.y+rect.height*.45);await page.mouse.down();await page.mouse.move(rect.x+rect.width*.45+48,rect.y+rect.height*.45+42,{steps:6});await page.mouse.up();
+ assert.notDeepEqual(await page.evaluate(()=>({x:cam.x,y:cam.y})),original);
+ assert.equal(await page.locator('#room-view').isVisible(),false);
+ await page.locator('#nav-work').click();
+ const compose=async word=>{if(await page.locator('#clear').isEnabled())await page.locator('#clear').click();for(const l of word)await page.getByRole('button',{name:l+' harfi',exact:true}).click();await page.locator('#submit').click()};
+ await compose('KALE');assert.equal(await page.locator('#seals').innerText(),'1');
+ await compose('KALE');assert.equal(await page.locator('#seals').innerText(),'1');assert.match(await page.locator('#feedback').innerText(),/zaten/);
+ await compose('ELMA');assert.equal(await page.locator('#seals').innerText(),'2');
+ await page.screenshot({path:'/tmp/kt-village-work.png'});
+ await page.locator('#nav-room').click();await page.getByRole('button',{name:'2 mühür',exact:true}).click();
+ assert.equal(await page.locator('#modal').isVisible(),true);await page.locator('#cancel').click();assert.equal(await page.locator('#seals').innerText(),'2');
+ await page.getByRole('button',{name:'2 mühür',exact:true}).click();await page.locator('#confirm').click();
+ assert.equal(await page.locator('#seals').innerText(),'0');assert.equal(await page.locator('.roomscene .flowers').isVisible(),true);
+ assert.equal(await page.getByRole('button',{name:'Sahip olundu',exact:true}).isDisabled(),true);
+ await page.screenshot({path:'/tmp/kt-village-room.png'});
+ await page.reload();await page.locator('#nav-room').click();assert.equal(await page.locator('.roomscene .flowers').isVisible(),true);
+ assert.equal(await page.locator('#seals').innerText(),'0');
+ assert.equal(errors.length,0,errors.join('\n'));
+ console.log('PASS: 30 houses; assets, search, zoom, pan, visit, return, accepted words, duplicate prevention, purchase preview, cancel, purchase, reload, no JS errors.');
+ await browser.close();
+})().catch(e=>{console.error(e);process.exit(1)})
