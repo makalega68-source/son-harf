@@ -27,7 +27,7 @@ import com.sonharf.game.data.*
 import kotlinx.coroutines.launch
 
 @Composable
-fun CompetitionHubScreen(onBack: () -> Unit, clubEntry: Boolean = false, startClubTable:Boolean=false, startWeekly:Boolean=false) {
+fun CompetitionHubScreen(onBack: () -> Unit, clubEntry: Boolean = false, startClubTable:Boolean=false, startWeekly:Boolean=false,startVillage:Boolean=false) {
     var clubWar by remember { mutableStateOf(false) }
     if (clubWar) {
         CompetitionCircuitScreen(onBack = { clubWar = false }, initialMode = "clubs")
@@ -48,7 +48,7 @@ fun CompetitionHubScreen(onBack: () -> Unit, clubEntry: Boolean = false, startCl
                     Text(sh("Savaş · 5’e 5","War · 5v5"),fontWeight=FontWeight.Black)
                 }
             }
-            Box(Modifier.weight(1f)) { ClubCompetitionTab(initialTable=startClubTable,onChat={room=it}) }
+            Box(Modifier.weight(1f)) { ClubCompetitionTab(initialTable=startClubTable,initialVillage=startVillage,onChat={room=it}) }
         }
         return
     }
@@ -91,7 +91,7 @@ fun CompetitionHubScreen(onBack: () -> Unit, clubEntry: Boolean = false, startCl
 }
 
 @Composable
-internal fun ClubCompetitionTab(initialTable:Boolean=false,onChat:(ConversationRoom)->Unit) {
+internal fun ClubCompetitionTab(initialTable:Boolean=false,initialVillage:Boolean=false,onChat:(ConversationRoom)->Unit) {
     val backend = remember { if (SupabaseProvider.configured) OnlineGameBackend() else null }
     val scope = rememberCoroutineScope()
     var myClub by remember { mutableStateOf<MyClubDto?>(null) }
@@ -112,7 +112,7 @@ internal fun ClubCompetitionTab(initialTable:Boolean=false,onChat:(ConversationR
     var createOpen by remember { mutableStateOf(false) }
     var leaveConfirm by remember { mutableStateOf(false) }
     var challengePickerOpen by remember { mutableStateOf(false) }
-    var clubSection by remember { mutableIntStateOf(if(initialTable) 4 else 0) }
+    var clubSection by remember { mutableIntStateOf(if(initialVillage) 5 else if(initialTable) 4 else 0) }
 
     suspend fun reload() {
         val b = backend ?: return
@@ -192,6 +192,7 @@ internal fun ClubCompetitionTab(initialTable:Boolean=false,onChat:(ConversationR
                         sh("GÖREVLER", "MISSIONS"),
                         sh("MEYDAN", "CHALLENGE"),
                         sh("SIRALAMA", "RANKING"),
+                        sh("KÖYÜM", "MY VILLAGE"),
                     ).forEachIndexed { index, label ->
                         Tab(selected = clubSection == index, onClick = { clubSection = index }, text = {
                             Text(label, fontSize = 9.sp, fontWeight = FontWeight.Black)
@@ -201,6 +202,10 @@ internal fun ClubCompetitionTab(initialTable:Boolean=false,onChat:(ConversationR
             }
         }
         if (club == null && !loading) {
+            if(initialVillage) item {
+                Text(sh("Köyünü geliştirmek için bir kulübe katıl. Galibiyetlerinden mühür kazanınca evini özelleştirebilirsin.",
+                    "Join a club to upgrade your village. Earn seals from wins to customize your home."),color=SonHarfText,fontSize=14.sp)
+            }
             item {
                 CompetitionHero(
                     icon = "👥",
@@ -312,7 +317,10 @@ internal fun ClubCompetitionTab(initialTable:Boolean=false,onChat:(ConversationR
                 val emblem=clubEmblem?.takeIf { it.clubId==club.clubId }
                 ClubKeepPanel(club.clubId,emblem?.symbol?:"shield",emblem?.tone?:"gold")
             }
-            if (clubSection == 0) item(key="village-"+club.clubId) {
+            if (clubSection == 0) item(key="village-link-"+club.clubId) {
+                OutlinedButton(onClick={clubSection=5},modifier=Modifier.fillMaxWidth()) { Text(sh("Köyümü aç","Open my village")) }
+            }
+            if (clubSection == 5) item(key="village-"+club.clubId) {
                 val player = backend?.currentUserId()
                 if (!player.isNullOrBlank()) PersonalVillage(player,club.clubId,
                     club.weeklyPoints.toLong(),clubMissions.map { it.targetPoints.toLong() })

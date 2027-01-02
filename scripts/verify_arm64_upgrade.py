@@ -1,4 +1,5 @@
 """Install V77 in place over the earlier signed ARM64 app, on a clean Android emulator."""
+import argparse
 import hashlib
 from pathlib import Path
 import time
@@ -32,7 +33,7 @@ def verify_assets():
                   if item.startswith('res/') and item.endswith(('.wav','.webp'))}
         for item in expected:
             assert hashlib.sha256(item.read_bytes()).digest() in hashes, item.name
-        print('PASS 18 exact application cues, 9 exact village and castle images retained in V77', flush=True)
+        print('PASS 18 exact application cues, 9 exact village and castle images retained in upgraded APK', flush=True)
         print('PASS retained dictionaries, models, mascots and native libraries', len(names), flush=True)
 
 
@@ -46,6 +47,13 @@ def info(expected):
 
 
 if __name__=='__main__':
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--from-version",type=int,default=76)
+    parser.add_argument("--to-version",type=int,default=77)
+    args=parser.parse_args()
+    assert args.to_version > args.from_version
+    old=Path(f"old/Kelime-Tahti-v{args.from_version}-ARM64.apk")
+    new=Path(f"new/Kelime-Tahti-v{args.to_version}-ARM64.apk")
     verify_assets()
     OUTPUT.mkdir(exist_ok=True)
     adb('wait-for-device')
@@ -73,12 +81,12 @@ if __name__=='__main__':
         adb('shell','input','keyevent','KEYCODE_HOME')
         time.sleep(4)
         launch("original-restart")
-    prior=info(76)
+    prior=info(args.from_version)
     adb('shell','am','force-stop',PACKAGE)
     time.sleep(1.1)
     adb('install','-r',str(new),timeout=180)
-    assert prior==info(77)
+    assert prior==info(args.to_version)
     launch("updated")
     crash=adb('logcat','-b','crash','-d')
     assert not crash
-    print("PASS installed V77 over V76 in place, same application UID and original install time",flush=True)
+    print(f"PASS installed V{args.to_version} over V{args.from_version} in place, same application UID and original install time",flush=True)

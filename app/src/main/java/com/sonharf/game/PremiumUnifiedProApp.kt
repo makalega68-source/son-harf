@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
 private enum class PremiumDestination {
-    HOME, CLUB, CLUB_TABLE, WEEKLY, PROGRESS, MY_GAMES, GAMES, COMPETE, PROFILE, COLLECTION,
+    HOME, CLUB, CLUB_TABLE, VILLAGE, WORLD_CHAT, WEEKLY, PROGRESS, MY_GAMES, GAMES, COMPETE, PROFILE, COLLECTION,
     LAST_LETTER, SIEGE, WORD_WORKSHOP, CIRCUIT, HUNT, CHAIN, PUZZLE,
     ACTIVITY, EVENTS, RIVALS, SOCIAL, SETTINGS, ACCOUNT, PROFILE_DETAILS, SHOP, PRO, PRIVATE_ROOM, MASCOT_CHAT
 }
@@ -339,7 +339,7 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                 }
             },
             bottomBar = {
-                val tab = if(destination==PremiumDestination.CLUB_TABLE) 3 else lobbyTabs.indexOf(destination)
+                val tab = if(destination in setOf(PremiumDestination.CLUB_TABLE,PremiumDestination.VILLAGE)) 3 else lobbyTabs.indexOf(destination)
                 if (!inGame) {
                     if (tab>=0 || topLevel || destination in setOf(PremiumDestination.COMPETE,PremiumDestination.WEEKLY)) {
                         LobbyBottomBar(selected = tab, badges = mapOf(0 to incomingSocialCount)) { index ->
@@ -380,6 +380,8 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                         onStore = { shopInitialTab=0; destination=PremiumDestination.SHOP },
                         socialBadge = incomingSocialCount,
                         onClubs = { destination = PremiumDestination.CLUB },
+                        onVillage = { destination = PremiumDestination.VILLAGE },
+                        onWorldChat = { destination = PremiumDestination.WORLD_CHAT },
                         onMascots = { shopInitialTab = 4; destination = PremiumDestination.SHOP },
                         onClubTable = { destination = PremiumDestination.CLUB_TABLE },
                         onWeekly = { destination = PremiumDestination.WEEKLY },
@@ -399,13 +401,15 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                         onMatches={ gamesTab=0; secondary(PremiumDestination.MY_GAMES) },
                         onEvents={ secondary(PremiumDestination.EVENTS) },onTraining={openGuide(1)},
                         onClubs={destination=PremiumDestination.CLUB},onBack={destination=PremiumDestination.HOME})
-                    PremiumDestination.COMPETE, PremiumDestination.CLUB, PremiumDestination.CLUB_TABLE, PremiumDestination.WEEKLY ->
+                    PremiumDestination.COMPETE, PremiumDestination.CLUB, PremiumDestination.CLUB_TABLE, PremiumDestination.VILLAGE, PremiumDestination.WEEKLY ->
                         CompetitionHubScreen(
-                            clubEntry = destination == PremiumDestination.CLUB || destination == PremiumDestination.CLUB_TABLE,
+                            clubEntry = destination in setOf(PremiumDestination.CLUB,PremiumDestination.CLUB_TABLE,PremiumDestination.VILLAGE),
+                            startVillage = destination == PremiumDestination.VILLAGE,
                             startClubTable = destination == PremiumDestination.CLUB_TABLE,
                             startWeekly = destination == PremiumDestination.WEEKLY,
                             onBack = { destination = PremiumDestination.HOME },
                         )
+                    PremiumDestination.WORLD_CHAT -> ConversationScreen(ConversationRoom()) { destination=PremiumDestination.HOME }
                     PremiumDestination.PROGRESS -> PlayerJourney(backend,
                         onBack = { destination=guideReturn },tab=guideTab,selectTab={guideTab=it},
                         onPlay = { openPath(PlayPath.LAST) },onChoose=::openPath,

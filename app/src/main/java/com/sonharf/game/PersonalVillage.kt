@@ -1,6 +1,7 @@
 package com.sonharf.game
 
 import com.sonharf.game.data.VillageSnapshot
+import com.sonharf.game.data.SupabaseProvider
 import com.sonharf.game.data.villageRequest
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.border
@@ -28,74 +29,122 @@ internal fun fortressProgress(points: Long, targets: List<Long>): FortressProgre
     return FortressProgress(completed, goals.getOrNull(completed), goals.size)
 }
 
-
 @Composable internal fun PersonalVillage(player: String, club: String, points: Long, goals: List<Long>) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("village_style", 0) }
     val key = "$player/$club/"
     val progress = remember(points, goals) { fortressProgress(points, goals) }
-    var roof by remember(key) { mutableIntStateOf(prefs.getInt(key+"roof",0).coerceIn(0,2)) }
-    var night by remember(key) { mutableStateOf(prefs.getBoolean(key+"night",false)) }
-    var flag by remember(key) { mutableIntStateOf(prefs.getInt(key+"flag",0).coerceIn(0,2)) }
+    var saved by remember(key) { mutableStateOf(VillageAppearance(
+        prefs.getInt(key+"roof",0).coerceIn(0,2), prefs.getInt(key+"flag",0).coerceIn(0,2),
+        prefs.getBoolean(key+"night",false))) }
+    var draft by remember(key) { mutableStateOf(saved) }
     var expanded by remember(key) { mutableStateOf(false) }
-    val online = player!="fixture" && com.sonharf.game.data.SupabaseProvider.configured
+    // The debug fixture has no access to accounts or the live economy.
+    val online = player!="fixture" && SupabaseProvider.configured
     var remote by remember(key) { mutableStateOf<VillageSnapshot?>(null) }
-    var busy by remember(key) { mutableStateOf(online) }
+    var house by remember(key) { mutableIntStateOf(0) }
+    var preview by remember(key) { mutableIntStateOf(0) }
+    var busy by remember(key) { mutableStateOf(false) }
     var message by remember(key) { mutableStateOf("") }
     val scope = rememberCoroutineScope()
-    val house = remote?.house ?: 0
+
+    fun storeAppearance(appearance: VillageAppearance) {
+        saved=appearance
+        draft=appearance
+        prefs.edit().putInt(key+"roof",appearance.roof).putInt(key+"flag",appearance.banner)
+            .putBoolean(key+"night",appearance.night).apply()
+    }
     fun applySnapshot(server: VillageSnapshot) {
-        remote = server
-        if (server.revision > 0) {
-            roof = server.roof
-            flag = server.banner
-            night = server.night
-            prefs.edit().putInt(key+"roof",roof).putInt(key+"flag",flag).putBoolean(key+"night",night).apply()
-        }
+        remote=server
+        house=server.house.coerceIn(0,3)
+        preview=house
+        // Preserve the legacy device style until its first explicit account save.
+        if(server.revision>0) storeAppearance(VillageAppearance(server.roof,server.banner,server.night))
+        else draft=saved
+    }
+    fun cancelPreview() {
+        draft=saved
+        preview=house
+        expanded=false
+        message=""
     }
     suspend fun sync(save: Boolean=false, upgrade: Boolean=false) {
-        busy = true
-        message = ""
+        if(busy) return
+        val source=remote
+        if(save && source==null) return
+        if(upgrade && (source==null || !villageUpgradeAllowed(house,preview,source.seals,source.nextCost))) return
+        busy=true
+        message=""
         try {
-            val payload = if(save) requireNotNull(remote).copy(roof=roof,banner=flag,night=night) else null
-            val snapshot = kotlinx.coroutines.withTimeout(12000L) { villageRequest(player,payload,upgrade) }
+            val payload=if(save) requireNotNull(source).copy(roof=draft.roof,banner=draft.banner,night=draft.night) else null
+            val snapshot=kotlinx.coroutines.withTimeout(12000L) { villageRequest(player,payload,upgrade) }
             applySnapshot(snapshot)
-            if(save) message = sh("Hesabına kaydedildi","Saved to your account")
-        } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
-            message = sh("Bağlantı gecikti. Yenile.","Timed out. Refresh to check.")
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-        catch (_:Exception) {
-            message = sh("Kayıt doğrulanamadı. Güncel köyü yükle.","Unable to verify. Reload your village.")
+            if(save) {
+                expanded=false
+                message=if(upgrade) sh("Yeni evin hazır!","Your new home is ready!") else sh("Hesabına kaydedildi","Saved to your account")
+            }
+        } catch(e:kotlinx.coroutines.TimeoutCancellationException) {
+            // A timed-out write may already have committed. Require a fresh server revision
+            // before offering another purchase or save; do not spend a second seal blindly.
             remote=null
+            message=sh("Bağlantı gecikti. Yenilemeden tekrar kaydetme.","Timed out. Reload before saving again.")
+        } catch(e:kotlinx.coroutines.CancellationException) { throw e }
+        catch(_:Exception) {
+            remote=null
+            message=sh("Kayıt doğrulanamadı. Güncel köyü yükle.","Unable to verify. Reload your village.")
         } finally { busy=false }
     }
+
     LaunchedEffect(key) { if(online) sync() }
-    var preview by remember(key,house) { mutableIntStateOf(house) }
+
     val shownHouse=if(expanded) preview else house
-    val awarded = progress.total > 0 && progress.cleared == progress.total
-    Surface(shape = RoundedCornerShape(20.dp), color = LobbyPalette.Paper) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            VillagePortrait(shownHouse,roof,flag,night,awarded,shownHouse!=house)
-            Column(Modifier.padding(start=14.dp,end=14.dp,bottom=10.dp)) {
+    val appearance=if(expanded) draft else saved
+    val awarded=progress.total>0 && progress.cleared==progress.total
+    val editing=expanded && (preview!=house || draft!=saved)
+    val next=progress.next
+    Surface(shape=RoundedCornerShape(20.dp),color=LobbyPalette.Paper) {
+        Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            VillagePortrait(shownHouse,appearance.roof,appearance.banner,appearance.night,awarded,editing)
+            Column(Modifier.padding(start=14.dp,end=14.dp,bottom=14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                    Text(sh("Köyüm","My village"),Modifier.weight(1f),color=LobbyPalette.Ink,fontWeight=FontWeight.Black,fontSize=17.sp)
-                    TextButton(onClick={preview=house;expanded=!expanded;SonHarfSoundFx.tap()}) {
-                        Text(if(expanded) sh("Kapat","Close") else sh("Evimi düzenle","Style my home"),color=LobbyPalette.Accent,fontWeight=FontWeight.Bold)
+                    Text(sh("Köyüm","My village"),Modifier.weight(1f),color=LobbyPalette.Ink,fontWeight=FontWeight.Black,fontSize=19.sp)
+                    TextButton(enabled=!busy,onClick={
+                        if(expanded) cancelPreview() else { draft=saved;preview=house;expanded=true;message="" }
+                        SonHarfSoundFx.tap()
+                    }) {
+                        Text(if(expanded) sh("Vazgeç","Cancel") else sh("Evimi düzenle","Style my home"),
+                            color=LobbyPalette.Accent,fontWeight=FontWeight.Bold)
                     }
                 }
-                val next = progress.next
                 Text(when {
                     awarded -> sh("Haftalık altın sancak kazanıldı","Weekly gold banner earned")
-                    next != null -> sh("Haftalık sancak · ${progress.cleared}/${progress.total} görev · Sonraki hedefe ${next-points} kulüp puanı","Earn ${next-points} more points for the next banner tier")
+                    next!=null -> sh("Haftalık sancak · ${progress.cleared}/${progress.total} görev · Sonraki hedefe ${next-points} kulüp puanı",
+                        "Earn ${next-points} more points for the next banner tier")
                     else -> sh("Haftalık görevler bekleniyor","Waiting for weekly missions")
                 },color=LobbyPalette.Muted,fontSize=13.sp)
+                val state=remote
+                if(state!=null) {
+                    Text("${homeName(house)} · ${state.seals} "+sh("mühür","seals"),color=LobbyPalette.Ink,fontSize=16.sp,fontWeight=FontWeight.Black)
+                    Text(sh("Her galibiyet 1 mühür kazandırır. Geliştirmeler yalnızca görünümü değiştirir.",
+                        "Each win earns one seal. Upgrades change appearance only."),color=LobbyPalette.Muted,fontSize=13.sp)
+                    state.nextCost?.let { price ->
+                        val remaining=(price.toLong()-state.seals).coerceAtLeast(0L)
+                        val ratio=(state.seals.toDouble()/price).coerceIn(0.0,1.0).toFloat()
+                        LinearProgressIndicator(progress={ratio},modifier=Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(20)),
+                            color=LobbyPalette.Accent,trackColor=LobbyPalette.Line)
+                        Text(if(remaining==0L) sh("Bir sonraki ev hazır: ${homeName(house+1)}","Next home ready: ${homeName(house+1)}")
+                            else sh("${homeName(house+1)} için $remaining galibiyet daha","$remaining more wins for ${homeName(house+1)}"),
+                            color=LobbyPalette.Ink,fontSize=13.sp,fontWeight=FontWeight.Bold)
+                    }
+                }
+                if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if(expanded) {
-                    Row(Modifier.fillMaxWidth().padding(vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(vertical=4.dp),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                         villageScenes.forEachIndexed { i,scene ->
                             val shape=RoundedCornerShape(10.dp)
-                            Box(Modifier.weight(1f).height(54.dp).clip(shape)
+                            Box(Modifier.weight(1f).height(64.dp).clip(shape)
                                 .border(if(preview==i)2.dp else 1.dp,if(preview==i)Color(0xFFFFD883) else LobbyPalette.Line,shape)
-                                .clickable { preview=i;SonHarfSoundFx.tap() }) {
+                                .clickable(enabled=!busy) { preview=i;SonHarfSoundFx.tap() }) {
                                 Image(rememberArtPainter(scene,210),homeName(i),Modifier.matchParentSize(),contentScale=ContentScale.Crop)
                                 Text(if(i==house)"✓" else (i+1).toString(),Modifier.align(Alignment.BottomStart).padding(3.dp)
                                     .background(Color(0xDF06161D),RoundedCornerShape(5.dp)).padding(horizontal=6.dp,vertical=1.dp),
@@ -103,48 +152,45 @@ internal fun fortressProgress(points: Long, targets: List<Long>): FortressProgre
                             }
                         }
                     }
-                    if(preview!=house) Text(sh("Ön izleme açık. Evin değişmedi.","Preview only. Your home is unchanged."),
-                        color=LobbyPalette.Ink,fontSize=12.sp,fontWeight=FontWeight.Bold)
-
-                    Text(if(online) sh("Hesabında saklamak için kaydet.","Save to keep changes on your account.")
-                        else sh("Görünüm bu cihazda sana özel kaydedilir.","Your design is saved on this device."),color=LobbyPalette.Muted,fontSize=12.sp)
-                    OutlinedButton(enabled=!busy,onClick={ SonHarfSoundFx.tap();message="";  roof=(roof+1)%3; prefs.edit().putInt(key+"roof",roof).apply() }) {
-                        Text(sh("Çatı · ","Roof · ")+listOf(sh("Kiremit","Clay"),sh("Petrol","Teal"),sh("Mor","Purple"))[roof])
+                    if(editing) Text(sh("Ön izleme · Kaydedilene kadar evin değişmez.","Preview · Your home will not change until you save."),
+                        color=LobbyPalette.Ink,fontSize=13.sp,fontWeight=FontWeight.Bold)
+                    Text(if(online) sh("Görünümü hesabında saklamak için kaydet.","Save to keep changes on your account.")
+                        else sh("Bu ön izleme yalnızca bu cihazda saklanır.","This preview is saved on this device only."),
+                        color=LobbyPalette.Muted,fontSize=12.sp)
+                    OutlinedButton(modifier=Modifier.fillMaxWidth(),enabled=!busy,onClick={SonHarfSoundFx.tap();draft=draft.nextRoof()}) {
+                        Text(sh("Çatı · ","Roof · ")+listOf(sh("Kiremit","Clay"),sh("Petrol","Teal"),sh("Mor","Purple"))[draft.roof])
                     }
-                    OutlinedButton(enabled=!busy,onClick={ SonHarfSoundFx.tap();message="";  flag=(flag+1)%3; prefs.edit().putInt(key+"flag",flag).apply() }) {
-                        Text(sh("Sancak · ","Banner · ")+listOf(sh("Mavi","Blue"),sh("Bordo","Red"),sh("Mor","Purple"))[flag])
+                    OutlinedButton(modifier=Modifier.fillMaxWidth(),enabled=!busy,onClick={SonHarfSoundFx.tap();draft=draft.nextBanner()}) {
+                        Text(sh("Sancak · ","Banner · ")+listOf(sh("Mavi","Blue"),sh("Bordo","Red"),sh("Mor","Purple"))[draft.banner])
                     }
-                    OutlinedButton(enabled=!busy,onClick={ SonHarfSoundFx.tap();message="";  night=!night; prefs.edit().putBoolean(key+"night",night).apply() }) {
-                        Text(if(night) sh("Gündüze geç","Day mode") else sh("Geceye geç","Night mode"))
+                    OutlinedButton(modifier=Modifier.fillMaxWidth(),enabled=!busy,onClick={SonHarfSoundFx.tap();draft=draft.toggleNight()}) {
+                        Text(if(draft.night) sh("Gündüze geç","Day mode") else sh("Geceye geç","Night mode"))
                     }
                     if(online) {
-                        if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                        val state = remote
                         if(state!=null) {
-                            Button(enabled=!busy && preview==house,onClick={ scope.launch { sync(save=true) } }) {
-                                Text(sh("Köyü kaydet","Save village"))
-                            }
-                            val names = villageScenes.indices.map { homeName(it) }
-                            Text(names[state.house.coerceIn(0,3)]+" · "+state.seals+sh(" mühür"," seals"),
-                                color=LobbyPalette.Ink,fontWeight=FontWeight.Bold)
-                            Text(sh("Her galibiyet 1 mühür kazandırır. Geliştirme yalnızca görünümü değiştirir.",
-                                "Each win earns one seal. Upgrades are cosmetic."),color=LobbyPalette.Muted,fontSize=12.sp)
+                            Button(modifier=Modifier.fillMaxWidth(),enabled=!busy && preview==house && (draft!=saved || state.revision==0L),
+                                onClick={scope.launch{sync(save=true)}}) {Text(sh("Görünümü kaydet","Save appearance"))}
                             state.nextCost?.let { price ->
                                 var confirm by remember(key,state.revision) { mutableStateOf(false) }
-                                Button(enabled=!busy && state.canUpgrade && (preview==house || preview==state.house+1),onClick={confirm=true}) {
-                                    Text(names[state.house+1]+" · "+price+sh(" mühür"," seals"))
+                                Button(modifier=Modifier.fillMaxWidth(),enabled=!busy && villageUpgradeAllowed(house,preview,state.seals,price),onClick={confirm=true}) {
+                                    Text(homeName(house+1)+" · "+price+sh(" mühür"," seals"))
                                 }
-                                if(confirm) AlertDialog(onDismissRequest={confirm=false},
-                                    title={Text(names[state.house+1])},
-                                    text={Text(sh("$price mühür harcayarak bu evi almak istiyor musun?",
-                                        "Spend $price seals on this home?"))},
-                                    confirmButton={TextButton(onClick={confirm=false;scope.launch { sync(true,true) }}) {Text(sh("Satın al","Buy"))}},
-                                    dismissButton={TextButton(onClick={confirm=false}) {Text(sh("Vazgeç","Cancel"))}})
+                                if(confirm) AlertDialog(onDismissRequest={confirm=false},title={Text(homeName(house+1))},
+                                    text={Text(sh("$price mühür harcanacak. Bu yalnızca görünümü değiştirir.",
+                                        "$price seals will be spent. This only changes appearance."))},
+                                    confirmButton={TextButton(onClick={confirm=false;scope.launch{sync(save=true,upgrade=true)}}){Text(sh("Onayla","Confirm"))}},
+                                    dismissButton={TextButton(onClick={confirm=false}){Text(sh("Vazgeç","Cancel"))}})
                             }
                         }
-                        if(message.isNotBlank()) Text(message,color=LobbyPalette.Ink,fontSize=13.sp)
-                        TextButton(enabled=!busy,onClick={ scope.launch { sync() } }) { Text(sh("Hesaptan yenile","Reload from account")) }
+                    } else {
+                        Button(modifier=Modifier.fillMaxWidth(),enabled=preview==house && draft!=saved,onClick={
+                            storeAppearance(draft);expanded=false;message=sh("Bu cihaza kaydedildi","Saved on this device")
+                        }) {Text(sh("Görünümü kaydet","Save appearance"))}
                     }
+                }
+                if(message.isNotBlank()) Text(message,color=LobbyPalette.Ink,fontSize=13.sp)
+                if(online && remote==null && !busy) OutlinedButton(modifier=Modifier.fillMaxWidth(),onClick={scope.launch{sync()}}) {
+                    Text(sh("Hesaptan yenile","Reload from account"))
                 }
             }
         }

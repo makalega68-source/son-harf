@@ -342,7 +342,8 @@ private fun WalnutIvoryScreenshotFixture() {
                   menu={Text("☰",color=Color.White,modifier=Modifier.padding(12.dp),fontSize=24.sp)},companion={},
                   podium={ WeeklyHallPanel(listOf(HallScore("Deniz",920),HallScore("Ece",785),HallScore("Bora",680)),
                       listOf(HallScore("Kuzey",4300),HallScore("Anka",3270),HallScore("Efeler",2980)),650L,false,
-                      {pressed="solo"},{pressed="team"}) })
+                      {pressed="solo"},{pressed="team"}) },
+                  onWorldChat={pressed="world chat"},onVillage={pressed="village"})
               if(pressed.isNotEmpty()) Text(pressed,color=Color.White)
           }
           LobbyBottomBar(0) { pressed="nav$it" }

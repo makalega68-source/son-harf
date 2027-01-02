@@ -2,7 +2,12 @@
 
 Android için Son Harf, Kelime Kuşatması ve Kelime Atölyesi oyunları.
 
-## Güncel test sürümü: v1.0.25 (62)
+## Doğrulanmış kaynak tabanı: v1.0.40 (77)
+
+Yeni aday: v1.0.41 (78). [Krallık geliştirme planı ve kabul ölçütleri](docs/KRALLIK_V78_RELEASE_PLAN.md).
+Bu aday henüz üretime yayımlanmadı.
+
+### Önceki sabit test APK bağlantısı (62)
 
 [Sabit imzalı test APK’sını indir](https://github.com/makalega68-source/son-harf/releases/download/branch-test/Kelime-Tahti-Imzali-Test.apk)
 
