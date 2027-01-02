@@ -68,6 +68,14 @@ internal fun DuelReview(expert: Boolean, compact: Boolean = false, critical: Boo
             history = history + move(3L, "ARI", true)
         }
     }
+    val measuredKeyBounds = remember { mutableMapOf<String, android.graphics.Rect>() }
+    val keyBounds: (String, android.graphics.Rect) -> Unit = { id, rect ->
+        if (measuredKeyBounds[id] != rect && rect.width() > 0 && rect.height() > 0) {
+            measuredKeyBounds[id] = android.graphics.Rect(rect)
+            android.util.Log.i("DuelKeyBoundsQA",
+                "key=$id box=${rect.left},${rect.top},${rect.right},${rect.bottom}")
+        }
+    }
     CompositionLocalProvider(LocalInspectionMode provides true) {
         Box(Modifier.fillMaxSize().background(Color(0xFF103544)).navigationBarsPadding()) {
             PremierArena(
@@ -76,6 +84,7 @@ internal fun DuelReview(expert: Boolean, compact: Boolean = false, critical: Boo
                 unreadChat=0, floatingMessage=null, moveFeedback=feedback, botThinking=false, prepSeconds=prep,
                 onQuickMessage={}, onForfeit={}, onQuickChat={},
                 onInput={ input=it; feedback=null },
+                onKeyBounds=keyBounds,
                 onSubmit={
                     val problem = premierLocalRejection(input, premierRequiredToken(room, history),
                         history.map { it.normalizedWord }, "tr")

@@ -1518,6 +1518,8 @@ internal fun PremierArena(
     onForfeit: () -> Unit,
     onQuickChat: () -> Unit,
     onSubmit: () -> Unit,
+    // Optional instrumentation used by the debug device fixture; release callers leave it null.
+    onKeyBounds: ((String,android.graphics.Rect)->Unit)? = null,
 ) {
     val amHost = meId == room.hostId
     val myScore = if (amHost) room.hostScore else room.guestScore
@@ -1902,7 +1904,7 @@ internal fun PremierArena(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             )
             PremierKeyboard(language, input, required, enabled = myTurn && !busy && !preparing && boardSynced,
-                keyHeight = keyHeight, onInput = onInput, onSubmit = onSubmit)
+                keyHeight = keyHeight, onInput = onInput, onSubmit = onSubmit, onKeyBounds = onKeyBounds)
         }
         val playArea: @Composable ColumnScope.() -> Unit = {
 

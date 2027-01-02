@@ -279,9 +279,8 @@ def verify_duel():
 
 
 def verify_duel_without_hierarchy():
-    # The existing screenshot proves the production keyboard is visible even when the
-    # emulator's accessibility bridge is empty. Only use these physical coordinates
-    # on the known 1080x2400 QA fixture; never skip an input or a state assertion.
+    # The debug fixture reports actual, current screen bounds measured by Compose.
+    # No hard-coded coordinates or injected game input: ADB sends physical taps only.
     open_stage("arena")
     pid = adb("shell", "pidof", "com.sonharf.game").decode().strip()
     assert pid.isdigit(), pid
@@ -304,14 +303,27 @@ def verify_duel_without_hierarchy():
     width, height, _, _ = rgb_rows(frame)
     assert (width, height) == (1080, 2400), (width, height)
     Path("Game-revision-son-harf-Android.png").write_bytes(frame)
+    def press_measured(key):
+        end = time.monotonic() + 15
+        while time.monotonic() < end:
+            log = adb("logcat", "-d", "--pid=" + pid, "-s", "DuelKeyBoundsQA:I").decode(errors="replace")
+            # The latest measurement is used for this exact key. Preserve a strict screen-bound
+            # check, so an absent or clipped control fails rather than tapping elsewhere.
+            hits = re.findall(r"key=" + re.escape(key) + r" box=(\d+),(\d+),(\d+),(\d+)", log)
+            if hits:
+                x, y, x2, y2 = map(int, hits[-1])
+                assert 0 <= x < x2 <= width and 0 <= y < y2 <= height, (key, hits[-1])
+                adb("shell", "input", "tap", str((x+x2)//2), str((y+y2)//2))
+                return
+            time.sleep(.3)
+        raise AssertionError(("No measured physical key bounds", key))
     typed = ""
     for letter in "MASA":
-        x, y = {"M": (710, 2080), "A": (76, 1955), "S": (168, 1955)}[letter]
-        adb("shell", "input", "tap", str(x), str(y))
+        press_measured(letter)
         typed += letter
         state(1, typed, "M", True, 0)
     capture("revision-son-harf-typed")
-    adb("shell", "input", "tap", "700", "2200")
+    press_measured("submit")
     state(2, "", "A", False, 12)
     capture("revision-son-harf-transfer")
     state(3, "", "I", True, 12, timeout=35)

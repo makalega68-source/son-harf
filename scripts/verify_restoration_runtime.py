@@ -8,7 +8,7 @@ import time
 import re
 from verify_signed_startup import adb, launch, OUTPUT
 from verify_son_harf import await_ui, capture, tap, named, read_screen
-from verify_premium_revision import verify_duel, verify_third_round
+from verify_premium_revision import verify_duel_without_hierarchy, verify_third_round
 
 PACKAGE = "com.sonharf.game"
 WORDS = set(Path("app/src/main/assets/dictionary/tr.txt").read_text().splitlines())
@@ -63,7 +63,7 @@ def verify_workshop():
     tap(setup, "Usta")
     tap(await_ui("AI MAÇINI BAŞLAT", timeout=45), "AI MAÇINI BAŞLAT")
     time.sleep(3.5)
-    nodes = await_ui("AKIL SAVAŞI", "KELİMENİ KUR", "GÖNDER", timeout=35)
+    nodes = await_ui("AKIL SAVAŞI", "KELİMEYİ BAS", "Alttan en az 3 harf seç", timeout=25)
     tiles, letters = rack_nodes(nodes)
     options = valid_options(letters, 3)
     assert len(options) >= 20, (letters, len(options))
@@ -74,16 +74,16 @@ def verify_workshop():
             i = next(i for i, c in enumerate(letters) if c == ch and i not in used)
             used.add(i)
             tap([tiles[i]], tiles[i]["content-desc"])
-        tap(nodes, "GÖNDER")
+        tap(nodes, "KELİMEYİ BAS")
         time.sleep(1)
-    accepted = await_ui("Bu kelimeyi zaten kullandın.", timeout=20)
+    accepted = await_ui("Bu kelimeyi zaten kullandın.", "1 kelime", "?", timeout=20)
     assert named(accepted, str(len(word) * 10)), "Accepted word's points missing"
     capture("restoration-workshop-duplicate")
     result = await_ui("AI İLE RÖVANŞ", timeout=100)
     assert any(re.search(r"AI · Usta · [1-9]\d* kelime buldu", n.get("text", "")) for n in result)
     capture("restoration-workshop-result")
     tap(result, "AI İLE RÖVANŞ")
-    fresh = await_ui("AKIL SAVAŞI", "KELİMENİ KUR", "GÖNDER", timeout=40)
+    fresh = await_ui("AKIL SAVAŞI", "KELİMEYİ BAS", "Alttan en az 3 harf seç", timeout=40)
     _, new_letters = rack_nodes(fresh)
     assert Counter(new_letters) != Counter(letters), "Repeated rack after rematch"
     assert len(valid_options(new_letters, 3)) >= 20
@@ -139,7 +139,7 @@ if __name__ == "__main__":
         adb("shell", "am", "force-stop", PACKAGE)
         launch("debug-cold-restart")
         failures = []
-        for check in (verify_obi, verify_catalogue, verify_workshop, verify_siege, verify_duel, verify_third_round):
+        for check in (verify_obi, verify_catalogue, verify_workshop, verify_siege, verify_duel_without_hierarchy, verify_third_round):
             try:
                 check()
             except Exception as error:
