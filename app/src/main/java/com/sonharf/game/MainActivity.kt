@@ -229,10 +229,15 @@ class MainActivity : ComponentActivity() {
         bestEffortStartup("sound effects") { SonHarfSoundFx.init(this) }
         bestEffortStartup("sound preferences") { SonHarfPreferences.syncSound(this) }
         bestEffortStartup("ui preferences") { SonHarfPreferences.syncUi(this) }
-        bestEffortStartup("cosmetics") { SonHarfCosmetics.restore(this); WordSiegeBoardSkins.restore(this); WordSiegeBonusIcons.init(this); GameChatBadge.init(this); SeenBadges.init(this) }
+        bestEffortStartup("cosmetics") { SonHarfCosmetics.restore(this) }
+        bestEffortStartup("siege board skins") { WordSiegeBoardSkins.restore(this) }
+        bestEffortStartup("siege bonus icons") { WordSiegeBonusIcons.init(this) }
+        bestEffortStartup("game chat badge") { GameChatBadge.init(this) }
+        bestEffortStartup("seen badges") { SeenBadges.init(this) }
         bestEffortStartup("remote experience cache") { RemoteExperience.loadCached(this) }
         // Your own profile and photo from the last session, so "you" appears on the first frame.
-        bestEffortStartup("own profile") { OwnProfile.init(this); ProfilePhotoRuntime.init(this) }
+        bestEffortStartup("own profile") { OwnProfile.init(this) }
+        bestEffortStartup("profile photo") { ProfilePhotoRuntime.init(this) }
         // Decode the large lobby art in the background now, so the first pages show it at once.
         bestEffortStartup("art cache") {
             lifecycleScope.launch {
@@ -249,7 +254,8 @@ class MainActivity : ComponentActivity() {
         bestEffortStartup("ad privacy") { AdPrivacyManager.requestConsent(this) }
 
         val authDeepLink = intent.data?.let { it.scheme == "sonharf" && it.host == "auth" } == true
-        val rememberLogin = runCatching { SonHarfPreferences.rememberLogin(this) }.getOrDefault(false)
+        // A damaged/unreadable preference is not consent to sign out an existing account.
+        val rememberLogin = runCatching { SonHarfPreferences.rememberLogin(this) }.getOrDefault(true)
         val applySessionPolicy = !startupSessionPolicyApplied
         startupSessionPolicyApplied = true
         val clearUnrememberedSession = SupabaseProvider.configured && applySessionPolicy && !rememberLogin && !authDeepLink

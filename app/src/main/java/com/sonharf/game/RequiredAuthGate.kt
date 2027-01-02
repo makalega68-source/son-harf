@@ -71,13 +71,18 @@ suspend fun restoreMembershipSession(context: Context): Boolean {
     if (PlayerAccount.hasPlayableSession()) return true
     if (!SonHarfPreferences.rememberLogin(context)) return false
     val saved = RememberedCredentialVault.load(context) ?: return false
-    return runCatching {
+    return try {
         auth.signInWith(Email) {
             this.email = saved.email
             this.password = saved.password
         }
         hasVerifiedMembershipSession()
-    }.getOrDefault(false)
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        // The startup timeout must cancel a slow automatic login, not silently swallow it.
+        throw cancelled
+    } catch (_: Exception) {
+        PlayerAccount.hasPlayableSession()
+    }
 }
 
 @Serializable

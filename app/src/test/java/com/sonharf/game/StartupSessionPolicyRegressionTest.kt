@@ -14,6 +14,7 @@ class StartupSessionPolicyRegressionTest {
         assertTrue(main.contains("val applySessionPolicy = !startupSessionPolicyApplied"))
         assertTrue(main.contains("startupSessionPolicyApplied = true"))
         assertTrue(main.contains("applySessionPolicy && !rememberLogin && !authDeepLink"))
+        assertTrue(main.contains("SonHarfPreferences.rememberLogin(this) }.getOrDefault(true)"))
         assertFalse(main.contains("SupabaseProvider.configured && !rememberLogin && !authDeepLink\n"))
         assertTrue(main.contains("Kelime Tahtı hazırlanıyor"))
         assertTrue(main.contains("Preparing Word Throne"))

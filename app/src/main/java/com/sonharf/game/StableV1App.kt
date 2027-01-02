@@ -53,10 +53,15 @@ import com.sonharf.game.data.SupabaseProvider
 fun StableV1App() {
     val context = LocalContext.current
     remember(context) {
-        SonHarfCosmetics.restore(context)
-        WordSiegeBoardSkins.restore(context)
-        WordSiegeBonusIcons.init(context)
-        WordSiegeMascotOwnership.restore(context)
+        // A broken optional cache must not keep the player outside their existing account.
+        for ((name, restore) in listOf<Pair<String, () -> Unit>>(
+            "cosmetics" to { SonHarfCosmetics.restore(context) },
+            "siege board skins" to { WordSiegeBoardSkins.restore(context) },
+            "siege bonus icons" to { WordSiegeBonusIcons.init(context) },
+            "mascot ownership" to { WordSiegeMascotOwnership.restore(context) },
+        )) {
+            runCatching(restore).onFailure { android.util.Log.e("SonHarfStartup", "$name cache unavailable", it) }
+        }
         true
     }
     var authChecked by remember { mutableStateOf(false) }
@@ -67,7 +72,10 @@ fun StableV1App() {
     LaunchedEffect(Unit) {
         // The stored session loads asynchronously: wait for it (and silently re-login with the
         // remembered credentials if needed) so a signed-in player never sees the entry screens again.
-        authenticated = SupabaseProvider.configured && (PlayerAccount.hasPlayableSession() || restoreMembershipSession(context))
+        authenticated = SupabaseProvider.configured && startupSessionAttempt(
+            isPlayable = PlayerAccount::hasPlayableSession,
+            restore = { PlayerAccount.hasPlayableSession() || restoreMembershipSession(context) },
+        )
         authChecked = true
     }
 
