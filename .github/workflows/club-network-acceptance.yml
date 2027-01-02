@@ -1,7 +1,7 @@
 name: Club War Network Acceptance (isolated)
 on:
   push:
-    branches: [codex/kelime-tahti-stabilization]
+    branches: [codex/kelime-tahti-stabilization, codex/kt77-native-restoration-20270102]
     paths:
       - 'scripts/verify_club_network.py'
       - '.github/workflows/club-network-acceptance.yml'

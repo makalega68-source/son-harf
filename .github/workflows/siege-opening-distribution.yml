@@ -1,7 +1,7 @@
 name: Siege Opening Distribution Acceptance
 on:
   push:
-    branches: [codex/kelime-tahti-stabilization, claude/mascot-animations-behavior-31rof9]
+    branches: [codex/kelime-tahti-stabilization, claude/mascot-animations-behavior-31rof9, codex/kt77-native-restoration-20270102]
     paths: ['supabase/migrations/20261227142711_word_siege_balanced_opening_deal.sql','supabase/tests/siege_opening_distribution_*','.github/workflows/siege-opening-distribution.yml']
   workflow_dispatch:
 permissions:

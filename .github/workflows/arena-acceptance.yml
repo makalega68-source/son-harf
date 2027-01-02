@@ -1,7 +1,7 @@
 name: Arena Server Acceptance
 on:
   push:
-    branches: [claude/mascot-animations-behavior-31rof9, codex/kelime-tahti-stabilization]
+    branches: [claude/mascot-animations-behavior-31rof9, codex/kelime-tahti-stabilization, codex/kt77-native-restoration-20270102]
     paths: ['supabase/migrations/**', 'supabase/tests/circuit*', 'supabase/tests/competition_circuit*', '.github/workflows/arena-acceptance.yml', 'scripts/verify_circuit_live.py', 'supabase/tests/competition_circuit_concurrency.py']
   workflow_dispatch:
 permissions:

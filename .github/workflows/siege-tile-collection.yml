@@ -1,7 +1,7 @@
 name: Siege Tile Collection Acceptance
 on:
   push:
-    branches: [codex/kelime-tahti-stabilization, claude/mascot-animations-behavior-31rof9]
+    branches: [codex/kelime-tahti-stabilization, claude/mascot-animations-behavior-31rof9, codex/kt77-native-restoration-20270102]
     paths: ['supabase/migrations/20261228016000_independent_siege_tile_collections.sql','supabase/tests/siege_tile_collection_*','.github/workflows/siege-tile-collection.yml']
   workflow_dispatch:
 permissions:

@@ -1,7 +1,7 @@
 name: Atelier Score Bounds Acceptance
 on:
   push:
-    branches: [codex/kelime-tahti-stabilization, claude/mascot-animations-behavior-31rof9]
+    branches: [codex/kelime-tahti-stabilization, claude/mascot-animations-behavior-31rof9, codex/kt77-native-restoration-20270102]
     paths: ['supabase/migrations/20261227190000_atelier_transcript_score_bounds.sql','supabase/migrations/20261228015000_atelier_personal_weekly_v1.sql','supabase/tests/atelier_score_*','.github/workflows/atelier-score-bounds.yml']
   workflow_dispatch:
 permissions:

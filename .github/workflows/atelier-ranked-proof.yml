@@ -1,7 +1,7 @@
 name: Atelier Ranked Rack Proof
 on:
   push:
-    branches: [codex/kelime-tahti-stabilization, claude/mascot-animations-behavior-31rof9]
+    branches: [codex/kelime-tahti-stabilization, claude/mascot-animations-behavior-31rof9, codex/kt77-native-restoration-20270102]
     paths: ['supabase/migrations/20261228018000_atelier_ranked_rack_proof_v1.sql','supabase/migrations/20261228019000_atelier_ranked_tournament_v2.sql','supabase/tests/atelier_ranked_*','.github/workflows/atelier-ranked-proof.yml']
   workflow_dispatch:
 permissions:

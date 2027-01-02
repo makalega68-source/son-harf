@@ -1,7 +1,7 @@
 name: Son Harf Simultaneous Final Acceptance
 on:
   push:
-    branches: [codex/kelime-tahti-stabilization, claude/mascot-animations-behavior-31rof9]
+    branches: [codex/kelime-tahti-stabilization, claude/mascot-animations-behavior-31rof9, codex/kt77-native-restoration-20270102]
     paths: ['supabase/migrations/20261227154000_sonharf_simultaneous_final_v1.sql','supabase/tests/sonharf_final_*','.github/workflows/sonharf-simultaneous-final.yml']
   workflow_dispatch:
 permissions:
