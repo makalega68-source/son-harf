@@ -403,7 +403,7 @@ fun PremiumUnifiedProApp(onSignedOut: () -> Unit) {
                         onClubs={destination=PremiumDestination.CLUB},onBack={destination=PremiumDestination.HOME})
                     PremiumDestination.COMPETE, PremiumDestination.CLUB, PremiumDestination.CLUB_TABLE, PremiumDestination.VILLAGE, PremiumDestination.WEEKLY ->
                         CompetitionHubScreen(
-                            clubEntry = destination in setOf(PremiumDestination.CLUB,PremiumDestination.CLUB_TABLE,PremiumDestination.VILLAGE),
+                            clubEntry = destination == PremiumDestination.CLUB || destination == PremiumDestination.CLUB_TABLE || destination == PremiumDestination.VILLAGE,
                             startVillage = destination == PremiumDestination.VILLAGE,
                             startClubTable = destination == PremiumDestination.CLUB_TABLE,
                             startWeekly = destination == PremiumDestination.WEEKLY,
