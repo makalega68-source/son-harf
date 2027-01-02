@@ -5,3 +5,42 @@
 .roomscene .moon-lamp{left:85%;top:36%;width:14%;height:54%;z-index:3}
 .roomscene .royal-chair{left:27%;bottom:0%;width:33%;height:42%;z-index:6}
 @media(max-width:390px){.nav{gap:3px;padding:5px 4px}.nav button{font-size:12px;min-width:0;white-space:nowrap}.shop.wide{grid-template-columns:repeat(2,minmax(0,1fr))}.item strong{font-size:13px}}
+/* A compact navigation preserves the map and immersive room on a phone. */
+@media(max-width:600px){
+ .top{padding:3px 10px;min-height:58px}.brand img{width:100px;height:48px;object-fit:contain}.wallet{font-size:14px}.wallet small{font-size:11px}.lang{min-height:38px}
+ .nav{gap:4px;padding:4px 5px}.nav button{min-height:40px;padding:6px 2px;border-radius:8px}
+ .card{min-height:68px;padding:6px 9px;gap:6px}.card img{width:52px;height:51px}.card h2{font-size:16px}.card p{font-size:11px}.card button{font-size:13px;min-height:40px}
+ .mapbar{top:7px;left:7px;right:7px;gap:4px}.find{max-width:unset}.find input{padding:10px 8px;font-size:13px}.find button,.mapbar>button{min-height:38px;font-size:13px;padding:7px 10px}
+ .label{font-size:10px;line-height:1.2;padding:5px 8px;max-width:78%;bottom:7px}.tools{right:6px;bottom:7px;gap:5px}.tools button{width:38px;min-height:38px;border-radius:9px;font-size:18px}.proto{font-size:10px;padding:3px 8px max(3px,env(safe-area-inset-bottom))}
+}
+/* Restrained, distinct visual language for store rather than illustration cards. */
+.shop.wide{grid-template-columns:repeat(2,minmax(0,1fr));max-width:900px;gap:12px}
+.item.premium{position:relative;overflow:hidden;padding:0;gap:0;text-align:left;align-items:stretch;background:#182821;border:1px solid #9c8050;border-radius:12px;box-shadow:0 10px 22px #0005}
+.item.premium .hero-art{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;filter:none}
+.item.premium .premium-content{padding:12px;display:flex;flex-direction:column;gap:7px;flex:1;background:linear-gradient(150deg,#263d30,#101f1a)}
+.item.premium strong{font:700 18px Georgia,serif;color:#f8dfae;line-height:1.1}
+.item.premium .tag{font-size:12px;color:#c5baa7}
+.item.premium button{background:linear-gradient(#e5bf77,#bd9150);color:#2c2214;border:1px solid #f0cb83;border-radius:8px;font-size:13px;min-height:42px}
+.item.premium .hero-wrap{position:relative;overflow:hidden;isolation:isolate}
+.item.premium .hero-wrap::after{content:"";position:absolute;inset:30% 0 0;background:linear-gradient(0deg,#09160a50,transparent);pointer-events:none}
+@media(max-width:500px){.shop.wide{grid-template-columns:1fr}.item.premium .hero-art{aspect-ratio:16/10}.item.premium strong{font-size:21px}.item.premium .premium-content{padding:11px}.shophead{font-size:21px}}
+.immersive{position:relative;overflow:hidden;padding:0;background:#171711}
+.immersive .roomscene{width:100%;height:100%;flex:1;min-height:0;aspect-ratio:unset;border:none;border-radius:0;box-shadow:none;background:#221e18;position:relative;overflow:hidden}
+.room-back{position:absolute;inset:0;display:block}.room-back .room-art{width:100%;height:100%;object-fit:cover;object-position:center center}
+.room-heading{position:absolute;left:0;right:0;top:0;z-index:112;padding:18px 16px 42px;background:linear-gradient(#080b09b8,transparent);text-shadow:0 2px 5px #000;color:#fff9e6;pointer-events:none}
+.room-heading h1{font:700 27px Georgia,serif;margin:0 0 4px;color:#f8dfae}.room-heading span{font-size:13px}
+#room-objects{position:absolute;inset:0;isolation:isolate;pointer-events:none}
+#room-objects .furniture{position:absolute;height:auto;display:block;transform:translate(-50%,-100%);filter:drop-shadow(8px 11px 5px #1b100c77);user-select:none;pointer-events:none}
+.editing #room-objects .furniture{pointer-events:auto;touch-action:none;cursor:grab}.editing #room-objects .furniture:active{cursor:grabbing;filter:drop-shadow(0 0 4px #fbe2a8)}
+#room-objects .furniture[data-item="rug"]{filter:drop-shadow(0 2px 2px #1b100c77)}
+.room-actions{position:absolute;bottom:0;left:0;right:0;z-index:115;display:flex;justify-content:center;gap:8px;padding:32px 12px 12px;background:linear-gradient(0deg,#070f0bdb,transparent)}
+.room-actions button{min-height:44px;background:#162d22ee;border-radius:9px;font-size:13px}.room-actions button.primary{background:linear-gradient(#f4d292,#b98944);color:#31210f}.room-actions button[hidden]{display:none}
+.room-drawer{background:#12281f;border-top:1px solid #b69051;padding:8px 10px;flex:0 0 auto;overflow:auto;max-height:43%;box-shadow:0 -8px 25px #0009;z-index:120}
+.room-drawer[hidden]{display:none}.drawer-head{display:flex;align-items:center;justify-content:space-between;color:#f8dfae}.drawer-head button{font-size:13px;min-height:36px}.room-drawer p{font-size:12px;line-height:1.35;margin:6px 0;color:#ddd1ba}.room-drawer .shop{width:100%;display:flex;gap:8px;overflow-x:auto;margin:7px 0;align-items:stretch;scroll-snap-type:x proximity}.room-drawer .item{flex:0 0 116px;padding:7px;scroll-snap-align:start}.room-drawer .item img{height:78px;width:100%;object-fit:contain}.room-drawer .item strong{min-height:30px;font-size:12px}.room-drawer .item button{font-size:12px;min-height:36px;padding:4px}
+.dialog img.cinematic{aspect-ratio:16/10;width:100%;height:auto;max-height:39vh;object-fit:cover;border-radius:12px}
+.item.premium .hero-wrap::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at 56% 48%,#e9ac5644,transparent 48%);mix-blend-mode:screen;animation:windowglow 6s ease-in-out infinite}
+.item.premium.moon-manor .hero-wrap::before,.item.premium.moon-lamp .hero-wrap::before{background:radial-gradient(ellipse at 48% 48%,#aa80eb44,transparent 48%)}
+.item.premium.jade-manor .hero-wrap::before,.item.premium.royal-chair .hero-wrap::before{background:radial-gradient(ellipse at 55% 55%,#87ca8c3c,transparent 48%)}
+@keyframes windowglow{0%,100%{opacity:.14}50%{opacity:.7}}
+@media(prefers-reduced-motion:reduce){.item.premium .hero-wrap::before{animation:none}}
+.shop.wide:has(> .item:only-child){grid-template-columns:minmax(0,540px);justify-content:center}

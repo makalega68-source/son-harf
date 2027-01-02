@@ -20,3 +20,6 @@ Chrome ön izlemesinde son harita ve ev içi görseli, ev numarası arama, ziyar
 
 ## Diyar v4 (2 Ocak 2027)
 Özel prototipin kaynak commit'i c2488ca7725a008942e9dfbb9b04b9ff8d29a8c7. Üç premium konak, üç premium iç eşya, ücretsiz yükseltilmiş konak ve 3 kale seviyesi bağımsız özgün WebP görselleriyle eklendi. TR/EN örnek oyunlar ve XP katkısı, kozmetik ön izleme, önceki yerel kayıtları koruyan geçiş. Fiyatlar örnektir; gerçek ödeme yok. Çalıştırılan yeni model testi: `node progression.test.cjs`. Tarayıcı doğrulamaları ve araştırma için DEVELOPMENT.md; fiziksel telefon testi ve Android entegrasyonu henüz yok.
+
+## Diyar v5 (2 Ocak 2027)
+Mobil geri bildirim sonrası doğal tek harita, gerçekçi ayrı yapı görselleri, yeni oyuncuya boş tam ekran ev ve sekiz XP eşyası; eşyalar eklenir, kaldırılır, sürüklenir, kayıt korunur. XP ile normal ev yükseltmesi, premium için yalnız sinematik kozmetik deneme (fiyatlar örnek, ödeme yok). Canlı Android veya veritabanı değişmedi; model testleri ve tarayıcı ön izlemesi yapıldı. Site kaynak commit: a2dc39f53b50ac0ab043255ae6192c2485545d94.

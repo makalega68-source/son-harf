@@ -10,3 +10,11 @@ const tamper=K.normalize({version:2,lang:"en",earned:["bad"],owned:["bench","gol
 for(const l of ["tr","en"])for(const d of K.DECKS[l])for(const w of d.words){let letters=[...d.letters];for(const c of w){let i=letters.indexOf(c);assert.notEqual(i,-1,l+" "+w);letters.splice(i,1)}}
 for(const l of ["tr","en"])for(const d of K.CHAIN[l])for(const w of d.answer)assert.equal(w[0],d.seed.at(-1));
 console.log("PASS: v1 migration, dictionary validation, both languages, nonrepeatable awards, seal purchases, cosmetic preview, XP-only contributions, three tiers, persistence and malformed data.");
+const empty=K.blank();
+assert.deepEqual(empty.owned,[]);assert.deepEqual(empty.placed,[]);assert.deepEqual(empty.positions,{});assert.equal(K.house(empty),"house");assert.equal(K.buyHome(empty),false);
+for(const w of K.DECKS.en[0].words.slice(0,12))K.word(empty,"en",0,w);
+assert.equal(K.spendableXP(empty),60);assert.equal(K.buyHome(empty),true);assert.equal(K.house(empty),"house-upgrade");assert.equal(K.spendableXP(empty),20);
+assert.equal(K.buy(empty,"rug"),true);assert.equal(K.spendableXP(empty),5);assert.ok(empty.placed.includes("rug"));
+assert.equal(K.move(empty,"rug",.6,.84),true);assert.deepEqual(empty.positions.rug,{x:.6,y:.84});assert.equal(K.place(empty,"rug"),true);assert.ok(!empty.placed.includes("rug"));assert.ok(empty.owned.includes("rug"));assert.equal(K.place(empty,"rug"),true);assert.deepEqual(K.normalize(JSON.parse(JSON.stringify(empty))),empty);
+assert.equal(K.buy(empty,"gold-manor"),false);let available=K.spendableXP(empty);K.preview(empty,"gold-manor");assert.equal(K.spendableXP(empty),available);
+console.log("PASS: empty initial room, XP home and furniture purchases, manual placement, dragging positions, preserved ownership and premium-only trials.");
