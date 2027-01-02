@@ -2,7 +2,7 @@ name: Atelier Ranked Rack Proof
 on:
   push:
     branches: [codex/kelime-tahti-stabilization, claude/mascot-animations-behavior-31rof9, codex/kt77-native-restoration-20270102]
-    paths: ['supabase/migrations/20261228018000_atelier_ranked_rack_proof_v1.sql','supabase/migrations/20261228019000_atelier_ranked_tournament_v2.sql','supabase/tests/atelier_ranked_*','.github/workflows/atelier-ranked-proof.yml']
+    paths: ['supabase/migrations/20261228018000_atelier_ranked_rack_proof_v1.sql','supabase/migrations/20261228019000_atelier_ranked_tournament_v2.sql','supabase/tests/atelier_ranked_*','supabase/proposals/kt77_atelier_ranked_rack_v2.sql','scripts/build_atelier_ranked_rack_proposal.py','scripts/prepare_kt77_arena_rack_fixture.py','.github/workflows/atelier-ranked-proof.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,3 +31,14 @@ jobs:
         run: |
           cat supabase/tests/atelier_ranked_tournament_fixture.sql supabase/migrations/20261227190000_atelier_transcript_score_bounds.sql supabase/migrations/20261228019000_atelier_ranked_tournament_v2.sql supabase/tests/atelier_ranked_tournament_test.sql > /tmp/ranked-tournament.sql
           docker exec -i "$CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d atelier < /tmp/ranked-tournament.sql
+      - name: Prove rich canonical bank, complete replays and immutable existing event cohorts
+        env:
+          CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          python3 scripts/build_atelier_ranked_rack_proposal.py
+          git diff --exit-code -- supabase/proposals/kt77_atelier_ranked_rack_v2.sql supabase/reports/kt77_ranked_rack_audit.json
+          printf 'begin;\ncreate temporary table qa_ranked_old_cohorts on commit drop as select * from private.atelier_ranked_event_plans;\ncreate temporary table qa_ranked_old_runs on commit drop as select * from public.atelier_tournament_runs;\n' > /tmp/ranked-rich.sql
+          python3 scripts/prepare_kt77_arena_rack_fixture.py >> /tmp/ranked-rich.sql
+          cat supabase/proposals/kt77_atelier_ranked_rack_v2.sql supabase/tests/atelier_ranked_rich_racks_test.sql >> /tmp/ranked-rich.sql
+          printf 'rollback;\n' >> /tmp/ranked-rich.sql
+          docker exec -i "$CONTAINER_ID" psql -v ON_ERROR_STOP=1 -U postgres -d atelier < /tmp/ranked-rich.sql

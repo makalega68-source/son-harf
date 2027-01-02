@@ -1,0 +1,30 @@
+[
+  {
+    "language": "tr",
+    "racks": 256,
+    "minimum_options": 30,
+    "unique_witness_counts": [
+      256,
+      256,
+      256,
+      256
+    ],
+    "short_3": 255,
+    "short_4": 1,
+    "rows_sha256": "ea0260e2eee7aa80730b9dfb94a4a7b3b1770c3fb0724e197adc0717859a91c5"
+  },
+  {
+    "language": "en",
+    "racks": 256,
+    "minimum_options": 30,
+    "unique_witness_counts": [
+      256,
+      256,
+      256,
+      256
+    ],
+    "short_3": 256,
+    "short_4": 0,
+    "rows_sha256": "94be856f2843a456a33cad90f74553175d9a40fb08669804d737ae2114fa97c1"
+  }
+]
