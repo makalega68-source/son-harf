@@ -7,6 +7,7 @@ on:
       - '.github/workflows/club-network-acceptance.yml'
       - 'supabase/migrations/**'
       - 'supabase/tests/circuit_ci_fixture.sql'
+      - 'supabase/proposals/kt77_arena_rich_racks_v2.sql'
   workflow_dispatch:
 permissions:
   contents: read
@@ -30,6 +31,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from uuid import UUID
+          import os,re
           f=Path('supabase/tests/circuit_ci_fixture.sql').read_text()
           files=['20261223044921_competition_circuit_v1.sql','20261223053939_competition_circuit_queue_serialization.sql','20261226142000_arena_pace_and_reviews.sql','20261227131311_circuit_distinct_club_participation.sql','20261228010000_club_throne_v1.sql','20261228012000_club_emblem_v1.sql','20261228013000_club_throne_emblem_snapshots.sql','20261228014000_club_member_management_v1.sql']
           parts=[f]+[Path('supabase/migrations',p).read_text() for p in files]
@@ -61,6 +63,11 @@ jobs:
           parts.append(Path('supabase/migrations/20261229062806_tahti_world_conversation_v1.sql').read_text())
           parts.append(f"insert into public.user_blocks(blocker_id,blocked_id) values ('{UUID(int=10011)}','{UUID(int=10001)}');")
           parts.append(Path('supabase/migrations/20261229080545_tahti_club_keep_v1.sql').read_text())
+          if os.getenv('GITHUB_REF_NAME')=='codex/kt77-native-restoration-20270102':
+              parts.append(Path('supabase/proposals/kt77_arena_rich_racks_v2.sql').read_text())
+              words=sorted({w for w in Path('app/src/main/assets/dictionary/tr.txt').read_text().splitlines()
+                            if 3<=len(w)<=7 and re.fullmatch(r'[a-zçğıöşü]+',w)})
+              parts.append("copy public.dictionary_words(language,normalized_word) from stdin;\n"+"\n".join("tr\t"+w for w in words)+"\n\\.\n")
           parts.append("COMMIT;")
           Path('/tmp/club-network.sql').write_text('\n'.join(parts))
           PY

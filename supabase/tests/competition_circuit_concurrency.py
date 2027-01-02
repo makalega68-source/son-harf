@@ -17,6 +17,8 @@ def authenticated(uid,sql):
 
 fixture=Path("supabase/tests/circuit_ci_fixture.sql").read_text()
 files=["supabase/migrations/20261223044921_competition_circuit_v1.sql","supabase/migrations/20261223053939_competition_circuit_queue_serialization.sql","supabase/migrations/20261226142000_arena_pace_and_reviews.sql"]
+if os.getenv("GITHUB_REF_NAME")=="codex/kt77-native-restoration-20270102":
+    files.append("supabase/proposals/kt77_arena_rich_racks_v2.sql")
 setup=fixture+"\n"+"\n".join(Path(p).read_text() for p in files)+"\ncommit;\n"
 subprocess.run(["docker","exec","-i",CONTAINER,"psql","-X","-q","-v","ON_ERROR_STOP=1","-U","postgres","-d","circuit"],input=setup,text=True,check=True,timeout=30)
 users=query("select id from public.profiles order by id limit 2").splitlines()
@@ -35,6 +37,7 @@ for mode in ["mind","castles","deathmatch"]:
         assert first["id"]==second["id"],"Concurrent players were split into separate waiting rooms"
         assert second["status"]=="playing" and len(second["players"])==2
         assert second["my_side"]==1
+        assert len(second["letters"])==7
         query(authenticated(users[0],"select public.tahti_arena_leave_v1('"+first["id"]+"'::uuid)"))
         print("PASS: simultaneous public queue -> same "+mode+" room",flush=True)
     finally:

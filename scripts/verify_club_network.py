@@ -8,6 +8,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -19,6 +20,10 @@ URL="http://127.0.0.1:18765"
 SECRET=os.environ["QA_JWT_SECRET"].encode()
 IDS=[str(uuid.UUID(int=i+10001)) for i in range(11)]
 WORDS=("kalem","elma","merak","kira","sanat","sakat","kare","alem","masal")
+RICH_QA=os.getenv("GITHUB_REF_NAME")=="codex/kt77-native-restoration-20270102"
+if RICH_QA:
+    WORDS=tuple(sorted({w for w in Path("app/src/main/assets/dictionary/tr.txt").read_text().splitlines()
+                        if 3<=len(w)<=7 and re.fullmatch(r"[a-zçğıöşü]+",w)},key=lambda w:(-len(w),w)))
 
 def b64(data):
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
@@ -116,7 +121,12 @@ def verify():
     assert end-start==120
     time.sleep(max(0,start-time.time())+.3)
     rack=Counter(room["letters"])
-    word=next(w for w in WORDS if not Counter(w)-rack)
+    fits=[w for w in WORDS if not Counter(w)-rack]
+    if RICH_QA:
+        assert len(fits)>=30 and len(room["letters"])==7
+        assert a.state(rid)["letters"]==b.state(rid)["letters"]==room["letters"]
+        print("PASS live isolated 5+5 shared canonical rich rack:",len(fits),"valid choices",flush=True)
+    word=fits[0]
     # Distinct JWTs submit in parallel. If a prior concurrent attack captures a
     # target, reread its actual ownership and retry a different hostile castle.
     def attack(x):
