@@ -19,7 +19,7 @@ const path=require('node:path');
  assert.notDeepEqual(await page.evaluate(()=>({x:cam.x,y:cam.y})),original);
  assert.equal(await page.locator('#room-view').isVisible(),false);
  await page.locator('#nav-work').click();
- const compose=async word=>{if(await page.locator('#clear').isEnabled())await page.locator('#clear').click();for(const l of word)await page.getByRole('button',{name:l+' harfi',exact:true}).click();await page.locator('#submit').click()};
+ const compose=async word=>{if(await page.locator('#clear').isEnabled())await page.locator('#clear').click();for(const l of word)await page.getByRole('button',{name:l,exact:true}).click();await page.locator('#submit').click()};
  await compose('KALE');assert.equal(await page.locator('#seals').innerText(),'1');
  await compose('KALE');assert.equal(await page.locator('#seals').innerText(),'1');assert.match(await page.locator('#feedback').innerText(),/zaten/);
  await compose('ELMA');assert.equal(await page.locator('#seals').innerText(),'2');

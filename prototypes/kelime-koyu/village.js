@@ -1,82 +1,73 @@
 "use strict";
-const $=id=>document.getElementById(id);
-const assetNames=["house","bench","lamp","flowers","logo","room","grass","dirt","stone","trophy","tower","pond","forest","oak","rocks","market"];
-const paths=Object.fromEntries(assetNames.map(n=>[n,"assets/"+n+".webp?v=diyar4"]));
-const textures={};
-const catalog=[{id:"flowers",name:"Çiçeklik",cost:2},{id:"bench",name:"Meşe bank",cost:4},{id:"lamp",name:"Pirinç fener",cost:6}];
-const decks=[
- {letters:"KALEM",words:["ELMA","KALE","KALEM","KEL","MAL","LAKE","EMLAK","KAL","ALEM","ELA","AMEL","KELAM"]},
- {letters:"KİTAP",words:["KİTAP","KAT","PAT","TAK","PİK","KİT","AKİT","KAP","TİP","AİT","ATİK","PAK","PATİ","PATİK","TAKİP"]}
-];
-// This is a deliberately isolated local demo, not a production wallet or dictionary service.
-function fresh(){return{version:1,seals:0,owned:[],deck:0,found:[[],[]]}}
-function load(){
- try{let s=JSON.parse(localStorage.getItem("kt-village-prototype-20270102"));if(s?.version!==1)return fresh();
- const owned=catalog.filter(i=>Array.isArray(s.owned)&&s.owned.includes(i.id)).map(i=>i.id);
- const found=decks.map((d,i)=>d.words.filter(w=>Array.isArray(s.found?.[i])&&s.found[i].includes(w)));
- const earned=found.reduce((a,v)=>a+v.length,0),spent=catalog.filter(i=>owned.includes(i.id)).reduce((a,i)=>a+i.cost,0);
- if(spent>earned)return fresh();
- return{version:1,seals:earned-spent,owned,deck:s.deck===1?1:0,found};
- }catch{return fresh()}
-}
-let state=load(),modalItem=null,current="map",selected=0,visited=0,picks=[],toastTimer;
-function save(){try{localStorage.setItem("kt-village-prototype-20270102",JSON.stringify(state))}catch{}}
-function wallet(){$("seals").textContent=state.seals}
-function toast(msg){$("toast").textContent=msg;$("toast").hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").hidden=true,2200)}
-function updateSelect(){let h=houses[selected];$("house-title").textContent=h.name;$("house-info").textContent=selected===0?"Kelime ustalığınla kazan, evini güzelleştir.":"Örnek ev · Bu prototipte gerçek kullanıcı yok.";$("visit").textContent=selected===0?"Evime gir":"Örnek evi ziyaret et"}
-function view(id){
- current=id;
- for(let k of ["map","room","work"]){$(k+"-view").classList.toggle("active",id===k);$("nav-"+k).classList.toggle("selected",id===k)}
+const $=id=>document.getElementById(id), K=window.KT;
+const assetNames=["house","bench","lamp","flowers","logo","room","grass","dirt","stone","trophy","pond","forest","oak","rocks","market","house-upgrade","gold-manor","moon-manor","jade-manor","desk","royal-shelf","moon-lamp","royal-chair","castle-1","castle-2","castle-3"];
+const paths=Object.fromEntries(assetNames.map(n=>[n,"assets/"+n+".webp?v=realm5"])),textures={};
+const storageKey="kt-village-prototype-20270102";
+let state=K.blank();try{state=K.normalize(JSON.parse(localStorage.getItem(storageKey)))}catch{}
+const tr=(a,b)=>state.lang==="en"?b:a, name=i=>i[state.lang], decks=()=>K.DECKS[state.lang], found=()=>K.found(state,state.lang,state.deck[state.lang]);
+let modalItem=null,current="map",selected=0,visited=0,picks=[],toastTimer,mode="work",chainIndex=0,questIndex=0;
+function save(){try{localStorage.setItem(storageKey,JSON.stringify(state))}catch{}}
+function wallet(){$("seals").textContent=K.seals(state);$("xp-label").textContent=K.xp(state)+" XP";$("seal-label").textContent=tr("mühür","seals")}
+function toast(msg){$("toast").textContent=msg;$("toast").hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").hidden=true,2700)}
+function set(id,a,b){$(id).textContent=tr(a,b)}
+function houseName(id){return id===0?tr("Evim","My home"):tr("Örnek ev ","Sample home ")+String(id).padStart(2,"0")}
+function updateSelect(){$("house-title").textContent=houseName(selected);$("house-info").textContent=selected===0?tr("Ev seviyesi ","Home level ")+(K.xp(state)>=20?2:1)+" · "+K.xp(state)+" XP":tr("Örnek ziyaret · gerçek kullanıcı yok.","Sample visit · no real player.");$("visit").textContent=selected===0?tr("Evime gir","Enter home"):tr("Ziyaret et","Visit");$("selection").querySelector("img").src=paths[selected===0?K.house(state):"house"]}
+function view(id){current=id;for(let k of ["map","room","work","club","shop"]){$(k+"-view").classList.toggle("active",id===k);$("nav-"+k).classList.toggle("selected",id===k)}
  $("selection").style.display=id==="map"?"flex":"none";
- if(id==="map"){requestAnimationFrame(resize)}
- if(id==="room")renderRoom();
- if(id==="work")renderWork();
+ if(id==="map"){requestAnimationFrame(resize);updateSelect()}if(id==="room")renderRoom();if(id==="work")renderMode();if(id==="club")renderClub();if(id==="shop")renderShop();
 }
-function renderRoom(){
- $("room-title").textContent=visited===0?"Evim":houses[visited].name;
- $("room-copy").textContent=visited===0?"Ustalıkla kazandığın mühürlerle evine karakter kat.":"Misafir ön izlemesi · Bu örnek ev düzenlenemez.";
- $("decorations").hidden=visited!==0;$("decorations").style.display=visited===0?"grid":"none";
- document.querySelector(".roomscene .flowers").hidden=visited===0&&!state.owned.includes("flowers");
- document.querySelector(".roomscene .bench").hidden=visited===0&&!state.owned.includes("bench");
- document.querySelector(".roomscene .lamp").hidden=visited===0&&!state.owned.includes("lamp");
- $("trophy").hidden=visited!==0||state.found.flat().length<5;
- $("decorations").replaceChildren();
- if(visited!==0)return;
- for(let item of catalog){
-  const wrap=document.createElement("div");wrap.className="item";const img=new Image();img.src=paths[item.id];img.alt=item.name;
-  const title=document.createElement("strong");title.textContent=item.name;const b=document.createElement("button");
-  b.textContent=state.owned.includes(item.id)?"Sahip olundu":item.cost+" mühür";
-  b.disabled=state.owned.includes(item.id);b.onclick=()=>preview(item);
-  wrap.append(img,title,b);$("decorations").append(wrap)
- }
+function describe(id){return K.CATALOG.find(x=>x.id===id)}
+function itemCard(i,isPremium){const wrap=document.createElement("div");wrap.className="item"+(isPremium?" premium":"");const img=new Image();img.src=paths[i.id];img.alt=name(i);img.loading="lazy";if(isPremium)img.className="sparkle";const title=document.createElement("strong");title.textContent=name(i);const b=document.createElement("button");
+ if(isPremium){let active=i.type==="house"?state.housePreview===i.id:state.decorPreview.includes(i.id);const tag=document.createElement("span");tag.className="tag";tag.textContent=tr("Örnek fiyat: ","Sample price: ")+"₺"+i.price;wrap.append(img,title,tag);b.textContent=active?tr("Denemeyi kaldır","Remove trial"):tr("Ücretsiz ön izle","Free preview")}
+ else {b.textContent=state.owned.includes(i.id)?tr("Sahip olundu","Owned"):i.cost+tr(" mühür"," seals");b.disabled=state.owned.includes(i.id);wrap.append(img,title)}
+ b.onclick=()=>preview(i);wrap.append(b);return wrap}
+function renderRoom(){$("room-title").textContent=houseName(visited);$("room-copy").textContent=visited===0?tr("Oyunla kazandığın mühürlerle evini güzelleştir. Premium eşyalar yalnızca ücretsiz deneme olarak gösterilir.","Decorate with seals earned by playing. Premium items are available as free trials only."):tr("Misafir görünümü · örnek ev.","Guest view · sample home.");
+ $("decorations").style.display=visited===0?"grid":"none";$("decorations").replaceChildren();
+ for(const i of K.CATALOG.filter(i=>i.type!=="house")){const el=document.querySelector(".roomscene ."+i.id);if(el)el.hidden=visited!==0||!(state.owned.includes(i.id)||state.decorPreview.includes(i.id))}
+ $("trophy").hidden=visited!==0||K.xp(state)<25;
+ if(visited===0)for(const i of K.CATALOG.filter(i=>i.type==="free"))$("decorations").append(itemCard(i,false))
 }
-function preview(item){
- modalItem=item;$("preview").src=paths[item.id];$("preview").alt=item.name;
- $("modal-title").textContent=item.name;$("modal-message").textContent=state.seals>=item.cost?item.cost+" örnek mühür harcanacak. Dekor evine eklenir, maç avantajı sağlamaz.":"Bu dekor için "+(item.cost-state.seals)+" mühür daha kazanmalısın.";
- $("confirm").disabled=state.seals<item.cost||state.owned.includes(item.id);$("modal").hidden=false;$("cancel").focus();
+function renderShop(){for(const [id,type] of [["premium-houses","house"],["premium-decor","decor"]]){$(id).replaceChildren();for(const i of K.CATALOG.filter(x=>x.type===type))$(id).append(itemCard(i,true))}}
+function preview(item){modalItem=item;$("preview").src=paths[item.id];$("preview").alt=name(item);$("modal-title").textContent=name(item);const premium=item.type!=="free";
+ if(premium){const active=item.type==="house"?state.housePreview===item.id:state.decorPreview.includes(item.id);$("modal-message").textContent=tr("Bu bir kozmetik deneme. Gerçek ödeme yapılmaz, XP veya maç avantajı vermez.","This is a cosmetic trial. No payment, XP or match advantage.");$("confirm").textContent=active?tr("Denemeyi kaldır","Remove trial"):tr("Evde dene","Try at home");$("confirm").disabled=false}
+ else{$("modal-message").textContent=K.seals(state)>=item.cost?item.cost+tr(" mühür harcanacak. Maç avantajı sağlamaz."," seals will be spent. No competitive advantage."):tr("Daha fazla mühür kazanmalısın.","Earn more seals first.");$("confirm").textContent=tr("Onayla","Confirm");$("confirm").disabled=K.seals(state)<item.cost||state.owned.includes(item.id)}
+ $("modal").hidden=false;$("cancel").focus()
 }
 function closeModal(){$("modal").hidden=true;modalItem=null}
-$("cancel").onclick=closeModal;
-$("confirm").onclick=()=>{const item=modalItem;if(!item||state.owned.includes(item.id)||state.seals<item.cost)return;state.seals-=item.cost;state.owned.push(item.id);save();closeModal();wallet();renderRoom();drawSoon();toast("Dekor evine eklendi.")};
-$("modal").addEventListener("click",e=>{if(e.target===$("modal"))closeModal()});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("modal").hidden)closeModal()});
-function renderWork(){
- let deck=decks[state.deck];$("word").textContent=picks.map(i=>deck.letters[i]).join("")||"—";$("letters").replaceChildren();
- Array.from(deck.letters).forEach((l,i)=>{let b=document.createElement("button");b.className="tile";b.textContent=l;b.disabled=picks.includes(i);b.setAttribute("aria-label",l+" harfi");b.onclick=()=>{picks.push(i);renderWork()};$("letters").append(b)});
- $("erase").disabled=!picks.length;$("clear").disabled=!picks.length;$("submit").disabled=picks.length<3;
- $("found").textContent="Bulduğun kelimeler: "+(state.found[state.deck].join(" · ")||"Henüz yok");
- $("next").hidden=state.found[state.deck].length<3;
+$("cancel").onclick=closeModal;$("confirm").onclick=()=>{let i=modalItem;if(!i)return;let ok=i.type==="free"?K.buy(state,i.id):K.preview(state,i.id);if(!ok)return;save();closeModal();wallet();if(current==="room")renderRoom();if(current==="shop")renderShop();updateSelect();drawSoon();toast(i.type==="free"?tr("Dekor evine eklendi.","Decoration added."):tr("Kozmetik deneme güncellendi.","Cosmetic trial updated."))};
+$("modal").addEventListener("click",e=>{if(e.target===$("modal"))closeModal()});document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("modal").hidden)closeModal()});
+function reward(status,id){if(status==="invalid"){$(id).textContent=tr("Tekrar dene. Bu örnek sözlükte yok.","Try again. Not in the sample dictionary.");return false}if(status==="repeat"){$(id).textContent=tr("Bu ödülü zaten kazandın.","You already earned this reward.");return false}save();wallet();$(id).textContent=tr("Doğru! +1 mühür · +5 XP","Correct! +1 seal · +5 XP");return true}
+function renderWork(){let deck=decks()[state.deck[state.lang]];$("word").textContent=picks.map(i=>deck.letters[i]).join("")||"—";$("letters").replaceChildren();Array.from(deck.letters).forEach((l,i)=>{let b=document.createElement("button");b.className="tile";b.textContent=l;b.disabled=picks.includes(i);b.setAttribute("aria-label",l);b.onclick=()=>{picks.push(i);renderWork()};$("letters").append(b)});$("erase").disabled=!picks.length;$("clear").disabled=!picks.length;$("submit").disabled=picks.length<3;$("found").textContent=tr("Bulduğun kelimeler: ","Your words: ")+(found().join(" · ")||tr("Henüz yok","None yet"));$("next").hidden=false}
+$("erase").onclick=()=>{picks.pop();renderWork()};$("clear").onclick=()=>{picks=[];renderWork()};$("submit").onclick=()=>{const w=picks.map(i=>decks()[state.deck[state.lang]].letters[i]).join("");if(w.length<3)return;if(reward(K.word(state,state.lang,state.deck[state.lang],w),"feedback")){picks=[];renderWork()}};
+$("next").onclick=()=>{state.deck[state.lang]=(state.deck[state.lang]+1)%decks().length;picks=[];save();renderWork();$("feedback").textContent=""};
+function renderChain(){const d=K.CHAIN[state.lang][chainIndex];$("chain-seed").textContent=d.seed;$("chain-hint").textContent=d.hint;$("chain-rule").textContent=tr("Son harfle başlayan bir sözcük yaz: ","Enter a word starting with: ")+d.seed.at(-1);$("chain-input").value="";$("chain-feedback").textContent=state.earned.includes(K.key(state.lang,"chain",chainIndex))?tr("Ödül alındı. Yeni soruya geç.","Reward earned. Try the next prompt."):""}
+function submitChain(){const word=$("chain-input").value.trim().toLocaleUpperCase(state.lang);reward(K.chain(state,state.lang,chainIndex,word),"chain-feedback")}
+$("chain-submit").onclick=submitChain;$("chain-input").onkeydown=e=>{if(e.key==="Enter")submitChain()};$("chain-next").onclick=()=>{chainIndex=(chainIndex+1)%K.CHAIN[state.lang].length;renderChain()};
+function renderQuest(){let d=K.QUESTS[state.lang][questIndex];$("quest-word").textContent=d.pattern;$("quest-hint").textContent=d.hint;$("quest-options").replaceChildren();let earned=state.earned.includes(K.key(state.lang,"quest",questIndex));$("quest-feedback").textContent=earned?tr("Doğru kelime: ","Correct word: ")+d.answer:"";for(const l of d.options){let b=document.createElement("button");b.textContent=l;b.disabled=earned;b.onclick=()=>{if(reward(K.quest(state,state.lang,questIndex,l),"quest-feedback")){for(const q of $("quest-options").children)q.disabled=true;$("quest-feedback").textContent+=" · "+d.answer}};$("quest-options").append(b)}}
+$("quest-next").onclick=()=>{questIndex=(questIndex+1)%K.QUESTS[state.lang].length;renderQuest()};
+function renderMode(){for(const m of ["work","chain","quest"]){$(m+"-panel").hidden=mode!==m; $("mode-"+m).classList.toggle("selected",mode===m)}if(mode==="work")renderWork();if(mode==="chain")renderChain();if(mode==="quest")renderQuest()}
+for(const m of ["work","chain","quest"])$("mode-"+m).onclick=()=>{mode=m;renderMode()};
+function renderClub(){let level=K.tier(state),available=K.xp(state)-state.clubXP,next=level===1?10:35;$("castle-art").src=paths["castle-"+level];$("castle-tier").textContent=tr("Kale seviyesi ","Castle level ")+level;$("club-xp").textContent=state.clubXP+" / "+next+tr(" ortak XP"," shared XP");$("club-progress").max=next;$("club-progress").value=state.clubXP;$("club-wallet").textContent=tr("Yatırabileceğin XP: ","XP available to contribute: ")+available;$("donate-five").disabled=available<5||level===3;$("donate-all").disabled=!available||level===3;}
+function donate(n){if(K.tier(state)===3)return;if(K.donate(state,Math.min(n,35-state.clubXP))){save();renderClub();drawSoon();toast(tr("Kale katkısı kaydedildi.","Castle contribution saved."))}}
+$("donate-five").onclick=()=>donate(5);$("donate-all").onclick=()=>donate(K.xp(state)-state.clubXP);$("club-games").onclick=()=>view("work");$("shop-room").onclick=()=>{visited=0;view("room")};
+for(const k of ["map","room","work","club","shop"])$("nav-"+k).onclick=()=>{if(k==="room")visited=0;view(k)};$("back-map").onclick=()=>view("map");$("visit").onclick=()=>{visited=selected;view("room")};
+function localize(){document.documentElement.lang=state.lang;$("lang").textContent=state.lang==="tr"?"EN":"TR";
+ const labels={
+ "nav-map":["Köy","Village"],"nav-room":["Evim","Home"],"nav-work":["Oyunlar","Games"],"nav-club":["Kulüp","Club"],"nav-shop":["Mağaza","Shop"],
+ "find":["Ara","Find"],"home":["Evim","Home"],"map-label":["Sürükle · İki parmakla yakınlaştır · Eve veya kaleye dokun","Drag · Pinch to zoom · Tap homes or castle"],
+ "back-map":["Köye dön","Back to village"],"games-title":["Kelime meydanı","Word arena"],"mode-work":["Atölye","Workshop"],"mode-chain":["Son Harf","Last Letter"],"mode-quest":["Kelime Avı","Word Hunt"],
+ "work-description":["Harfleri dokunarak seç. En az 3 harfli kelimeler oluştur. Her yeni kelime +1 mühür ve +5 XP.","Tap letters to make words of at least 3 letters. Each new word earns 1 seal and 5 XP."],
+ "erase":["Sil","Erase"],"clear":["Temizle","Clear"],"submit":["Kelimeyi bas","Press word"],"next":["Yeni harfler","Next letters"],
+ "chain-heading":["Son Harf","Last Letter"],"chain-submit":["Gönder","Submit"],"chain-next":["Sonraki","Next"],"quest-heading":["Kelime Avı","Word Hunt"],"quest-rule":["Eksik harfi tamamla.","Find the missing letter."],"quest-next":["Sonraki","Next"],
+ "club-title":["Kulüp Kalesi","Club Castle"],"donate-five":["5 XP yatır","Contribute 5 XP"],"donate-all":["Tümünü yatır","Contribute all"],"club-rule":["Örnek kulüp: yalnız oynayarak kazanılan XP ile gelişir. Para veya kozmetik avantajı yoktur.","Sample club: develops only through earned XP. No money or cosmetic advantage."],"club-games":["Kelime oyna","Play words"],
+ "shop-title":["Diyar Koleksiyonu","Realm Collection"],"shop-intro":["İhtişamlı görünüm, eşit rekabet. Fiyatlar tasarım örneğidir, gerçek ödeme yok. Bir görünümü evinde dene.","Prestige without competitive advantage. Prices are illustrative; no real payments. Try a look in your home."],"shop-houses":["Malikâneler","Manors"],"shop-decor":["İç mekân koleksiyonu","Interior collection"],"shop-room":["Evime dön","Back to home"],
+ "proto":["Çevrim dışı prototip · Gerçek hesap / satın alma yok","Offline prototype · No real account / purchase"],"cancel":["Vazgeç","Cancel"]};
+ for(const [id,[a,b]] of Object.entries(labels))set(id,a,b);
+ const aria={"map-view":["Kelime köyü haritası","Word village map"],"map":["30 örnek ev ve ortak kale haritası","Map of 30 sample homes and shared castle"],"room-view":["Ev içi","Home interior"],"work-view":["Kelime meydanı","Word arena"],"search":["Ev ara","Find home"],"find":["Ara","Find"],"home":["Kendi evime dön","Center on my home"],"plus":["Yakınlaştır","Zoom in"],"minus":["Uzaklaştır","Zoom out"],"center":["Meydana dön","Return to square"],"chain-input":["Kelime","Word"]};for(const [id,[a,b]] of Object.entries(aria))$(id).setAttribute("aria-label",tr(a,b));document.querySelector("nav").setAttribute("aria-label",tr("Köy gezintisi","Village navigation"));document.querySelector(".roomscene").setAttribute("aria-label",tr("Örnek ev içi","Sample home interior"));
+ for(const i of K.CATALOG){const el=document.querySelector(".roomscene ."+i.id);if(el)el.alt=name(i)}
+$("search").placeholder=tr("Ev adı veya numarası","Home name or number");$("chain-input").placeholder=tr("Kelime yaz","Enter word");$("feedback").textContent="";wallet();updateSelect();view(current);
 }
-$("erase").onclick=()=>{picks.pop();renderWork()};$("clear").onclick=()=>{picks=[];renderWork()};
-$("submit").onclick=()=>{let d=decks[state.deck],w=picks.map(i=>d.letters[i]).join("");if(w.length<3)return;
- if(!d.words.includes(w)){$("feedback").textContent="Bu sözcük örnek sözlükte yok. Yeniden dene.";return}
- if(state.found[state.deck].includes(w)){$("feedback").textContent="Bu kelimeyi zaten buldun.";return}
- state.found[state.deck].push(w);state.seals++;picks=[];save();wallet();renderWork();$("feedback").textContent=w+" kabul edildi · +1 mühür"
-};
-$("next").onclick=()=>{state.deck=(state.deck+1)%decks.length;picks=[];save();renderWork();$("feedback").textContent="Yeni harfler hazır."};
-$("nav-map").onclick=()=>view("map");$("nav-room").onclick=()=>{visited=0;view("room")};
-$("nav-work").onclick=()=>{view("work");$("feedback").textContent=""};$("back-map").onclick=()=>view("map");
-$("visit").onclick=()=>{visited=selected;view("room")};
+$("lang").onclick=()=>{state.lang=state.lang==="tr"?"en":"tr";picks=[];chainIndex=questIndex=0;save();localize()};
 const map=$("map"),ctx=map.getContext("2d",{alpha:false});
 // Inspired by aerial settlement maps, but all art, layout and landmarks are original.
 const WW=2650,HH=1850;
@@ -90,7 +81,7 @@ const parcels=[
 ];
 const houses=parcels.map(([x,y],id)=>({x,y,id,name:id===0?"Evim":"Örnek ev "+String(id).padStart(2,"0")}));
 const landmarks=[
- {kind:"tower",x:1315,y:855,w:280,h:280,label:"Bilgelik Kulesi"},
+ {kind:"castle",x:1315,y:825,w:310,h:310,label:"Kulüp Kalesi"},
  {kind:"pond",x:1555,y:1050,w:220,h:205,label:"Fısıltı Gölü"},
  {kind:"market",x:1200,y:1110,w:162,h:162,label:"Köy Pazarı"},
  {kind:"pond",x:2390,y:1540,w:252,h:235}
@@ -133,7 +124,7 @@ function resize(){const r=map.getBoundingClientRect();if(!r.width||!r.height)ret
  map.width=Math.round(W*dpr);map.height=Math.round(H*dpr);drawSoon()}
 function drawSoon(){if(!raf&&current==="map")raf=requestAnimationFrame(()=>{raf=0;draw()})}
 function visible(x,y,w,h){let a=screenToWorld(0,0),b=screenToWorld(W,H);return x+w/2>a.x&&x-w/2<b.x&&y+h/2>a.y&&y-h/2<b.y}
-function sprite(kind,x,y,w,h){if(!visible(x,y,w,h))return;let image=textures[kind];if(image?.complete&&image.naturalWidth)ctx.drawImage(image,x-w/2,y-h/2,w,h)}
+function sprite(kind,x,y,w,h){if(!visible(x,y,w,h))return;let image=textures[kind];if(image?.complete&&image.naturalWidth){const ratio=Math.min(w/image.naturalWidth,h/image.naturalHeight),iw=image.naturalWidth*ratio,ih=image.naturalHeight*ratio;ctx.drawImage(image,x-iw/2,y+h/2-ih,iw,ih)}}
 function ellipse(x,y,xr,yr,color){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,xr,yr,0,0,Math.PI*2);ctx.fill()}
 function pill(text,x,y,active,landmark=false){
  const z=cam.z;ctx.font=(active||landmark?"700 ":"600 ")+Math.max(13,13/z)+"px system-ui";
@@ -186,29 +177,31 @@ function draw(){
  for(const h of objects){
   if(!visible(h.x,h.y,h.w+20,h.h+20))continue;
   if(h.kind!=="house"){
-   sprite(h.kind,h.x,h.y,h.w,h.h);continue
+   sprite(h.kind==="castle"?"castle-"+K.tier(state):h.kind,h.x,h.y,h.w,h.h);continue
   }
   if(h.id===selected){
    ellipse(h.x,h.y+67,119,30,"#ffe5a923");ctx.strokeStyle="#e9d5a1";ctx.lineWidth=2.6/cam.z;ctx.beginPath();ctx.ellipse(h.x,h.y+67,119,30,0,0,Math.PI*2);ctx.stroke();
   }
   // Faint ambient shadow is separate from the realistic rendered garden base.
-  ellipse(h.x+10,h.y+69,105,24,"#263c2542");sprite("house",h.x,h.y,HOUSE_SIZE,HOUSE_HEIGHT);
+  ellipse(h.x+10,h.y+69,105,24,"#263c2542");const skin=h.id===0?K.house(state):"house";
+  if(h.id===0&&state.housePreview&&!matchMedia("(prefers-reduced-motion: reduce)").matches){let a=.14+.06*Math.sin(performance.now()/650);ctx.shadowColor=state.housePreview==="moon-manor"?"#c7a1ff":state.housePreview==="jade-manor"?"#b6ffcc":"#ffe29a";ctx.shadowBlur=13*a*cam.z}
+  sprite(skin,h.x,h.y,HOUSE_SIZE,HOUSE_HEIGHT);ctx.shadowBlur=0;
   if(h.id===0){
    if(state.owned.includes("flowers"))sprite("flowers",h.x-69,h.y+63,46,46);
    if(state.owned.includes("bench"))sprite("bench",h.x+62,h.y+61,56,56);
    if(state.owned.includes("lamp"))sprite("lamp",h.x+80,h.y+36,51,68)
   }
  }
- for(const h of houses)if(visible(h.x,h.y+107,210,44)&&(cam.z>.56||h.id===selected||h.id===0))pill(h.name,h.x,h.y+107,h.id===selected);
- for(const h of landmarks)if(h.label&&visible(h.x,h.y+h.h/2,190,48)&&cam.z>.46)pill(h.label,h.x,h.y+h.h*.48,false,true);
+ for(const h of houses)if(visible(h.x,h.y+107,210,44)&&(cam.z>.56||h.id===selected||h.id===0))pill(houseName(h.id),h.x,h.y+107,h.id===selected);
+ for(const h of landmarks)if(h.label&&visible(h.x,h.y+h.h/2,190,48)&&cam.z>.46)pill(h.kind==="castle"?tr("Kulüp Kalesi","Club Castle"):h.kind==="market"?tr("Köy Pazarı","Village Market"):tr("Fısıltı Gölü","Whisper Lake"),h.x,h.y+h.h*.48,false,true);
  ctx.restore()
 }
 function focus(id){selected=id;let h=houses[id];cam.x=h.x;cam.y=h.y+28;cam.z=Math.max(.90,cam.z);clamp();updateSelect();drawSoon()}
 function zoom(scale,x=W/2,y=H/2){let p=screenToWorld(x,y);cam.z=Math.max(minZoom(),Math.min(1.85,cam.z*scale));cam.x=p.x-(x-W/2)/cam.z;cam.y=p.y-(y-H/2)/cam.z;clamp();drawSoon()}
 $("plus").onclick=()=>zoom(1.22);$("minus").onclick=()=>zoom(1/1.22);$("center").onclick=()=>{resetCam();drawSoon()};$("home").onclick=()=>focus(0);
-function find(){let q=$("search").value.trim().toLocaleLowerCase("tr");if(!q){toast("Ev numarasını veya adını yaz.");return}
- let i=houses.findIndex(h=>h.name.toLocaleLowerCase("tr")===q||String(h.id)===q||String(h.id).padStart(2,"0")===q);
- if(i<0){toast("Bu örnek ev bulunamadı.");return}focus(i);$("search").blur()}
+function find(){let q=$("search").value.trim().toLocaleLowerCase(state.lang);if(!q){toast(tr("Ev numarasını veya adını yaz.","Enter a home number or name."));return}
+ let i=houses.findIndex(h=>houseName(h.id).toLocaleLowerCase(state.lang)===q||String(h.id)===q||String(h.id).padStart(2,"0")===q);
+ if(i<0){toast(tr("Bu örnek ev bulunamadı.","Sample home not found."));return}focus(i);$("search").blur()}
 $("find").onclick=find;$("search").addEventListener("keydown",e=>{if(e.key==="Enter")find()});
 const pointers=new Map();let tapStart=null,gesture=false;
 const local=e=>({x:e.clientX-map.getBoundingClientRect().left,y:e.clientY-map.getBoundingClientRect().top});
@@ -218,7 +211,7 @@ map.addEventListener("pointermove",e=>{if(!pointers.has(e.pointerId))return;let 
  else if(pointers.size===2){let other=[...pointers.entries()].find(([id])=>id!==e.pointerId)[1];let a=Math.hypot(old.x-other.x,old.y-other.y),b=Math.hypot(p.x-other.x,p.y-other.y);if(a>8)zoom(b/a,(p.x+other.x)/2,(p.y+other.y)/2)}
  pointers.set(e.pointerId,p)});
 function endPointer(e){if(!pointers.has(e.pointerId))return;const p=local(e);pointers.delete(e.pointerId);
- if(!gesture&&pointers.size===0&&e.type==="pointerup"){let w=screenToWorld(p.x,p.y);let hit=[...houses].sort((a,b)=>b.y-a.y).find(h=>Math.abs(w.x-h.x)<HALF_HOUSE&&Math.abs(w.y-h.y)<HOUSE_HEIGHT/2+15);if(hit){selected=hit.id;updateSelect();drawSoon()}}
+ if(!gesture&&pointers.size===0&&e.type==="pointerup"){let w=screenToWorld(p.x,p.y);let hit=[...houses].sort((a,b)=>b.y-a.y).find(h=>Math.abs(w.x-h.x)<HALF_HOUSE&&Math.abs(w.y-h.y)<HOUSE_HEIGHT/2+15);if(hit){selected=hit.id;updateSelect();drawSoon()}else if(Math.abs(w.x-1315)<155&&Math.abs(w.y-825)<155){view("club")}else if(Math.abs(w.x-1200)<82&&Math.abs(w.y-1110)<82){view("shop")}}
  if(!pointers.size)tapStart=null;
 }
 map.addEventListener("pointerup",endPointer);map.addEventListener("pointercancel",endPointer);map.addEventListener("wheel",e=>{e.preventDefault();let p=local(e);zoom(Math.exp(-e.deltaY*.0015),p.x,p.y)},{passive:false});
@@ -226,4 +219,4 @@ map.addEventListener("keydown",e=>{if(e.key==="+")zoom(1.2);else if(e.key==="-")
 new ResizeObserver(resize).observe(map);
 document.querySelectorAll("[data-img]").forEach(el=>el.src=paths[el.dataset.img]);
 for(let kind of assetNames){let img=new Image();img.onload=()=>{if(kind==="grass"||kind==="dirt")groundCanvas=null;drawSoon()};img.src=paths[kind];textures[kind]=img}
-wallet();updateSelect();resize();
+localize();resize();setInterval(()=>{if(current==="map"&&state.housePreview&&!document.hidden&&!matchMedia("(prefers-reduced-motion: reduce)").matches)drawSoon()},120);

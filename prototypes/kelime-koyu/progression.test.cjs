@@ -1,0 +1,12 @@
+const assert=require("node:assert/strict"), K=require("./progression.js");
+let s=K.normalize({version:1,found:[["ELMA","KALE","KALEM","MAL","ELMA","BOGUS"],["KİTAP"]],owned:["flowers"],deck:1,seals:999});
+assert.equal(K.seals(s),3);assert.equal(K.xp(s),25);assert.equal(s.deck.tr,1);assert.equal(K.house(s),"house-upgrade");assert.deepEqual(s.owned,["flowers"]);
+assert.equal(K.word(s,"tr",0,"ELMA"),"repeat");assert.equal(K.word(s,"tr",0,"ZZZ"),"invalid");assert.equal(K.word(s,"en",0,"STONE"),"earned");assert.equal(K.seals(s),4);assert.equal(K.buy(s,"bench"),true);assert.equal(K.buy(s,"bench"),false);assert.equal(K.seals(s),0);
+assert.equal(K.buy(s,"gold-manor"),false);let xp=K.xp(s),seals=K.seals(s);assert.equal(K.preview(s,"gold-manor"),true);assert.equal(K.house(s),"gold-manor");assert.equal(K.xp(s),xp);assert.equal(K.seals(s),seals);assert.equal(K.preview(s,"gold-manor"),true);assert.equal(K.house(s),"house-upgrade");assert.equal(K.preview(s,"royal-chair"),true);
+assert.equal(K.donate(s,100),false);assert.equal(K.donate(s,-2),false);assert.equal(K.donate(s,5),true);assert.equal(K.tier(s),1);assert.equal(K.donate(s,5),true);assert.equal(K.tier(s),2);assert.equal(K.xp(s),xp);assert.equal(K.donate(s,20),true);assert.equal(K.donate(s,1),false);
+assert.equal(K.chain(s,"en",0,"EARTH"),"earned");assert.equal(K.chain(s,"en",0,"ECHO"),"repeat");assert.equal(K.quest(s,"tr",0,"O"),"invalid");assert.equal(K.quest(s,"tr",0,"A"),"earned");assert.equal(K.quest(s,"tr",0,"A"),"repeat");assert.equal(K.donate(s,5),true);assert.equal(K.tier(s),3);
+assert.deepEqual(K.normalize(JSON.parse(JSON.stringify(s))),s);
+const tamper=K.normalize({version:2,lang:"en",earned:["bad"],owned:["bench","gold-manor"],clubXP:999,housePreview:"invalid"});assert.equal(K.xp(tamper),0);assert.equal(K.seals(tamper),0);assert.equal(tamper.clubXP,0);assert.deepEqual(tamper.owned,[]);assert.equal(tamper.housePreview,null);
+for(const l of ["tr","en"])for(const d of K.DECKS[l])for(const w of d.words){let letters=[...d.letters];for(const c of w){let i=letters.indexOf(c);assert.notEqual(i,-1,l+" "+w);letters.splice(i,1)}}
+for(const l of ["tr","en"])for(const d of K.CHAIN[l])for(const w of d.answer)assert.equal(w[0],d.seed.at(-1));
+console.log("PASS: v1 migration, dictionary validation, both languages, nonrepeatable awards, seal purchases, cosmetic preview, XP-only contributions, three tiers, persistence and malformed data.");
