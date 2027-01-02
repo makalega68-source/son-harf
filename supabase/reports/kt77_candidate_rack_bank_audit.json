@@ -1,0 +1,28 @@
+[
+  {
+    "language": "tr",
+    "dictionary_sha256": "faae6d1f5ea56f51f28d8b88acb322eea83855b842402cda6f39132e1cb5b7af",
+    "eligible_distinct_racks": 2214,
+    "draft_bank_size": 256,
+    "minimum_words": 30,
+    "mean_words": 51.7,
+    "maximum_words": 119,
+    "duplicate_multisets": 0,
+    "all_lengths_3_to_7_available": true,
+    "candidate_bank_sha256": "dc69706beae698dd433907bf6f496834697ed55b304056834f3770537f0afa17",
+    "scope": "local bundled dictionary only; not deployed, not live server validation"
+  },
+  {
+    "language": "en",
+    "dictionary_sha256": "24e12121ecb2911241420d2b41d19d0a2a49f58949891b2236446839b965fdac",
+    "eligible_distinct_racks": 5079,
+    "draft_bank_size": 256,
+    "minimum_words": 30,
+    "mean_words": 63.0,
+    "maximum_words": 164,
+    "duplicate_multisets": 0,
+    "all_lengths_3_to_7_available": true,
+    "candidate_bank_sha256": "b81bf6ddd6e78bebd95e4a010e082e378aac46b056fa2b6628733ea61caad912",
+    "scope": "local bundled dictionary only; not deployed, not live server validation"
+  }
+]
