@@ -1,7 +1,7 @@
 "use strict";
 const $=id=>document.getElementById(id);
-const assetNames=["house","tree","fountain","bench","lamp","flowers","logo"];
-const paths=Object.fromEntries(assetNames.map(n=>[n,"assets/"+n+".webp"]));
+const assetNames=["house","tree","fountain","bench","lamp","flowers","logo","room","garden","grass","stone","trophy"];
+const paths=Object.fromEntries(assetNames.map(n=>[n,"assets/"+n+".webp?v=premium2"]));
 const textures={};
 const catalog=[{id:"flowers",name:"Çiçeklik",cost:2},{id:"bench",name:"Meşe bank",cost:4},{id:"lamp",name:"Pirinç fener",cost:6}];
 const decks=[
@@ -23,7 +23,7 @@ let state=load(),modalItem=null,current="map",selected=0,visited=0,picks=[],toas
 function save(){try{localStorage.setItem("kt-village-prototype-20270102",JSON.stringify(state))}catch{}}
 function wallet(){$("seals").textContent=state.seals}
 function toast(msg){$("toast").textContent=msg;$("toast").hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").hidden=true,2200)}
-function updateSelect(){let h=houses[selected];$("house-title").textContent=h.name;$("house-info").textContent=selected===0?"Mühürlerinle süsle, arkadaşlarına ileride göster.":"Örnek ev · Bu prototipte gerçek kullanıcı yok.";$("visit").textContent=selected===0?"Evime gir":"Örnek evi ziyaret et"}
+function updateSelect(){let h=houses[selected];$("house-title").textContent=h.name;$("house-info").textContent=selected===0?"Kelime ustalığınla kazan, evini güzelleştir.":"Örnek ev · Bu prototipte gerçek kullanıcı yok.";$("visit").textContent=selected===0?"Evime gir":"Örnek evi ziyaret et"}
 function view(id){
  current=id;
  for(let k of ["map","room","work"]){$(k+"-view").classList.toggle("active",id===k);$("nav-"+k).classList.toggle("selected",id===k)}
@@ -34,7 +34,7 @@ function view(id){
 }
 function renderRoom(){
  $("room-title").textContent=visited===0?"Evim":houses[visited].name;
- $("room-copy").textContent=visited===0?"Sabit yerleşim · Ustalıkla kazandığın mühürlerle dekorunu seç.":"Misafir ön izlemesi · Bu örnek ev düzenlenemez.";
+ $("room-copy").textContent=visited===0?"Ustalıkla kazandığın mühürlerle evine karakter kat.":"Misafir ön izlemesi · Bu örnek ev düzenlenemez.";
  $("decorations").hidden=visited!==0;$("decorations").style.display=visited===0?"grid":"none";
  document.querySelector(".roomscene .flowers").hidden=visited===0&&!state.owned.includes("flowers");
  document.querySelector(".roomscene .bench").hidden=visited===0&&!state.owned.includes("bench");
@@ -84,10 +84,17 @@ const cells=[];
 for(let row=0;row<5;row++)for(let col=0;col<7;col++){if(row===2&&col>=1&&col<=5)continue;cells.push({x:151+col*207,y:156+row*200})}
 const homeCell=cells.splice(10,1)[0];[homeCell,...cells].forEach((cell,i)=>houses.push({...cell,name:i===0?"Evim":"Örnek ev "+String(i).padStart(2,"0"),id:i}));
 const scenery=[];
-for(let i=0;i<6;i++){scenery.push({kind:"tree",x:70+i*260,y:55,w:88,h:120},{kind:"tree",x:50+i*275,y:1070,w:95,h:120})}
-for(let x of [160,440,1110,1380]){scenery.push({kind:"tree",x,y:545,w:130,h:140},{kind:"lamp",x:x+50,y:660,w:70,h:100})}
-scenery.push({kind:"fountain",x:770,y:560,w:238,h:238},{kind:"bench",x:510,y:610,w:115,h:115},{kind:"bench",x:1020,y:610,w:115,h:115});
-let cam={x:770,y:535,z:.72},W=0,H=0,dpr=1,raf=0;
+for(let i=0;i<6;i++){scenery.push({kind:"tree",x:70+i*260,y:49,w:112,h:112},{kind:"tree",x:50+i*275,y:1073,w:118,h:118})}
+for(let x of [160,430,1110,1380]){scenery.push({kind:"tree",x,y:527,w:148,h:148},{kind:"lamp",x:x+54,y:638,w:67,h:88})}
+scenery.push(
+ {kind:"fountain",x:770,y:550,w:254,h:254},
+ {kind:"bench",x:526,y:594,w:120,h:120},{kind:"bench",x:1014,y:594,w:120,h:120},
+ {kind:"garden",x:632,y:648,w:115,h:115},{kind:"garden",x:908,y:648,w:115,h:115},
+ {kind:"garden",x:550,y:474,w:104,h:104},{kind:"garden",x:990,y:474,w:104,h:104},
+ {kind:"lamp",x:602,y:519,w:73,h:94},{kind:"lamp",x:938,y:519,w:73,h:94},
+ {kind:"tree",x:80,y:756,w:85,h:85},{kind:"tree",x:1460,y:751,w:88,h:88}
+);
+let cam={x:770,y:535,z:.67},W=0,H=0,dpr=1,raf=0,groundCanvas=null;
 function screenToWorld(x,y){return{x:cam.x+(x-W/2)/cam.z,y:cam.y+(y-H/2)/cam.z}}
 function clamp(){cam.z=Math.max(.35,Math.min(1.85,cam.z));cam.x=Math.max(0,Math.min(WW,cam.x));cam.y=Math.max(0,Math.min(HH,cam.y))}
 function resize(){const r=map.getBoundingClientRect();if(!r.width||!r.height)return;W=r.width;H=r.height;dpr=Math.min(2,devicePixelRatio||1);map.width=Math.round(W*dpr);map.height=Math.round(H*dpr);drawSoon()}
@@ -97,32 +104,54 @@ function sprite(kind,x,y,w,h){if(!visible(x,y,w,h))return;let image=textures[kin
 function ellipse(x,y,xr,yr,color){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,xr,yr,0,0,Math.PI*2);ctx.fill()}
 function pill(text,x,y,active){ctx.font="bold "+Math.max(14,14/cam.z)+"px system-ui";let w=ctx.measureText(text).width+18/cam.z,h=29/cam.z;
  ctx.fillStyle=active?"#f7d28c":"#122f2bdc";ctx.beginPath();ctx.roundRect(x-w/2,y-h/2,w,h,8/cam.z);ctx.fill();ctx.fillStyle=active?"#3a250c":"#fff0d5";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(text,x,y)}
+// Static surface is composed once from reusable textures; motion only redraws the visible scene.
+function ready(name){const i=textures[name];return i?.complete&&i.naturalWidth>0}
+function mapPattern(g,kind,size,fallback){if(!ready(kind))return fallback;const tile=document.createElement("canvas");tile.width=tile.height=size;tile.getContext("2d").drawImage(textures[kind],0,0,size,size);return g.createPattern(tile,"repeat")||fallback}
+function getGround(){
+ if(groundCanvas)return groundCanvas;
+ const canvas=document.createElement("canvas");canvas.width=WW;canvas.height=HH;const g=canvas.getContext("2d",{alpha:false});
+ g.fillStyle=mapPattern(g,"grass",330,"#749149");g.fillRect(0,0,WW,HH);
+ const shade=g.createLinearGradient(40,0,WW,HH);shade.addColorStop(0,"#d1c78318");shade.addColorStop(.6,"#12381410");shade.addColorStop(1,"#143b2a42");g.fillStyle=shade;g.fillRect(0,0,WW,HH);
+ // Roads are between the plots, not through them; the book fountain has a dedicated paved square.
+ const paths=[{x:44,y:442,w:WW-88,h:228,r:36},
+  ...[254,854,1054].map(y=>({x:44,y:y-14,w:WW-88,h:38,r:13})),
+  ...[244,451,658,865,1072,1279].map(x=>({x:x-15,y:35,w:34,h:HH-70,r:12}))];
+ g.fillStyle="#39572c";for(const p of paths){g.beginPath();g.roundRect(p.x-5,p.y-4,p.w+10,p.h+8,p.r+3);g.fill()}
+ g.fillStyle="#a78e65";for(const p of paths){g.beginPath();g.roundRect(p.x-2,p.y-2,p.w+4,p.h+4,p.r);g.fill()}
+ g.fillStyle=mapPattern(g,"stone",168,"#cbb492");
+ for(const p of paths){g.beginPath();g.roundRect(p.x,p.y,p.w,p.h,p.r);g.fill()}
+ // Plaza rim and inset, with a soft cast shadow.
+ g.fillStyle="#334f3058";g.beginPath();g.ellipse(776,567,213,135,0,0,Math.PI*2);g.fill();
+ g.fillStyle="#a28d66";g.beginPath();g.ellipse(770,554,211,128,0,0,Math.PI*2);g.fill();
+ g.fillStyle=mapPattern(g,"stone",205,"#d0b98b");g.beginPath();g.ellipse(770,554,203,121,0,0,Math.PI*2);g.fill();
+ g.strokeStyle="#f2d6a8b0";g.lineWidth=3;g.beginPath();g.ellipse(770,554,198,116,0,0,Math.PI*2);g.stroke();
+ groundCanvas=canvas;return canvas
+}
 function draw(){
- ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle="#426541";ctx.fillRect(0,0,W,H);ctx.translate(W/2,H/2);ctx.scale(cam.z,cam.z);ctx.translate(-cam.x,-cam.y);
- let g=ctx.createLinearGradient(0,0,WW,HH);g.addColorStop(0,"#88a75b");g.addColorStop(.55,"#64884f");g.addColorStop(1,"#3f6941");ctx.fillStyle=g;ctx.fillRect(0,0,WW,HH);
- // Ground and paths are independent reusable primitives, not a flattened village image.
- ctx.fillStyle="#b6a67f";
- ctx.fillRect(60,440,WW-120,230);ctx.fillRect(710,0,120,HH);
- for(let row of [254,454,654,854,1054])ctx.fillRect(45,row-11,WW-90,31);
- for(let col of [244,451,658,865,1072,1279])ctx.fillRect(col-11,42,26,HH-84);
- ctx.strokeStyle="#81785b";ctx.lineWidth=1.5;
- for(let y=450;y<670;y+=25){ctx.beginPath();ctx.moveTo(60,y);ctx.lineTo(WW-60,y);ctx.stroke();for(let x=70+(y%50);x<WW-60;x+=42){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+25);ctx.stroke()}}
- ellipse(770,556,210,126,"#d1bb8f");ellipse(770,556,182,112,"#bda780");
- let objects=[...scenery.map(s=>({...s,sort:s.y+s.h*.35})),...houses.map(h=>({...h,kind:"house",w:168,h:168,sort:h.y+70}))].sort((a,b)=>a.sort-b.sort);
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle="#365d3a";ctx.fillRect(0,0,W,H);
+ ctx.save();ctx.translate(W/2,H/2);ctx.scale(cam.z,cam.z);ctx.translate(-cam.x,-cam.y);
+ ctx.drawImage(getGround(),0,0);
+ let objects=[...scenery.map(s=>({...s,sort:s.y+s.h*.35})),...houses.map(h=>({...h,kind:"house",w:184,h:184,sort:h.y+78}))].sort((a,b)=>a.sort-b.sort);
  for(let h of objects){
- if(h.kind!=="house"){ellipse(h.x+9,h.y+h.h*.29,h.w*.32,h.h*.12,"#253b2a44");sprite(h.kind,h.x,h.y,h.w,h.h);continue}
- if(!visible(h.x,h.y,200,210))continue;
- ellipse(h.x,h.y+37,92,44,h.id===selected?"#ead2a1":"#a4a875");ellipse(h.x+9,h.y+54,70,23,"#1e342b4d");
- if(h.id===selected){ctx.strokeStyle="#ffde8b";ctx.lineWidth=4/cam.z;ctx.beginPath();ctx.ellipse(h.x,h.y+37,92,44,0,0,Math.PI*2);ctx.stroke()}
- sprite("house",h.x,h.y,168,168);
- if(h.id===0){if(state.owned.includes("flowers"))sprite("flowers",h.x-61,h.y+50,45,45);if(state.owned.includes("bench"))sprite("bench",h.x+63,h.y+52,57,57);if(state.owned.includes("lamp"))sprite("lamp",h.x+70,h.y+21,45,78)}
+  if(h.kind!=="house"){ellipse(h.x+7,h.y+h.h*.31,h.w*.30,h.h*.10,"#17331e40");sprite(h.kind,h.x,h.y,h.w,h.h);continue}
+  if(!visible(h.x,h.y,208,225))continue;
+  // Subtle soft base shadow, and an explicit focus ring; the actual garden comes from the artwork.
+  ellipse(h.x+6,h.y+70,79,20,"#233c284d");
+  if(h.id===selected){ellipse(h.x,h.y+69,93,27,"#ffdb8f44");ctx.strokeStyle="#f8d582";ctx.lineWidth=3.2/cam.z;ctx.beginPath();ctx.ellipse(h.x,h.y+69,93,27,0,0,Math.PI*2);ctx.stroke()}
+  sprite("house",h.x,h.y-6,184,184);
+  if(h.id===0){
+   if(state.owned.includes("flowers"))sprite("flowers",h.x-70,h.y+56,52,52);
+   if(state.owned.includes("bench"))sprite("bench",h.x+66,h.y+56,60,60);
+   if(state.owned.includes("lamp"))sprite("lamp",h.x+76,h.y+29,51,76)
+  }
  }
- for(let h of houses){if(visible(h.x,h.y+77,172,50)&&(cam.z>.57||h.id===selected||h.id===0))pill(h.name,h.x,h.y+85,h.id===selected)}
- if(visible(770,680,200,60))pill("Kitap meydanı",770,682,false);
+ for(let h of houses){if(visible(h.x,h.y+90,184,50)&&(cam.z>.55||h.id===selected||h.id===0))pill(h.name,h.x,h.y+94,h.id===selected)}
+ if(visible(770,692,200,60))pill("Kitap meydanı",770,690,false);
+ ctx.restore()
 }
 function focus(id){selected=id;let h=houses[id];cam.x=h.x;cam.y=h.y+15;cam.z=Math.max(.86,cam.z);clamp();updateSelect();drawSoon()}
 function zoom(scale,x=W/2,y=H/2){let p=screenToWorld(x,y);cam.z=Math.max(.35,Math.min(1.85,cam.z*scale));cam.x=p.x-(x-W/2)/cam.z;cam.y=p.y-(y-H/2)/cam.z;clamp();drawSoon()}
-$("plus").onclick=()=>zoom(1.22);$("minus").onclick=()=>zoom(1/1.22);$("center").onclick=()=>{cam={x:770,y:535,z:.72};drawSoon()};$("home").onclick=()=>focus(0);
+$("plus").onclick=()=>zoom(1.22);$("minus").onclick=()=>zoom(1/1.22);$("center").onclick=()=>{cam={x:770,y:535,z:.67};drawSoon()};$("home").onclick=()=>focus(0);
 function find(){let q=$("search").value.trim().toLocaleLowerCase("tr");if(!q){toast("Ev numarasını veya adını yaz.");return}
  let i=houses.findIndex(h=>h.name.toLocaleLowerCase("tr")===q||String(h.id)===q||String(h.id).padStart(2,"0")===q);
  if(i<0){toast("Bu örnek ev bulunamadı.");return}focus(i);$("search").blur()}
@@ -142,5 +171,5 @@ map.addEventListener("pointerup",endPointer);map.addEventListener("pointercancel
 map.addEventListener("keydown",e=>{if(e.key==="+")zoom(1.2);else if(e.key==="-")zoom(1/1.2);else{const v={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!v)return;cam.x+=v[0]*75/cam.z;cam.y+=v[1]*75/cam.z;clamp();drawSoon()}e.preventDefault()});
 new ResizeObserver(resize).observe(map);
 document.querySelectorAll("[data-img]").forEach(el=>el.src=paths[el.dataset.img]);
-for(let kind of assetNames){let img=new Image();img.onload=drawSoon;img.src=paths[kind];textures[kind]=img}
+for(let kind of assetNames){let img=new Image();img.onload=()=>{if(kind==="grass"||kind==="stone")groundCanvas=null;drawSoon()};img.src=paths[kind];textures[kind]=img}
 wallet();updateSelect();resize();
