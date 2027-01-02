@@ -19,7 +19,7 @@ from subsets s left join word_groups w on w.language=s.lang and w.signature=s.si
 
 do $qa$
 declare lang_name text; plan jsonb; old_plan jsonb; task jsonb; witness record; replay jsonb; cnt int; seed text; sign text;
- transcript text[]; expected int; shortword text; longword text; last_plan jsonb; matched int;
+ transcript text[]; expected int; proof_short text; proof_long text; last_plan jsonb; matched int;
  a uuid:='aaaaaaaa-0000-0000-0000-000000000091'; b uuid:='aaaaaaaa-0000-0000-0000-000000000092';
  c uuid:='aaaaaaaa-0000-0000-0000-000000000093'; e timestamptz:=private.atelier_event_start(now()); r jsonb;
 begin
@@ -45,10 +45,10 @@ begin
     for task in select value from jsonb_array_elements(plan) loop
      select string_agg(substr(task->>'rack',i,1),'' order by substr(task->>'rack',i,1) collate "C") into sign from generate_series(1,7) g(i);
      select * into strict witness from private.atelier_ranked_rich_bank_v2() where lang=lang_name and rack=sign;
-     shortword:=witness.shortword; longword:=case when cnt>=8 then witness.long7 when cnt>=5 then witness.long6 else witness.long5 end;
-     if (task->>'short')::int<>length(shortword) or (task->>'long')::int<>length(longword) or strpos(longword,task->>'letter')=0 then raise exception 'task witness mismatch'; end if;
-     expected:=expected+(length(shortword)+length(longword))*10+150;
-     transcript:=transcript||array[shortword,longword];
+     proof_short:=witness.shortword; proof_long:=case when cnt>=8 then witness.long7 when cnt>=5 then witness.long6 else witness.long5 end;
+     if (task->>'short')::int<>length(proof_short) or (task->>'long')::int<>length(proof_long) or strpos(proof_long,task->>'letter')=0 then raise exception 'task witness mismatch'; end if;
+     expected:=expected+(length(proof_short)+length(proof_long))*10+150;
+     transcript:=transcript||array[proof_short,proof_long];
     end loop;
     if (select count(distinct word) from unnest(transcript) x(word))<>cnt*2 then raise exception 'duplicate words across racks'; end if;
     replay:=private.atelier_ranked_replay_v1(lang_name,plan,transcript);
